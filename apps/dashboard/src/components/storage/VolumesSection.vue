@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import TypeBadge from './TypeBadge.vue'
 import DatasetsSection from './DatasetsSection.vue'
+import ZvolsSection from './ZvolsSection.vue'
 import { volumeType } from './storage-model'
 import { zfs } from './zfs-data'
 import StackChain from './StackChain.vue'
@@ -286,6 +287,9 @@ async function mount(v: Volume) {
     <DeviceMountDialog ref="mountDlg" @done="load" />
     <div v-if="zfs?.available && zfs.datasets.length" class="mt-10 border-t border-base-300 pt-6">
       <DatasetsSection embedded @navigate="l => emit('navigate', l)" />
+    </div>
+    <div v-if="zfs?.available && zfs.pools.length" class="mt-10 border-t border-base-300 pt-6">
+      <ZvolsSection />
     </div>
   </div>
 </template>

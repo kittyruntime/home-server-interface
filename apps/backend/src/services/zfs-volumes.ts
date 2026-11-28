@@ -16,6 +16,7 @@ export type ZfsVdev = {
   children: ZfsVdev[]
 }
 export type ZfsScan = { kind: string; state: string; end?: string; repaired: number; errors: number; percent?: number }
+export type ZfsZvol = { name: string; pool: string; size: number; used: number; sparse: boolean; blockSize: number; device: string; inUse?: string }
 export type ZfsPool = {
   name: string; guid: string; state: string; size: number; alloc: number; free: number; frag: number
   vdevs: ZfsVdev[]; scan: ZfsScan
@@ -36,6 +37,8 @@ export type ZfsInfo = {
   bootUnits?: { importCache: boolean; mount: boolean }
   pools: ZfsPool[]
   datasets: ZfsDataset[]
+  /** Missing from an older worker. */
+  zvols?: ZfsZvol[]
   watched: Array<{ name: string; guid: string; datasets: Array<{ name: string; mountPoint: string }> }>
 }
 

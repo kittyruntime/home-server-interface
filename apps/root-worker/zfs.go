@@ -486,6 +486,7 @@ type zfsInfo struct {
 	Version   string        `json:"version"`
 	Pools     []zfsPool     `json:"pools"`
 	Datasets  []zfsDataset  `json:"datasets"`
+	Zvols     []zfsZvol     `json:"zvols"`
 	Watched   []watchedPool `json:"watched"`
 }
 
@@ -524,7 +525,7 @@ func parseBootUnits(out string) (importCache, mount bool) {
 // zfsSnapshot reads every pool and filesystem dataset. Without ZFS it runs
 // nothing and says so.
 func zfsSnapshot() zfsInfo {
-	info := zfsInfo{Pools: []zfsPool{}, Datasets: []zfsDataset{}, Watched: loadWatchedPools()}
+	info := zfsInfo{Pools: []zfsPool{}, Datasets: []zfsDataset{}, Zvols: []zfsZvol{}, Watched: loadWatchedPools()}
 	if !zfsAvailable() {
 		return info
 	}
@@ -572,6 +573,7 @@ func zfsSnapshot() zfsInfo {
 	if info.Datasets == nil {
 		info.Datasets = []zfsDataset{}
 	}
+	info.Zvols = listZvols()
 	return info
 }
 

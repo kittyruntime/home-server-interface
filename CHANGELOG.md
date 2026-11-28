@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- ZFS volumes (zvols) in Storage > Volumes: create one in a pool (sparse or
+  reserved), grow it, delete it when nothing uses it; it is a block device at
+  /dev/zvol/<pool>/<name> for virtual machines or iSCSI. HSI never shrinks one.
+
 ### Changed
 
 - Storage is organized by function instead of by technology: Overview, Disks,
