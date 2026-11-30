@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.98.0] - 2026-11-30
+
 ### Added
 
 - Remote shares in Storage > Mounts: mount an NFS export or an SMB share of
@@ -2620,7 +2622,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.97.1...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.98.0...HEAD
+[1.98.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.97.1...v1.98.0
 [1.97.1]: https://github.com/kittyruntime/home-server-interface/compare/v1.97.0...v1.97.1
 [1.97.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.96.0...v1.97.0
 [1.96.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.95.1...v1.96.0
