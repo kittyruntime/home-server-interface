@@ -2,16 +2,17 @@ import crypto from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import {
-  BUNDLED_CATALOG_VERSION, CATALOG, CATALOG_SIGNING_PUBLIC_KEY, CATALOG_URL, DEV_CATALOG_KEY_FINGERPRINT,
+  CATALOG_SIGNING_PUBLIC_KEY, CATALOG_URL, DEV_CATALOG_KEY_FINGERPRINT, MIN_CATALOG_VERSION,
   parseCatalogIndex, type AppManifest,
 } from '@app/app-catalog'
 import { log } from '../utils/log'
 
-// The App Store's catalog (#26): the one bundled in this release, replaced by
-// the signed index of the public catalog repository when that one is newer.
-// The index is fetched at start and every 12 hours, kept on disk so a restart
-// offline still has it, and never replaced by an older one (a replayed old
-// index cannot bring back a removed app or an old image).
+// The App Store's catalog (#26) has one source: the signed index of the
+// catalog repository. HSI ships no apps. The index is fetched at start and
+// every 12 hours, kept on disk so a restart offline still has it, and never
+// replaced by an older one (a replayed old index cannot bring back a removed
+// app or an old image). Until the first one arrives, the store is empty:
+// installing an app needs the network for its image anyway.
 
 const STATE_DIR = () => process.env.HSI_CATALOG_DIR ?? '/var/lib/hsi/catalog'
 const MAX_INDEX_BYTES = 8 * 1024 * 1024
@@ -19,7 +20,7 @@ const REFRESH_EVERY_MS = 12 * 60 * 60 * 1000
 
 export interface CatalogState {
   apps: AppManifest[]
-  source: 'bundled' | 'online'
+  source: 'none' | 'online'
   version: number
   generatedAt: string | null
   checkedAt: string | null
@@ -28,10 +29,12 @@ export interface CatalogState {
   skipped: { id: string; reason: string }[]
 }
 
-let state: CatalogState = {
-  apps: CATALOG, source: 'bundled', version: BUNDLED_CATALOG_VERSION,
+const EMPTY: CatalogState = {
+  apps: [], source: 'none', version: MIN_CATALOG_VERSION,
   generatedAt: null, checkedAt: null, error: null, skipped: [],
 }
+
+let state: CatalogState = { ...EMPTY }
 
 /** The apps the App Store offers now. */
 export function catalogApps(): AppManifest[] {
@@ -66,6 +69,7 @@ export function verifyCatalog(body: Buffer, signatureB64: string, key = CATALOG_
 export function applyIndex(body: Buffer, signatureB64: string, hsiVersion: string, opts: { key?: string } = {}): string | null {
   if (!verifyCatalog(body, signatureB64, opts.key)) return 'the catalog signature does not match'
   const index = parseCatalogIndex(body.toString('utf8'), hsiVersion)
+  if (index.version < MIN_CATALOG_VERSION) return 'the catalog is older than this HSI release accepts'
   if (index.version < state.version) return null // older than what is in use: kept as is
   if (index.version === state.version && state.source === 'online') return null
   if (index.apps.length === 0) return 'the catalog lists no app this HSI can install'
@@ -138,7 +142,7 @@ export function startCatalogRefresh(hsiVersion: () => string): void {
   setInterval(() => { void refreshCatalog(hsiVersion()) }, REFRESH_EVERY_MS).unref()
 }
 
-/** Tests only: back to the bundled catalog. */
+/** Tests only: back to no catalog. */
 export function resetCatalogForTests(): void {
-  state = { apps: CATALOG, source: 'bundled', version: BUNDLED_CATALOG_VERSION, generatedAt: null, checkedAt: null, error: null, skipped: [] }
+  state = { ...EMPTY }
 }
