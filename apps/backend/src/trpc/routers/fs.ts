@@ -11,6 +11,7 @@ import { isWithinRoot } from '../../utils/fs-guard'
 import { looksBinary } from '../../utils/text-sniff'
 import { signFileToken } from '../auth'
 import { isTrashEntry, placeOf, trashRequest, type TrashEntry } from '../../services/trash'
+import { rankFound, type Found } from '../../services/search-rank'
 
 // Hard cap on what the text/code preview will read into memory and hand to
 // the frontend editor, checked via stat() *before* reading, so an
@@ -532,6 +533,37 @@ export const fsRouter = router({
       } catch (e: any) {
         throw mapWorkerError(e)
       }
+    }),
+
+  // ── searchAll (sync): a name in every Place the user can read, for the
+  // command palette. Short: a few results per Place, a time budget each.
+  searchAll: protectedProcedure
+    .input(z.object({ query: z.string().trim().min(2).max(100) }))
+    .query(async ({ ctx, input }) => {
+      const places: Array<{ id: string; name: string; path: string }> = ctx.user.isAdmin
+        ? await ctx.prisma.place.findMany({ select: { id: true, name: true, path: true } })
+        : await ctx.prisma.place.findMany({ where: { id: { in: await accessiblePlaceIds(ctx) } }, select: { id: true, name: true, path: true } })
+      const linuxUser = await getLinuxUser(ctx)
+      const found: Found[] = []
+      // Four Places at a time: the worker walks each one.
+      for (let i = 0; i < places.length && i < 40; i += 4) {
+        const batch = places.slice(i, i + 4)
+        const replies = await Promise.all(batch.map(async place => {
+          try {
+            const allowedRoot = await checkPathPerm(ctx, place.path, 'canRead')
+            const results = await requestSync<Array<{ path: string; name: string; isDir: boolean; size: number }>>(
+              'root.fs.search',
+              { path: place.path, query: input.query, linuxUsername: linuxUser ?? '', allowedRoot: allowedRoot ?? '', limit: 15, budgetMs: 1500 },
+              5_000,
+            )
+            return results.map(r => ({ ...r, placeId: place.id, placeName: place.name }))
+          } catch {
+            return [] // an unreachable or forbidden Place adds nothing
+          }
+        }))
+        found.push(...replies.flat())
+      }
+      return rankFound(input.query, found)
     }),
 
   // ── chmod (async, admin) ──────────────────────────────────────────────────────

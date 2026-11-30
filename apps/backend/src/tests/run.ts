@@ -521,6 +521,15 @@ async function testDiffAlerts() {
 
 await testDiffAlerts()
 
+const { rankFound } = await import('../services/search-rank')
+
+function testRankFound() {
+  const f = (path: string) => ({ path, name: path.split('/').pop()!, isDir: false, size: 0, placeId: 'p', placeName: 'P' })
+  const out = rankFound('report', [f('/a/old-report.pdf'), f('/a/annual report.txt'), f('/b/reports-2026.ods'), f('/c/report.pdf'), f('/c/report'), f('/d/myreport.txt')])
+  assert.deepEqual(out.map(r => r.path), ['/c/report', '/c/report.pdf', '/b/reports-2026.ods', '/a/old-report.pdf', '/a/annual report.txt', '/d/myreport.txt'])
+  assert.equal(rankFound('x', Array.from({ length: 50 }, (_, i) => f(`/x${i}`)), 30).length, 30)
+}
+testRankFound()
 const totp = await import('../services/totp')
 
 function testTotp() {
