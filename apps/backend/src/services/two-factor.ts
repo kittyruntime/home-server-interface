@@ -121,8 +121,9 @@ const TICKET_TTL_MS = 5 * 60_000
 const TICKET_TRIES = 5
 const tickets = new Map<string, { userId: string; expires: number; tries: number }>()
 
+/** A new ticket for the account; it replaces the one before, so tries never add up. */
 export function createTicket(userId: string, now = Date.now()): string {
-  for (const [k, v] of tickets) if (v.expires <= now) tickets.delete(k)
+  for (const [k, v] of tickets) if (v.expires <= now || v.userId === userId) tickets.delete(k)
   const ticket = randomBytes(32).toString('base64url')
   tickets.set(ticket, { userId, expires: now + TICKET_TTL_MS, tries: 0 })
   return ticket

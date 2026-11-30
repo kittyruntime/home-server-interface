@@ -608,6 +608,11 @@ async function testTwoFactor() {
   const ticket = twoFactor.createTicket('u2', t0)
   for (let i = 0; i < 5; i++) assert.equal(twoFactor.takeTicketTry(ticket, t0), 'u2')
   assert.equal(twoFactor.takeTicketTry(ticket, t0), null)
+  // A new ticket replaces the account's previous one.
+  const first = twoFactor.createTicket('u3', t0)
+  const second = twoFactor.createTicket('u3', t0)
+  assert.equal(twoFactor.takeTicketTry(first, t0), null)
+  assert.equal(twoFactor.takeTicketTry(second, t0), 'u3')
   const late = twoFactor.createTicket('u2', t0)
   assert.equal(twoFactor.takeTicketTry(late, t0 + 5 * 60_000), null)
   assert.equal(twoFactor.takeTicketTry('made-up', t0), null)

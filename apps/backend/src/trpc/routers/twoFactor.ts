@@ -59,6 +59,8 @@ export const twoFactorRouter = router({
   reset: userManagerProcedure
     .input(z.object({ userId: z.string() }))
     .mutation(async ({ ctx, input }) => {
+      // One's own needs the password and a code (twoFactor.disable).
+      if (input.userId === ctx.user.userId) throw new TRPCError({ code: 'FORBIDDEN', message: 'Turn off your own two-step verification from your profile.' })
       const target = await ctx.prisma.user.findUnique({ where: { id: input.userId }, select: { isAdmin: true, username: true } })
       if (!target) throw new TRPCError({ code: 'NOT_FOUND' })
       if (target.isAdmin && !ctx.user.isAdmin) throw new TRPCError({ code: 'FORBIDDEN', message: 'Cannot edit admin users' })

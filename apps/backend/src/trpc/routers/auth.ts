@@ -64,14 +64,14 @@ export const authRouter = router({
       const user = await ctx.prisma.user.findUnique({ where: { id: userId }, select: { username: true } })
       const throttleKeys = [`user:${(user?.username ?? userId).toLowerCase()}`, ...(ip ? [`ip:${ip}`] : [])]
       assertNotThrottled(throttleKeys)
+      // Counted before the check, cleared once it succeeds: codes sent at
+      // once all count.
+      recordLoginFailure(throttleKeys)
       const ok = await verifyCode(ctx.prisma, userId, input.otp)
       void ctx.prisma.auditLog.create({
         data: { userId, action: 'auth.login', target: user?.username, ip, success: ok, meta: JSON.stringify({ step: 'code' }) },
       }).catch(() => {})
-      if (!ok) {
-        recordLoginFailure(throttleKeys)
-        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid code' })
-      }
+      if (!ok) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid code' })
       dropTicket(input.ticket)
       clearLoginFailures(throttleKeys)
       return sessionFor(ctx.prisma, userId)
