@@ -1162,7 +1162,7 @@ await testVolumeGuard()
 const sp = await import('../services/storage-plan')
 
 async function testStoragePlanAudit() {
-  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 57 && sp.PLAN_OPS.includes('mount.remote.remove'))
+  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 62 && sp.PLAN_OPS.includes('mount.remote.remove') && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
   const meta = sp.planAuditMeta('format',
     [{ kind: 'run', target: '/dev/sdb1', summary: 'Create ext4', command: ['mkfs.ext4', '-F', '/dev/sdb1'], destructive: true },
       { kind: 'update', target: '/etc/mdadm/mdadm.conf', summary: 'Add ARRAY', diff: '+ARRAY' }],
@@ -1739,6 +1739,26 @@ await testSharePlans()
   assert.equal(v.tolerates, 0)
   assert.deepEqual(v.disks.map(d => d.name), ['sdb', 'sdc', 'sdd'])
   assert.deepEqual(v.issues, [])
+}
+
+// An LVM snapshot (same filesystem UUID as its volume, mounted read-only for a
+// browse) and LVM's -real/-cow devices are never volumes, and never stand in
+// for the volume.
+{
+  const { buildVolumes } = await import('../services/volumes')
+  const dev = (o: any) => ({ fstype: '', mountpoint: '', uuid: '', size: 1e12, model: '', isSystem: false, usageTotal: 0, usageUsed: 0, usageFree: 0, children: [], ...o })
+  const snap = dev({ name: 'vg0-data--hsi--manual--1', type: 'lvm', fstype: 'ext4', uuid: 'U-D', mountpoint: '/run/hsi/lvm-snap/vg0-x', lvmRole: 'snapshot' })
+  const real = dev({ name: 'vg0-data-real', type: 'lvm', fstype: 'ext4', uuid: 'U-D', lvmRole: 'internal', children: [
+    dev({ name: 'vg0-data', type: 'lvm', fstype: 'ext4', uuid: 'U-D', mountpoint: '/srv/data', usageTotal: 1e12, usageUsed: 1e11, usageFree: 9e11 }), snap] })
+  const cow = dev({ name: 'vg0-data--hsi--manual--1-cow', type: 'lvm', lvmRole: 'internal', children: [snap] })
+  const o = buildVolumes({
+    devices: [dev({ name: 'sdb', type: 'disk', fstype: 'LVM2_member', usage: 'lvm-pv', owner: 'vg0', children: [real, cow] })],
+    raids: [],
+    lvm: { pvs: [{ name: '/dev/sdb', vgName: 'vg0' }], vgs: [{ name: 'vg0' }], lvs: [{ name: 'data', vgName: 'vg0' }] },
+    guard: [], holds: [], places: [], shares: [], apps: [],
+  } as any)
+  assert.deepEqual(o.volumes.map(v => [v.name, v.mountPoint]), [['data', '/srv/data']], 'one volume, the real one, even with its snapshot mounted')
+  assert.deepEqual(o.volumes[0]!.disks.map(d => d.name), ['sdb'])
 }
 
 // Volumes review fixes: only real data filesystems, unique ids, holds waiting

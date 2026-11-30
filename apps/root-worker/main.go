@@ -1153,6 +1153,8 @@ func main() {
 	// NATS that no longer starts keeps the worker, and this recovery, from running:
 	// `sudo hsi-worker update rollback` is then the way back.
 	recoverInterrupted()
+	// LVM snapshots a stopped worker left mounted for a browse or a copy.
+	cleanupLvmSnapMounts()
 
 	natsURL := getenv("NATS_URL", "nats://127.0.0.1:4222")
 	natsUser := getenv("NATS_USER", "worker")
@@ -1245,6 +1247,8 @@ func main() {
 		"root.zfs.import.scan":           handleZfsImportScan,
 		"root.zfs.snapshots":             handleZfsSnapshots,
 		"root.mount.remote.list":         handleRemoteMounts,
+		"root.lvm.snapshots":             handleLvmSnapshots,
+		"root.lvm.snapshot.ls":           handleLvmSnapshotLs,
 		"root.zfs.snapshot.ls":           handleZfsSnapshotLs,
 		"root.docker.status":             handleDockerStatus,
 		"root.sys.port.check":            handleCheckPort,

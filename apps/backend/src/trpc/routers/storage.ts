@@ -92,6 +92,8 @@ const zBackupSecrets = z.object({
   restPassword: z.string().max(1024).default(''),
 })
 export type ZfsSnap = { name: string; dataset: string; short: string; created: number; used: number; refer: number }
+export type LvmSnap = { name: string; vg: string; short: string; origin: string; size: number; usedPct: number; created: number; invalid: boolean }
+export type LvmSnapRule = { lv: string; every: 'hourly' | 'daily' | 'weekly' | 'monthly'; keep: number; sizePct: number }
 export type ZfsSnapRule = { dataset: string; every: 'hourly' | 'daily' | 'weekly' | 'monthly'; keep: number }
 const zSnapPath = z.string().max(4096).refine(p => !p.startsWith('/') && !p.includes('\0') && !p.split('/').includes('..'), 'invalid path')
 
@@ -191,6 +193,12 @@ const PLAN_INPUTS = {
   'zfs.snapshot.rollback': z.object({ snapshot: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})*@[A-Za-z0-9_.:-]{1,128}$/) }),
   'zfs.snapshot.restore': z.object({ snapshot: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})*@[A-Za-z0-9_.:-]{1,128}$/), path: zSnapPath.refine(p => p !== '', 'pick a file or a folder') }),
   'zfs.snapshot.rules': z.object({ rules: z.array(z.object({ dataset: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})*$/), every: z.enum(['hourly', 'daily', 'weekly', 'monthly']), keep: z.number().int().min(1).max(1000) })).max(200) }),
+  // LVM snapshots (storage phase 2): vg/lv, vg/snapshot.
+  'lvm.snapshot.create': z.object({ lv: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/), sizePct: z.number().int().min(1).max(100) }),
+  'lvm.snapshot.destroy': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/) }),
+  'lvm.snapshot.rollback': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/) }),
+  'lvm.snapshot.restore': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/), path: zSnapPath.refine(p => p !== '', 'pick a file or a folder') }),
+  'lvm.snapshot.rules': z.object({ rules: z.array(z.object({ lv: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/), every: z.enum(['hourly', 'daily', 'weekly', 'monthly']), keep: z.number().int().min(1).max(1000), sizePct: z.number().int().min(1).max(100) })).max(200) }),
   // ZFS volumes (zvols): block devices; grown, never shrunk.
   'zfs.zvol.create': z.object({ name: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})+$/), size: z.number().int().positive().max(2 ** 53), sparse: z.boolean().optional() }),
   'zfs.zvol.resize': z.object({ name: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})+$/), size: z.number().int().positive().max(2 ** 53) }),
@@ -266,6 +274,10 @@ async function workerInput(ctx: Context & { user: { userId: string } }, op: Plan
   // A remote share stores a password for root: admins only.
   if (op.startsWith('mount.remote') && !ctx.user?.isAdmin)
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can mount a remote share' })
+  // Snapshots of LVM volumes: browsing shows every user's file names, rolling
+  // back loses data. Admins only, as for ZFS.
+  if (op.startsWith('lvm.snapshot.') && !ctx.user?.isAdmin)
+    throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can manage snapshots' })
   if (op.startsWith('zfs.') && !ctx.user?.isAdmin)
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can manage ZFS pools and datasets' })
   const parsed = PLAN_INPUTS[op].safeParse(raw)
@@ -620,6 +632,9 @@ export const storageRouter = router({
     // one (admins only: it shows the names of every user's files).
     snapshots: storageProcedure.query(async () => requestSync<{ snapshots: ZfsSnap[]; rules: ZfsSnapRule[] }>('root.zfs.snapshots', {}, 30_000)),
     remoteMounts: storageProcedure.query(async () => requestSync<{ mounts: Array<{ kind: 'nfs' | 'smb'; server: string; share: string; mountPoint: string; readOnly: boolean; automount: boolean; mounted: boolean; username?: string }> }>('root.mount.remote.list', {}, 10_000)),
+    lvmSnapshots: storageProcedure.query(async () => requestSync<{ snapshots: LvmSnap[]; rules: LvmSnapRule[] }>('root.lvm.snapshots', {}, 30_000)),
+    lvmSnapshotLs: adminProcedure.input(z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/), path: zSnapPath }))
+      .query(async ({ input }) => requestSync<{ entries: Array<{ name: string; kind: 'dir' | 'file' | 'link' | 'dataset' | 'other'; size: number; mtime: number }>; truncated: boolean }>('root.lvm.snapshot.ls', input, 60_000)),
     snapshotLs: adminProcedure.input(z.object({ snapshot: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})*@[A-Za-z0-9_.:-]{1,128}$/), path: zSnapPath }))
       .query(async ({ input }) => requestSync<{ entries: Array<{ name: string; kind: 'dir' | 'file' | 'link' | 'dataset' | 'other'; size: number; mtime: number }>; truncated: boolean }>('root.zfs.snapshot.ls', input, 30_000)),
   }),
