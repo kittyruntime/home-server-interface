@@ -16,6 +16,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   version shows only to whoever could read it then.
 - SMB shares on a ZFS dataset show its HSI snapshots in the Previous versions
   tab of the client (Samba vfs_shadow_copy2).
+- Storage alerts: an LVM snapshot over 80 % full (critical over 95 %, and once
+  it is invalid), a maintenance run that failed (SMART self-test, RAID
+  consistency check, TRIM, a scrub that could not start), and a remote share
+  mounted at boot that is not mounted (checked from 10 minutes after boot).
+- Cloud backup repositories through rclone: Google Drive and Dropbox with a
+  token from `rclone authorize`, Backblaze B2 with its keys, or any other cloud
+  storage rclone supports (OneDrive, pCloud, WebDAV...) from its settings. The
+  installer adds rclone (pinned version and checksum); the settings stay
+  root-only and keep the tokens rclone refreshes. Settings that run a program,
+  and backends that reach the server's own files, are refused.
+- Two-step verification of the web sign-in (TOTP): turn it on in My profile
+  with any authenticator app, with 10 single-use recovery codes; a user
+  manager can reset it for another account that lost its phone. Each code is
+  accepted once, the code step is rate-limited like the password, and the
+  secret is encrypted at rest. SMB, SFTP and access tokens are unchanged.
+- Search from anywhere: Ctrl+K (Cmd+K), or / outside a text field, or the
+  magnifier in the side bar (the bottom bar on a phone) opens a command
+  palette that finds apps, sections of Settings and Storage, common tasks and
+  files by name in the Places you can read.
+- Gradient wallpapers in desktop mode: Aurora, Dawn, Lagoon, Dune, Forest,
+  Nebula, Mist and Graphite, next to a color or an image.
+
+### Changed
+
+- Frosted glass surfaces: cards and panels are translucent panes over a faint
+  field of the theme's colors; in desktop mode the wallpaper spans the screen,
+  the dock's bar, the windows (more opaque when active), menus and dialogs are
+  frosted panes, and the page blurs behind a dialog. Everything is solid again
+  when the system asks for less transparency.
+- In Files, the folder filter moved from Ctrl+K to Ctrl+F: Ctrl+K opens the
+  search everywhere.
+- The App Store's catalog comes only from the catalog repository
+  (home-server-interface-apps): HSI no longer ships a copy of the apps. Until a
+  server has fetched the signed catalog once, the store says so; the last
+  catalog fetched is kept for restarts offline, and a release never accepts a
+  catalog older than the one published when it was made.
+
+### Fixed
+
+- The installer retries its downloads (the release, its checksums, restic,
+  rclone, nats-server) on any error, including the intermittent HTTP errors of
+  GitHub's release downloads.
 
 ## [1.98.0] - 2026-11-30
 

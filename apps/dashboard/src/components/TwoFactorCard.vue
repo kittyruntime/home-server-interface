@@ -107,7 +107,7 @@ const spacedSecret = computed(() => secret.value.replace(/(.{4})/g, '$1 ').trim(
 <template>
   <div class="space-y-2">
     <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('twoFactor.title') }}</h4>
-    <Card class="block gap-0 shadow-none px-4 py-3 space-y-3">
+    <Card class="block gap-0 px-4 py-3 space-y-3">
       <template v-if="status">
         <!-- Status and actions -->
         <div v-if="step === 'idle'" class="flex flex-wrap items-center gap-3">

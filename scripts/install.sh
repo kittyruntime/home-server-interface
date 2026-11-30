@@ -144,7 +144,7 @@ install_rclone() {
   sum="RCLONE_SHA256_${arch}"; sum="${!sum}"
   name="rclone-v${RCLONE_VERSION}-linux-${arch}"
   tmp="$(mktemp -d)"
-  if ! curl -fsSL --retry 3 -o "$tmp/rclone.zip" "${RCLONE_URL_BASE}/v${RCLONE_VERSION}/${name}.zip"; then
+  if ! curl -fsSL "${CURL_RETRY[@]}" -o "$tmp/rclone.zip" "${RCLONE_URL_BASE}/v${RCLONE_VERSION}/${name}.zip"; then
     rm -rf "$tmp"; warn "Could not download rclone ${RCLONE_VERSION}: cloud backup repositories are unavailable until the installer runs again"; return 1
   fi
   if [[ "$(sha256sum "$tmp/rclone.zip" | cut -d' ' -f1)" != "$sum" ]]; then
