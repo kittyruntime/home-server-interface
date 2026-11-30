@@ -35,7 +35,8 @@ run even when the HSI server is down:
 
 - **Sync** plans copy a folder with rsync, locally or over SSH, as a mirror.
 - **Versions** plans take encrypted snapshots with restic into a repository (a
-  folder, an SFTP server, S3-compatible storage or a restic REST server), keep the
+  folder, an SFTP server, S3-compatible storage, a restic REST server or cloud
+  storage such as Google Drive through rclone), keep the
   history you choose and let you restore a file or a folder from any snapshot.
 
 A failed run or a failed repository check raises an alert. See

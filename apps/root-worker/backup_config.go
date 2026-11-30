@@ -90,6 +90,8 @@ type repositoryCfg struct {
 	Bucket   string        `json:"bucket"`
 	URL      string        `json:"url"`
 	Check    checkSchedule `json:"check"`
+	// Provider (rclone): drive, dropbox, onedrive, b2 or other.
+	Provider string `json:"provider,omitempty"`
 }
 
 type backupConfig struct {
@@ -105,6 +107,11 @@ type repoSecrets struct {
 	SecretAccessKey string `json:"secretAccessKey"`
 	RestUser        string `json:"restUser"`
 	RestPassword    string `json:"restPassword"`
+	// RcloneConfig: the rclone section given at the save (see backup_rclone.go).
+	RcloneConfig string `json:"rcloneConfig,omitempty"`
+	// rcloneConfPath, when set, replaces the repository's configuration file
+	// (a probe before the save).
+	rcloneConfPath string
 }
 
 var (
@@ -403,6 +410,13 @@ func validateRepository(r repositoryCfg) error {
 				return fmt.Errorf("invalid S3 prefix")
 			}
 		}
+	case "rclone":
+		if !rcloneProviders[r.Provider] {
+			return fmt.Errorf("invalid cloud provider")
+		}
+		if !validRclonePath(r.Path) {
+			return fmt.Errorf("invalid folder in the cloud storage")
+		}
 	case "rest":
 		u, err := url.Parse(r.URL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
@@ -514,6 +528,9 @@ func writeRepoSecrets(id string, s repoSecrets) error {
 func removeRepoSecrets(id string) error {
 	path, err := repoSecretsPath(id)
 	if err != nil {
+		return err
+	}
+	if err := removeRcloneConf(id); err != nil {
 		return err
 	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {

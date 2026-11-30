@@ -72,7 +72,8 @@ const zBackupPlan = z.object({
 const zBackupRepository = z.object({
   id: zBackupId,
   name: zBackupName,
-  type: z.enum(['local', 'sftp', 's3', 'rest']),
+  type: z.enum(['local', 'sftp', 's3', 'rest', 'rclone']),
+  provider: z.enum(['drive', 'dropbox', 'onedrive', 'b2', 'other']).optional(),
   path: z.string().max(4096).default(''), host: z.string().max(253).default(''), user: z.string().max(32).default(''),
   port: z.number().int().min(0).max(65535).default(0),
   endpoint: z.string().max(260).default(''), bucket: z.string().max(63).default(''), url: z.string().max(2048).default(''),
@@ -90,6 +91,8 @@ const zBackupSecrets = z.object({
   secretAccessKey: z.string().max(1024).default(''),
   restUser: z.string().max(256).default(''),
   restPassword: z.string().max(1024).default(''),
+  // The rclone settings of a cloud repository (key = value lines).
+  rcloneConfig: z.string().max(65536).default(''),
 })
 export type ZfsSnap = { name: string; dataset: string; short: string; created: number; used: number; refer: number }
 export type LvmSnap = { name: string; vg: string; short: string; origin: string; size: number; usedPct: number; created: number; invalid: boolean }
