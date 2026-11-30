@@ -495,6 +495,7 @@ export default {
       disks: 'drives smart hard disk ssd',
       maintenance: 'scrub trim smart check',
     },
+  },
   twoFactor: {
     title: 'Two-step verification',
     off: 'Off: your password alone signs you in.',

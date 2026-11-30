@@ -496,6 +496,7 @@ export default {
       disks: 'disques smart ssd',
       maintenance: 'scrub trim smart vérification',
     },
+  },
   twoFactor: {
     title: 'Validation en deux étapes',
     off: 'Désactivée : votre mot de passe suffit pour vous connecter.',
