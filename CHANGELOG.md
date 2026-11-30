@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- LVM snapshots in Storage > Snapshots, next to the ZFS ones: take one (a share
+  of the volume's size from its volume group, with how full it is), browse it
+  and restore a file or folder next to the original, roll the volume back,
+  delete it, and schedule them per volume with how many to keep. A snapshot is
+  never listed as a volume of its own.
+
+### Added
+
 - Scheduled TRIM in Storage > Maintenance: fstrim on every filesystem that
   supports it and zpool trim on ZFS pools, with each one's result; off by
   default, as most systems already run util-linux's weekly fstrim.timer.

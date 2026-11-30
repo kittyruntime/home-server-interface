@@ -1,5 +1,14 @@
-// Pure helpers of the ZFS Snapshots section.
-export type Snap = { name: string; dataset: string; short: string; created: number; used: number; refer: number }
+// Pure helpers of the Snapshots section (ZFS datasets and LVM volumes).
+/** `dataset`: what it is a snapshot of (a ZFS dataset, or vg/lv). */
+export type Snap = { name: string; dataset: string; short: string; created: number; used: number; refer: number
+  type?: 'zfs' | 'lvm'; usedPct?: number; invalid?: boolean }
+export type LvmSnap = { name: string; vg: string; short: string; origin: string; size: number; usedPct: number; created: number; invalid: boolean }
+
+/** An LVM snapshot as a row: its used space is how much of its copy-on-write space is taken. */
+export function fromLvm(s: LvmSnap): Snap {
+  return { name: s.name, dataset: s.origin, short: s.short, created: s.created, used: Math.round((s.size * s.usedPct) / 100), refer: 0,
+    type: 'lvm', usedPct: s.usedPct, invalid: s.invalid }
+}
 export type SnapKind = 'manual' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'other'
 
 /** Each dataset with its snapshots, newest first, and the space they hold. */
@@ -12,7 +21,8 @@ export function byDataset(snaps: Snap[], datasets: string[]) {
 
 /** Who took a snapshot: HSI by hand, an HSI schedule, or something else. */
 export function snapKind(short: string): SnapKind {
-  const m = /^hsi-(manual|hourly|daily|weekly|monthly)-/.exec(short)
+  // ZFS: hsi-<kind>-...; LVM: <volume>-hsi-<kind>-...
+  const m = /(?:^|-)hsi-(manual|hourly|daily|weekly|monthly)-[0-9]/.exec(short)
   return m ? (m[1] as SnapKind) : 'other'
 }
 
