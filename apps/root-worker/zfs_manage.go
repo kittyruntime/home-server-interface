@@ -269,6 +269,20 @@ func planZfsPoolDestroy(raw json.RawMessage) (*opPlan, *fsError) {
 	if pool == nil {
 		return nil, &fsError{Code: "ENOENT", Message: "The pool " + req.Name + " is not imported"}
 	}
+	// Its zvols go with it: none may be in use, and the plan names them.
+	zvols := []string{}
+	for _, z := range info.Zvols {
+		if z.Pool != req.Name {
+			continue
+		}
+		if z.InUse != "" {
+			return nil, &fsError{Code: "EBUSY", Message: "the zvol " + z.Name + " is " + z.InUse + ": stop using it first"}
+		}
+		if open := zvolOpenCheck(z.Name); open != "" {
+			return nil, &fsError{Code: "EBUSY", Message: "the zvol " + z.Name + " is " + open + ": stop using it first"}
+		}
+		zvols = append(zvols, z.Name)
+	}
 	wipes, disks := zfsWipeTargets(*pool, others)
 	var devs []string
 	for _, w := range wipes {
@@ -283,7 +297,7 @@ func planZfsPoolDestroy(raw json.RawMessage) (*opPlan, *fsError) {
 		diskDevs = append(diskDevs, "/dev/"+d)
 	}
 	steps := []planStep{destructiveAll(cmdStep(req.Name,
-		"Destroy the ZFS pool "+req.Name+" and every dataset and file in it", []string{"zpool", "destroy", req.Name}), diskDevs),
+		"Destroy the ZFS pool "+req.Name+" and every dataset and file in it"+zvolsClause(zvols), []string{"zpool", "destroy", req.Name}), diskDevs),
 		// Unwatched at once: a pool that is gone must not be reported missing.
 		watchedStep("Stop watching "+req.Name, withoutWatched(loadWatchedPools(), req.Name))}
 	// Wiped so that the disks show as free again; a wipe that fails only warns.

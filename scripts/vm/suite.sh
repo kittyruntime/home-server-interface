@@ -1339,6 +1339,19 @@ case "$scenario" in
     apply_plan zfs.snapshot.destroy "{\"snapshot\":\"$snap\"}" >/dev/null
     vm_ssh "! zfs list -t snapshot '$snap' >/dev/null 2>&1" || fail "$snap was not deleted"
     log "Snapshots taken, browsed, restored, rolled back and scheduled through HSI"
+    # zvols: a sparse one is created as a block device, grown (never shrunk:
+    # refused), and deleted.
+    apply_plan zfs.zvol.create '{"name":"tank/vm1","size":1073741824,"sparse":true}' >/dev/null
+    vm_ssh 'for i in $(seq 1 20); do [ -b /dev/zvol/tank/vm1 ] && exit 0; sleep 1; done; exit 1' || fail "tank/vm1 has no block device"
+    api_query storage.zfs.list | python3 -c 'import json,sys; z=[x for x in json.load(sys.stdin)["zvols"] if x["name"]=="tank/vm1"][0]; assert z["sparse"] and z["size"]==1073741824 and z["device"]=="/dev/zvol/tank/vm1", z' \
+      || fail "tank/vm1 is not listed as a sparse 1 GiB zvol"
+    apply_plan zfs.zvol.resize '{"name":"tank/vm1","size":2147483648}' >/dev/null
+    [[ $(vm_ssh 'zfs get -Hp -o value volsize tank/vm1') == 2147483648 ]] || fail "tank/vm1 did not grow to 2 GiB"
+    plan=$(vm_ssh "curl -sk -H \"authorization: Bearer \$(cat /root/token)\" -H 'content-type: application/json' --data-binary @- https://127.0.0.1:9001/trpc/storage.plan" <<<'{"op":"zfs.zvol.resize","input":{"name":"tank/vm1","size":1073741824}}')
+    grep -q 'only grow' <<<"$plan" || fail "shrinking a zvol was not refused: $plan"
+    apply_plan zfs.zvol.destroy '{"name":"tank/vm1"}' >/dev/null
+    vm_ssh '! zfs list tank/vm1 >/dev/null 2>&1' || fail "tank/vm1 was not deleted"
+    log "A zvol created, grown and deleted through HSI"
     # Lot 5: tank (a mirror) gets a second mirror group of disks 5 and 6, then
     # disk 3 as one more copy in that group; its file survives both. Disk 3 is
     # detached again for the next check.
