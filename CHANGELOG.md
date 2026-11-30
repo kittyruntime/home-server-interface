@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Scheduled TRIM in Storage > Maintenance: fstrim on every filesystem that
+  supports it and zpool trim on ZFS pools, with each one's result; off by
+  default, as most systems already run util-linux's weekly fstrim.timer.
 - ZFS volumes (zvols) in Storage > Volumes: create one in a pool (sparse or
   reserved), grow it, delete it when nothing uses it; it is a block device at
   /dev/zvol/<pool>/<name> for virtual machines or iSCSI. HSI never shrinks one.
