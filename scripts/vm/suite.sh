@@ -607,14 +607,15 @@ remote_mount_feature() {
   apply_plan mount.remote '{"kind":"nfs","server":"127.0.0.1","share":"/srv/vm-mirror","mountPoint":"/mnt/remote-nfs","readOnly":true}' >/dev/null
   vm_ssh 'test -f /mnt/remote-nfs/from-smb/hello.txt && grep -q "127.0.0.1:/srv/vm-mirror	/mnt/remote-nfs	nfs" /etc/fstab' || fail "the NFS share is not mounted with its fstab line"
   apply_plan mount.remote "{\"kind\":\"smb\",\"server\":\"127.0.0.1\",\"share\":\"mirror\",\"mountPoint\":\"/mnt/remote-smb\",\"automount\":true,\"username\":\"vmuser\",\"password\":\"$USER_PASSWORD\"}" >/dev/null
-  vm_ssh '[ "$(stat -c %a /etc/hsi/cifs/mnt-remote-smb.cred)" = 600 ] && ! grep -q password /etc/fstab' || fail "the SMB password is not kept apart, root only"
+  # Named like the systemd unit: mnt-remote\x2dsmb.cred.
+  vm_ssh 'f=$(ls /etc/hsi/cifs/*.cred) && [ "$(stat -c %a "$f")" = 600 ] && grep -q "^password=" "$f" && ! grep -q password /etc/fstab' || fail "the SMB password is not kept apart, root only"
   vm_ssh 'systemctl is-active mnt-remote\\x2dsmb.automount >/dev/null && cmp -s /etc/hostname /mnt/remote-smb/from-smb/hello.txt' || fail "the SMB share is not mounted on access"
   out=$(api_query storage.zfs.remoteMounts)
   python3 -c 'import json,sys; m={x["mountPoint"]: x for x in json.loads(sys.argv[1])["mounts"]}; assert m["/mnt/remote-nfs"]["readOnly"] and m["/mnt/remote-smb"]["automount"] and m["/mnt/remote-smb"]["username"]=="vmuser", m' "$out" \
     || fail "the remote shares are not listed: $out"
   apply_plan mount.remote.remove '{"mountPoint":"/mnt/remote-smb"}' >/dev/null
   apply_plan mount.remote.remove '{"mountPoint":"/mnt/remote-nfs"}' >/dev/null
-  vm_ssh '! grep -q /mnt/remote- /etc/fstab && ! findmnt /mnt/remote-nfs >/dev/null && ! test -e /etc/hsi/cifs/mnt-remote-smb.cred' || fail "removing the remote shares left something behind"
+  vm_ssh '! grep -q /mnt/remote- /etc/fstab && ! findmnt /mnt/remote-nfs >/dev/null && [ -z "$(ls -A /etc/hsi/cifs 2>/dev/null)" ]' || fail "removing the remote shares left something behind"
   apply_plan share.update "{\"id\":\"$share\",\"nfs\":false}" sharing >/dev/null
   log "Remote shares: NFS mounted read only, SMB on access with a root-only password, both removed"
 }
