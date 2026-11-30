@@ -35,13 +35,17 @@ const loopbackOnly = (address: string) =>
 // tRPC adapter reads it (decoded, split on commas). A batch packs several
 // procedures in one path, so each entry counts. It reads the route parameter,
 // not the raw URL, so it sees exactly what tRPC will execute.
+const LOGIN_LIKE = new Set(['auth.login', 'auth.loginCode', 'backup.password', 'twoFactor.setup', 'twoFactor.disable', 'twoFactor.regenerateRecoveryCodes'])
+
 export function sensitiveCalls(path: string): { login: number; unlock: number } {
   const out = { login: 0, unlock: 0 }
   let list = path
   try { list = decodeURIComponent(path) } catch { /* keep the raw path */ }
   for (const name of list.split(',')) {
-    // backup.password reveals a repository password after a re-authentication.
-    if (name === 'auth.login' || name === 'backup.password') out.login++
+    // backup.password reveals a repository password after a re-authentication;
+    // auth.loginCode takes the second step of a sign-in, and the twoFactor
+    // changes check the password or a code.
+    if (LOGIN_LIKE.has(name)) out.login++
     else if (name === 'shareLink.unlock') out.unlock++
   }
   return out

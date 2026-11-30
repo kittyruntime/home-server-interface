@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Two-step verification of the web sign-in (TOTP): turn it on in My profile
+  with any authenticator app, with 10 single-use recovery codes; a user
+  manager can reset it for an account that lost its phone. Each code is
+  accepted once, the code step is rate-limited like the password, and the
+  secret is encrypted at rest. SMB, SFTP and access tokens are unchanged.
+
 ## [1.98.0] - 2026-11-30
 
 ### Added
