@@ -195,6 +195,12 @@ func listNoLinks(root, rel, shown string, isChild func(name string) bool) ([]sna
 	if err != nil {
 		return nil, false, &fsError{Code: "ERR", Message: "cannot open " + shown + " in the snapshot (a link or not a folder)"}
 	}
+	entries, truncated := listDirFd(fd, isChild)
+	return entries, truncated, nil
+}
+
+// listDirFd lists the folder fd and closes it.
+func listDirFd(fd int, isChild func(name string) bool) ([]snapEntry, bool) {
 	dir := os.NewFile(uintptr(fd), "snapshot")
 	defer dir.Close()
 	names, _ := dir.Readdirnames(maxSnapEntries + 1) // io.EOF on an empty folder
@@ -225,7 +231,7 @@ func listNoLinks(root, rel, shown string, isChild func(name string) bool) ([]sna
 		}
 		entries = append(entries, snapEntry{Name: n, Kind: kind, Size: st.Size, MTime: st.Mtim.Sec})
 	}
-	return entries, truncated, nil
+	return entries, truncated
 }
 
 // restoredName: "photo.jpg" restored on 2026-11-26 10:05 becomes

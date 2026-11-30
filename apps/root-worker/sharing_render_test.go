@@ -144,3 +144,45 @@ func TestRenderNoFruitWithoutTimeMachine(t *testing.T) {
 		t.Fatal("fruit written without a Time Machine share")
 	}
 }
+
+func TestRenderSmbConfShadowCopies(t *testing.T) {
+	conf, err := renderSmbConf([]shareDef{
+		{Name: "photos", Path: "/srv/tank/photos", ValidUsers: []string{"alice"}, ShadowCopyMount: "/srv/tank"},
+		{Name: "plain", Path: "/srv/data/plain", ValidUsers: []string{"alice"}},
+	}, smbSettings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	photos := conf[strings.Index(conf, "[photos]"):strings.Index(conf, "[plain]")]
+	for _, want := range []string{
+		"vfs objects = shadow_copy2\n",
+		"shadow:mountpoint = /srv/tank\n",
+		"shadow:snapdir = .zfs/snapshot\n",
+		`shadow:snapprefix = ^hsi-\(hourly\|daily\|weekly\|monthly\|manual\)$` + "\n",
+		"shadow:delimiter = -20\n",
+		"shadow:format = -%Y%m%d-%H%M\n",
+		"shadow:localtime = yes\n",
+	} {
+		if !strings.Contains(photos, want) {
+			t.Errorf("missing %q in\n%s", want, photos)
+		}
+	}
+	if strings.Contains(conf[strings.Index(conf, "[plain]"):], "shadow") {
+		t.Error("a share without snapshots got shadow copies")
+	}
+}
+
+func TestShadowCopyMountsOnlyForZfsShares(t *testing.T) {
+	mi := "22 1 0:21 / / rw - ext4 /dev/sda1 rw\n40 22 0:40 / /srv/tank rw - zfs tank/data rw\n41 22 0:41 / /srv/odd%dir rw - zfs tank/odd rw\n"
+	got := withShadowCopies([]shareDef{
+		{Name: "z", Path: "/srv/tank/photos"},
+		{Name: "e", Path: "/home/plain"},
+		{Name: "odd", Path: "/srv/odd%dir/x"},
+	}, mi, true, func(p string) (string, error) { return p, nil })
+	if got[0].ShadowCopyMount != "/srv/tank" || got[1].ShadowCopyMount != "" || got[2].ShadowCopyMount != "" {
+		t.Fatalf("got %+v", got)
+	}
+	if off := withShadowCopies([]shareDef{{Name: "z", Path: "/srv/tank/photos"}}, mi, false, func(p string) (string, error) { return p, nil }); off[0].ShadowCopyMount != "" {
+		t.Fatal("shadow copies without the samba module")
+	}
+}

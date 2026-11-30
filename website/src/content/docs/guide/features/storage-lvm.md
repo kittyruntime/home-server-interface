@@ -86,3 +86,7 @@ becomes invalid and can only be deleted, so give a busy volume a larger share.
 
 Only data volumes (mounted in /srv, /mnt or /media) are snapshotted.
 
+Users find the versions of their own files in the file manager (**Previous
+versions**). SMB clients do not see LVM snapshots as previous versions: only
+ZFS snapshots are offered over SMB.
+

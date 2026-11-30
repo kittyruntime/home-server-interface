@@ -1393,6 +1393,28 @@ case "$scenario" in
     vm_ssh 'systemctl start hsi-maintenance.service; zfs list -H -o name -t snapshot tank/media' > /tmp/hsi-snaps.txt || true
     grep -q '@hsi-hourly-' /tmp/hsi-snaps.txt || fail "the hourly maintenance took no scheduled snapshot: $(cat /tmp/hsi-snaps.txt)"
     grep -qF "$snap" /tmp/hsi-snaps.txt || fail "the scheduled pruning deleted the manual snapshot"
+    # Previous versions: once hello.txt changes, the file manager lists the
+    # version the snapshots hold and restores it beside the current file;
+    # over SMB, a share on the dataset shows the snapshots as previous versions.
+    vm_ssh 'echo changed > /srv/tank/media/hello.txt'
+    versions=$(api_get fs.versions '{"path":"/srv/tank/media/hello.txt"}')
+    python3 -c 'import json,sys; v=json.loads(sys.argv[1])["versions"]; assert v and v[0]["engine"]=="zfs" and v[0]["kind"]=="file" and v[0]["size"]==6, v' "$versions" \
+      || fail "the file manager lists no previous version of hello.txt: $versions"
+    snapv=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["versions"][0]["snapshot"])' "$versions")
+    restored=$(api fs.versionRestore "{\"path\":\"/srv/tank/media/hello.txt\",\"snapshot\":\"$snapv\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])')
+    [[ $(vm_ssh "cat '/srv/tank/media/$restored' /srv/tank/media/hello.txt") == $'hello\nchanged' ]] \
+      || fail "the previous version was not restored beside hello.txt as $restored"
+    api_get fs.versionLs "{\"path\":\"/srv/tank/media\",\"snapshot\":\"$snapv\"}" | grep -q '"hello.txt"' || fail "the folder version does not list hello.txt"
+    vm_apt_install samba smbclient || fail "could not install Samba"
+    place=$(api place.create '{"name":"Media","path":"/srv/tank/media"}' | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("id") or d["place"]["id"])')
+    apply_plan share.create "{\"placeId\":\"$place\",\"smbName\":\"media\",\"guestOk\":true,\"readOnly\":true}" sharing >/dev/null
+    vm_ssh 'testparm -s /etc/nasui/samba/smb.conf 2>/dev/null' > "$VM_DIR/testparm-shadow.log"
+    for line in "vfs objects = shadow_copy2" "shadow:mountpoint = /srv/tank/media" "shadow:delimiter = -20"; do
+      grep -qF "$line" "$VM_DIR/testparm-shadow.log" || { cat "$VM_DIR/testparm-shadow.log"; fail "the share on tank/media misses: $line"; }
+    done
+    vm_ssh "smbclient //127.0.0.1/media -N -c 'allinfo hello.txt'" > "$VM_DIR/allinfo.log" 2>&1 || true
+    [[ $(grep -c '@GMT-' "$VM_DIR/allinfo.log") -ge 2 ]] || { cat "$VM_DIR/allinfo.log"; fail "SMB shows fewer than two previous versions of hello.txt (manual and hourly)"; }
+    log "Previous versions listed and restored in the file manager, and shown over SMB"
     apply_plan zfs.snapshot.destroy "{\"snapshot\":\"$snap\"}" >/dev/null
     vm_ssh "! zfs list -t snapshot '$snap' >/dev/null 2>&1" || fail "$snap was not deleted"
     log "Snapshots taken, browsed, restored, rolled back and scheduled through HSI"

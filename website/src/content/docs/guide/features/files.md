@@ -105,6 +105,25 @@ now or keep what it holds.
 Where there is no trash, deleting is permanent and asks first. **Confirm before
 deleting**, in My profile, turns that question off or back on.
 
+## Previous versions
+
+When the volume of a Place has snapshots (ZFS or LVM, taken by hand or on a
+schedule in Storage > Snapshots), **Previous versions** in a file's context
+menu lists the versions they hold, newest first, once per change, with when
+the snapshot was taken and when the file was last modified then. **Restore a
+copy** puts that version next to the current file, as
+`name (restored <date>).ext`: nothing is replaced.
+
+On a folder, or on the background of the current folder, **Previous versions**
+lists the snapshots that hold it: **Open** one to find a file that changed or
+was deleted, and restore it into its folder, which must still exist. Only
+files are restored this way; an administrator restores a whole folder from
+Storage > Snapshots.
+
+You only see what you could read when the snapshot was taken. Over SMB, a
+share on a ZFS dataset also shows its snapshots in the **Previous versions**
+tab of a file's properties on the client.
+
 ## Share links
 
 ![Creating a share link](../../../../assets/share-link.png)
