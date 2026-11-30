@@ -28,7 +28,7 @@ function dismiss() {
 
 <template>
   <Transition name="ui-fade">
-    <section v-if="!dismissed" class="relative mb-4 overflow-hidden rounded-xl border border-base-300 bg-base-100 p-4 text-base-content shadow-sm" :aria-label="title">
+    <section v-if="!dismissed" class="glass relative mb-4 overflow-hidden rounded-xl border-base-300 p-4 text-base-content" :aria-label="title">
       <Button variant="ghost" size="icon-xs"
         :tooltip="t('ui.storage.IntroCard.dismiss')"
         :aria-label="t('ui.storage.IntroCard.dismissThisExplanation')"

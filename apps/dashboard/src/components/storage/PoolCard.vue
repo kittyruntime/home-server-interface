@@ -23,7 +23,7 @@ const healthy = computed(() => props.pool.state === 'ONLINE')
 </script>
 
 <template>
-  <Card class="block gap-0 py-0 shadow-none p-4" :class="healthy ? '' : 'border-warning/50'">
+  <Card class="block gap-0 py-0 p-4" :class="healthy ? '' : 'border-warning/50'">
     <div class="flex flex-wrap items-center gap-2">
       <DatabaseIcon class="size-4 text-engine-zfs" aria-hidden="true" />
       <Button variant="link" class="h-auto p-0 text-base font-semibold text-base-content" @click="emit('open')">{{ pool.name }}</Button>

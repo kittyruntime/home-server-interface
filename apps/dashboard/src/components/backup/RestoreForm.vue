@@ -145,7 +145,7 @@ function pollRestoreRestart() {
 </script>
 
 <template>
-  <div class="rounded-xl border bg-base-100 text-base-content shadow-sm overflow-hidden mt-5 overflow-hidden border-error/20">
+  <div class="glass rounded-xl text-base-content overflow-hidden mt-5 border-error/20">
     <div class="border-b border-base-300 p-5">
       <p class="text-sm font-medium text-base-content">{{ t('ui.backups.RestoreForm.restoreConfiguration') }}</p>
       <p class="mt-1 text-xs leading-5 text-base-content/70">{{ t('ui.backups.RestoreForm.validateAndRestoreAnHsi') }}</p>

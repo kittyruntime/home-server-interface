@@ -141,7 +141,7 @@ function manageInDevices() { emit('navigate', 'disks') }
 
         <div>
           <h3 class="eyebrow mb-2">{{ t('ui.storage.DiskPage.health') }}</h3>
-          <Card class="block gap-0 py-0 shadow-none px-4 py-3 text-sm space-y-1.5">
+          <Card class="block gap-0 py-0 px-4 py-3 text-sm space-y-1.5">
             <p :class="health.cls">{{ health.text }}</p>
             <p v-if="sm && sm.available" class="text-xs text-base-content/70">
               <span v-if="sm.temperature" class="tabular-nums">{{ sm.temperature }}°C · </span>

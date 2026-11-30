@@ -47,7 +47,7 @@ async function save() {
 </script>
 
 <template>
-  <form class="rounded-xl border bg-base-100 text-base-content shadow-sm overflow-hidden p-5 bg-base-100 space-y-4" @submit.prevent="save">
+  <form class="glass rounded-xl text-base-content overflow-hidden p-5 space-y-4" @submit.prevent="save">
     <h3 class="text-sm font-semibold text-base-content">{{ repository ? 'Edit repository' : 'New repository' }}</h3>
 
     <div class="grid gap-3 sm:grid-cols-2">

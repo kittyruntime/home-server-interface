@@ -795,3 +795,83 @@ html, body, #app {
   --menu-active-bg: var(--color-base-300);
   --menu-active-fg: var(--color-base-content);
 }
+
+/* ── Glass surfaces ────────────────────────────────────────────────────────
+   Cards are a pane of frosted glass over the app's ambient field: the theme's
+   base-100 at partial opacity, blurred and saturated behind, a lit top edge,
+   a hairline rim and a soft drop shadow. Every value derives from the theme,
+   so all themes, accents and roundness steps keep working. light-dark()
+   follows the theme's color-scheme. Without backdrop-filter, or when the
+   system asks for less transparency, a card is the solid base-100 surface. */
+
+/* Declared on each surface, not on :root: a var() inside a custom property
+   resolves where it is declared, so a pane in a dark area takes the dark
+   theme's base, and light-dark() reads that area's color-scheme. */
+:where([data-slot="card"], .glass, .glass-field) {
+  --glass-tint: color-mix(in oklab, var(--color-base-100) 68%, transparent);
+  --glass-blur: blur(22px) saturate(1.7);
+  --glass-rim: color-mix(in oklab, var(--color-base-content) 9%, transparent);
+  --glass-light: light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.10));
+  --glass-sheen: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.05));
+  --glass-shadow:
+    0 1px 1px light-dark(rgb(0 0 0 / 0.03), rgb(0 0 0 / 0.25)),
+    0 10px 30px -14px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.55));
+}
+
+@layer components {
+  [data-slot="card"],
+  .glass {
+    position: relative;
+    isolation: isolate;
+    background-color: var(--glass-tint);
+    /* The sheen: light caught along the top of the pane, fading downwards. */
+    background-image: linear-gradient(180deg, var(--glass-sheen), transparent 38%);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-rim);
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-light),
+      inset 0 0 0 1px color-mix(in oklab, var(--glass-light) 35%, transparent),
+      var(--glass-shadow);
+  }
+
+  /* A pane inside a pane is not glass again: one blur is clearer than two. */
+  :is([data-slot="card"], .glass) :is([data-slot="card"], .glass) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: color-mix(in oklab, var(--color-base-100) 55%, transparent);
+    box-shadow: inset 0 1px 0 0 var(--glass-light);
+  }
+
+  /* The field behind the panes: a faint wash of the theme's own colors, so
+     the glass has something to refract. Fixed to the app, not the scroll. */
+  .glass-field {
+    background-color: var(--color-base-200);
+    background-image:
+      radial-gradient(60rem 40rem at 0% 0%, color-mix(in oklab, var(--color-primary) 12%, transparent), transparent 70%),
+      radial-gradient(50rem 36rem at 100% 100%, color-mix(in oklab, var(--color-secondary) 10%, transparent), transparent 70%),
+      radial-gradient(40rem 30rem at 85% 10%, color-mix(in oklab, var(--color-accent) 7%, transparent), transparent 70%);
+    background-attachment: fixed;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-slot="card"],
+  .glass {
+    background-color: var(--color-base-100);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-slot="card"],
+  .glass,
+  :is([data-slot="card"], .glass) :is([data-slot="card"], .glass) {
+    background-color: var(--color-base-100);
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .glass-field {
+    background-image: none;
+  }
+}

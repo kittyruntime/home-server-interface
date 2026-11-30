@@ -57,7 +57,7 @@ onMounted(load)
     <ErrorState v-else-if="error" :message="error" :retry-label="t('ui.settings.TelemetrySection.retry')" @retry="load" />
 
     <div v-else-if="status" class="space-y-4 max-w-xl">
-      <Card class="flex flex-row items-center justify-between gap-4 px-4 py-3 shadow-none">
+      <Card class="flex flex-row items-center justify-between gap-4 px-4 py-3">
         <div class="min-w-0">
           <p class="text-sm text-base-content">{{ t('ui.settings.TelemetrySection.sendTheDailyHeartbeat') }}</p>
           <p v-if="status.disabledBy === 'environment'" class="text-xs text-base-content/70 mt-0.5">

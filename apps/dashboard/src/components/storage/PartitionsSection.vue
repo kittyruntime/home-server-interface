@@ -133,7 +133,7 @@ function openUmount(dev: BlockDev) { umountDlg.value?.open(dev) }
 
     <LoadingState v-if="loading && !devices.length" variant="block" />
     <Alert variant="destructive" v-else-if="error" class="mt-4"><AlertDescription>{{ error }}</AlertDescription></Alert>
-    <Card v-else-if="!disks.length" class="block gap-0 py-0 shadow-none px-4 py-8 text-center text-sm text-base-content/70">
+    <Card v-else-if="!disks.length" class="block gap-0 py-0 px-4 py-8 text-center text-sm text-base-content/70">
       {{ t('ui.storage.PartitionsSection.none') }}
     </Card>
     <div v-else class="space-y-3">

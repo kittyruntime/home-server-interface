@@ -143,7 +143,7 @@ onMounted(async () => {
           </Button>
         </div>
 
-        <Card v-if="!editingName" class="gap-0 py-0 shadow-none px-4 py-3 flex flex-row items-center justify-between">
+        <Card v-if="!editingName" class="gap-0 py-0 px-4 py-3 flex flex-row items-center justify-between">
           <span :class="me.displayName ? 'text-base-content text-sm' : 'text-base-content/70 text-sm'">
             {{ me.displayName || t('ui.settings.ProfileSection.notSet') }}
           </span>
@@ -182,7 +182,7 @@ onMounted(async () => {
           </Button>
         </div>
 
-        <Card v-if="!pwOpen" class="block gap-0 py-0 shadow-none px-4 py-3">
+        <Card v-if="!pwOpen" class="block gap-0 py-0 px-4 py-3">
           <span class="text-base-content/70 text-sm tracking-widest select-none">••••••••</span>
         </Card>
 
@@ -228,7 +228,7 @@ onMounted(async () => {
       <!-- ── Language ── -->
       <div class="space-y-2">
         <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('profile.language') }}</h4>
-        <Card class="gap-0 py-0 shadow-none px-4 py-3 flex flex-row flex-wrap items-center justify-between gap-3">
+        <Card class="gap-0 py-0 px-4 py-3 flex flex-row flex-wrap items-center justify-between gap-3">
           <NativeSelect
             :model-value="locale"
             :aria-label="t('profile.language')"
@@ -265,7 +265,7 @@ onMounted(async () => {
         </h4>
         <CollapsibleContent class="pt-2">
           <!-- One row per option: name and hint on the left, the switch on the right; the whole row toggles it. -->
-          <Card class="gap-0 py-0 shadow-none divide-y divide-base-300">
+          <Card class="gap-0 py-0 divide-y divide-base-300">
             <label class="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
               <span class="space-y-0.5">
                 <span class="block text-sm font-medium">{{ t('profile.confirmFileDelete') }}</span>

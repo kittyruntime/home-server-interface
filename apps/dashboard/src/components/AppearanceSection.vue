@@ -37,7 +37,7 @@ const RADII: { value: Appearance['radius']; key: string }[] = [
     <!-- ── Theme ── -->
     <div class="space-y-2">
       <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('appearance.theme') }}</h4>
-      <Card class="gap-0 py-0 shadow-none p-3">
+      <Card class="gap-0 py-0 p-3">
         <div role="radiogroup" :aria-label="t('appearance.theme')" class="grid grid-cols-2 gap-3 p-1 sm:grid-cols-3 lg:grid-cols-5">
           <label v-for="name in ['auto', ...THEMES] as const" :key="name"
             class="group cursor-pointer rounded-box outline-offset-2 has-[:checked]:outline-2 has-[:checked]:outline-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary">
@@ -61,7 +61,7 @@ const RADII: { value: Appearance['radius']; key: string }[] = [
     <!-- ── Accent color ── -->
     <div class="space-y-2">
       <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('appearance.accent') }}</h4>
-      <Card class="gap-0 py-0 shadow-none px-4 py-3">
+      <Card class="gap-0 py-0 px-4 py-3">
         <div role="radiogroup" :aria-label="t('appearance.accent')" class="flex flex-wrap gap-x-4 gap-y-2">
           <label v-for="opt in ACCENTS" :key="opt.value" class="flex cursor-pointer items-center gap-2 text-sm">
             <input
@@ -79,7 +79,7 @@ const RADII: { value: Appearance['radius']; key: string }[] = [
     <!-- ── Roundness ── -->
     <div class="space-y-2">
       <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('appearance.roundness') }}</h4>
-      <Card class="gap-0 py-0 shadow-none px-4 py-3">
+      <Card class="gap-0 py-0 px-4 py-3">
         <div role="radiogroup" :aria-label="t('appearance.roundness')" class="tabs tabs-box tabs-sm w-fit">
           <input
             v-for="r in RADII" :key="r.value"
@@ -95,7 +95,7 @@ const RADII: { value: Appearance['radius']; key: string }[] = [
     <!-- ── Density ── -->
     <div class="space-y-2">
       <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('appearance.density') }}</h4>
-      <Card class="gap-0 py-0 shadow-none px-4 py-3">
+      <Card class="gap-0 py-0 px-4 py-3">
         <div role="radiogroup" :aria-label="t('appearance.density')" class="tabs tabs-box tabs-sm w-fit">
           <input
             v-for="d in DENSITIES" :key="d"

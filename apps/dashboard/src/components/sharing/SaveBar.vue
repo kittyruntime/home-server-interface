@@ -10,7 +10,7 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <div class="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-box border border-base-300 bg-base-100 px-4 py-3 shadow-sm">
+  <div class="glass sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-box px-4 py-3">
     <span class="mr-auto text-sm text-base-content/80" role="status">{{ t('sharing.settings.unsaved') }}</span>
     <Button type="button" variant="ghost" size="sm" :disabled="saving" @click="emit('reset')">{{ t('sharing.detail.cancel') }}</Button>
     <Button type="submit" size="sm" :disabled="invalid || saving">

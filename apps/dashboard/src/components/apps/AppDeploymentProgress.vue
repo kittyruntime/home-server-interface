@@ -27,7 +27,7 @@ const emit = defineEmits<{
 
 <template>
   <section class="mx-auto w-full max-w-3xl p-4 sm:p-8" aria-labelledby="deployment-title">
-    <div class="rounded-xl border border-base-300 bg-base-100 p-5 sm:p-7 shadow-sm">
+    <div class="glass rounded-xl border-base-300 p-5 sm:p-7">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
           <p class="text-xs font-semibold uppercase tracking-wide text-base-content/60">{{ t('ui.apps.AppDeploymentProgress.deployment') }}</p>

@@ -16,7 +16,7 @@ const widths = [34, 46, 28, 40, 36]
       </div>
       <Skeleton class="h-9 w-full sm:w-72" />
     </div>
-    <ul class="mt-7 divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-100">
+    <ul class="glass mt-7 divide-y divide-base-300 overflow-hidden rounded-box">
       <li v-for="(w, i) in widths" :key="i" class="flex items-center gap-3.5 px-4 py-3">
         <Skeleton class="size-11 shrink-0 rounded-[23%]" />
         <div class="min-w-0 flex-1 space-y-2">
