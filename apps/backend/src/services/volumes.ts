@@ -19,6 +19,8 @@ export type VDev = {
   isSystem: boolean
   usage?: string
   owner?: string
+  /** An LVM snapshot, or LVM's -real/-cow device under a volume with snapshots. */
+  lvmRole?: 'snapshot' | 'internal'
   usageTotal: number
   usageUsed: number
   usageFree: number
@@ -156,14 +158,14 @@ export function buildVolumes(input: VolumeInput): VolumeOverview {
   // snapshot) shows the same UUID on each: one volume, the mounted device.
   const byUuid = new Map<string, VDev>()
   for (const d of nodes.values()) {
-    if (!d.uuid || !DATA_FILESYSTEMS.has(d.fstype)) continue
+    if (!d.uuid || !DATA_FILESYSTEMS.has(d.fstype) || d.lvmRole) continue
     const kept = byUuid.get(d.uuid)
     if (!kept || (!kept.mountpoint && d.mountpoint)) byUuid.set(d.uuid, d)
   }
 
   const volumes: Volume[] = []
   for (const dev of nodes.values()) {
-    if (!DATA_FILESYSTEMS.has(dev.fstype) || NOT_DEVICES.has(dev.type) || system.has(dev.name)) continue
+    if (!DATA_FILESYSTEMS.has(dev.fstype) || NOT_DEVICES.has(dev.type) || system.has(dev.name) || dev.lvmRole) continue
     if (dev.mountpoint && isSystemMount(dev.mountpoint)) continue
     if (dev.uuid && byUuid.get(dev.uuid) !== dev) continue
 

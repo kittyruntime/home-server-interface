@@ -23,6 +23,7 @@ import VgPage from './VgPage.vue'
 import MountsSection from './MountsSection.vue'
 import MaintenanceSection from './MaintenanceSection.vue'
 import { useHostTools } from './tools'
+import { useStorageData } from './store'
 import { createNav, navCrumbs, navOpen, navTo, sectionOf, leavesWizard, visibleSections, SECTION_LABELS, type StorageLocation, type StorageNav, type StorageSection } from '../../lib/storage-nav'
 
 const { t } = useI18n()
@@ -74,8 +75,9 @@ const ICONS: Record<StorageSection, Component> = {
   overview: GaugeIcon, disks: HardDriveIcon, pools: Layers3Icon, volumes: DatabaseIcon,
   mounts: FolderTreeIcon, snapshots: CameraIcon, maintenance: CalendarCheckIcon,
 }
-// Snapshots only when a type that has them is there (ZFS today).
-const navItems = computed(() => visibleSections({ snapshots: !!zfs.value?.available })
+// Snapshots only when a type that has them is there: ZFS, or an LVM volume group.
+const { lvmVGs } = useStorageData()
+const navItems = computed(() => visibleSections({ snapshots: !!zfs.value?.available || lvmVGs.value.length > 0 })
   .map(id => ({ id, label: SECTION_LABELS[id], icon: ICONS[id] })))
 </script>
 
