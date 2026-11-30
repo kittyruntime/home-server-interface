@@ -21,6 +21,27 @@ HSI is multi-user from the start.
 - **Audit log**: privileged actions are recorded with their parameters, secret
   values redacted.
 
+## Two-step verification
+
+In My profile, **Two-step verification** asks for a code from an authenticator
+app (Aegis, Google Authenticator, 1Password, Bitwarden and the like) after the
+password at every sign-in.
+
+- **Turn on** asks for your password, shows a QR code to scan (or a key to type)
+  and turns on with a first code from the app. It then shows 10 **recovery
+  codes**, once: each signs you in a single time without the phone. Copy or
+  download them and keep them somewhere safe.
+- **New recovery codes** replaces them all, after a code. **Turn off** asks for
+  the password and a code.
+- A user manager or an administrator can turn it off for an account that lost
+  both its phone and its recovery codes (the account's page, Danger zone).
+
+It protects signing in to the web interface. SMB and SFTP keep using the
+password alone, and access tokens for AI assistants are not concerned; an AI
+assistant can never change two-step verification. The secret is encrypted with
+the server's secrets key; going back to an earlier release than the one that
+added it signs in with the password alone.
+
 ## SMB shares
 
 Sharing publishes Places over SMB with Samba, in sync with HSI's accounts and

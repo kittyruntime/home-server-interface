@@ -13,7 +13,7 @@ import HsiMark from '../components/ui/HsiMark.vue'
 const { t } = useI18n()
 
 const router = useRouter()
-const { login } = useAuth()
+const { login, loginCode } = useAuth()
 
 const username = ref('')
 const password = ref('')
@@ -21,6 +21,9 @@ const showPassword = ref(false)
 const error = ref('')
 const loading = ref(false)
 const mounted = ref(false)
+// Two-step verification: the ticket the password gave, waiting for the code.
+const ticket = ref('')
+const otp = ref('')
 
 // No administrator yet, or a setup the admin has not finished (#12): the
 // assistant comes first.
@@ -34,20 +37,45 @@ onMounted(async () => {
   if (s?.required) void router.replace('/setup')
 })
 
+async function signedIn() {
+  const s = await setupStep()
+  router.push(s?.step ? '/setup' : '/')
+}
+
 async function handleLogin() {
   error.value = ''
   loading.value = true
   try {
-    await login(username.value, password.value)
-    const s = await setupStep()
-    router.push(s?.step ? '/setup' : '/')
+    if (ticket.value) {
+      await loginCode(username.value, ticket.value, otp.value)
+      await signedIn()
+      return
+    }
+    const pending = await login(username.value, password.value)
+    if (pending) {
+      ticket.value = pending.ticket
+      password.value = ''
+      return
+    }
+    await signedIn()
   } catch (err) {
-    error.value = err instanceof TRPCClientError && err.data?.code === 'TOO_MANY_REQUESTS'
-      ? err.message
-      : t('login.invalid')
+    const code = err instanceof TRPCClientError ? err.data?.code : undefined
+    if (code === 'TOO_MANY_REQUESTS') error.value = (err as Error).message
+    else if (ticket.value && code === 'UNAUTHORIZED' && (err as Error).message !== 'Invalid code') {
+      // The ticket expired or ran out of tries: back to the password.
+      ticket.value = ''
+      otp.value = ''
+      error.value = t('login.twoFactorExpired')
+    } else error.value = ticket.value ? t('login.invalidCode') : t('login.invalid')
   } finally {
     loading.value = false
   }
+}
+
+function backToPassword() {
+  ticket.value = ''
+  otp.value = ''
+  error.value = ''
 }
 </script>
 
@@ -64,42 +92,62 @@ async function handleLogin() {
         @submit.prevent="handleLogin"
         class="frost rounded-box p-7"
       >
-        <div class="mb-5">
-          <label for="login-username" class="mb-2 block text-sm font-medium text-base-content">{{ t('login.username') }}</label>
-          <Input
-            id="login-username"
-            v-model="username"
-            type="text"
-            autocomplete="username"
-            :placeholder="t('login.usernamePlaceholder')"
-          />
-        </div>
-
-        <div class="mb-6">
-          <label for="login-password" class="mb-2 block text-sm font-medium text-base-content">{{ t('login.password') }}</label>
-          <div class="relative">
+        <template v-if="ticket">
+          <div class="mb-6">
+            <label for="login-otp" class="mb-2 block text-sm font-medium text-base-content">{{ t('login.twoFactorCode') }}</label>
             <Input
-              id="login-password"
-              v-model="password"
-              :type="showPassword ? 'text' : 'password'"
-              autocomplete="current-password"
-              class="pr-10"
-              placeholder="••••••••"
+              id="login-otp"
+              v-model="otp"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              autofocus
+              maxlength="32"
+              class="text-center font-mono tracking-widest"
+              placeholder="123456"
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              @click="showPassword = !showPassword"
-              :aria-label="showPassword ? t('login.hidePassword') : t('login.showPassword')"
-              :aria-pressed="showPassword"
-              class="absolute right-1 top-1/2 -translate-y-1/2 text-base-content/70 hover:bg-transparent"
-            >
-              <EyeIcon v-if="!showPassword" aria-hidden="true" />
-              <EyeOffIcon v-else aria-hidden="true" />
-            </Button>
+            <p class="mt-2 text-xs text-base-content/70">{{ t('login.twoFactorHint') }}</p>
           </div>
-        </div>
+        </template>
+        <template v-else>
+          <div class="mb-5">
+            <label for="login-username" class="mb-2 block text-sm font-medium text-base-content">{{ t('login.username') }}</label>
+            <Input
+              id="login-username"
+              v-model="username"
+              type="text"
+              autocomplete="username"
+              :placeholder="t('login.usernamePlaceholder')"
+            />
+          </div>
+
+          <div class="mb-6">
+            <label for="login-password" class="mb-2 block text-sm font-medium text-base-content">{{ t('login.password') }}</label>
+            <div class="relative">
+              <Input
+                id="login-password"
+                v-model="password"
+                :type="showPassword ? 'text' : 'password'"
+                autocomplete="current-password"
+                class="pr-10"
+                placeholder="••••••••"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                @click="showPassword = !showPassword"
+                :aria-label="showPassword ? t('login.hidePassword') : t('login.showPassword')"
+                :aria-pressed="showPassword"
+                class="absolute right-1 top-1/2 -translate-y-1/2 text-base-content/70 hover:bg-transparent"
+              >
+                <EyeIcon v-if="!showPassword" aria-hidden="true" />
+                <EyeOffIcon v-else aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
+
+        </template>
 
         <div v-if="error" role="alert" class="mb-4 flex items-center justify-center gap-1.5 text-sm text-error">
           <CircleAlertIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -111,7 +159,10 @@ async function handleLogin() {
           :disabled="loading"
           class="w-full justify-center"
         >
-          {{ loading ? t('login.signingIn') : t('login.signIn') }}
+          {{ loading ? t('login.signingIn') : ticket ? t('login.verify') : t('login.signIn') }}
+        </Button>
+        <Button v-if="ticket" type="button" variant="ghost" size="sm" class="mt-2 w-full justify-center" @click="backToPassword">
+          {{ t('login.backToPassword') }}
         </Button>
       </form>
 

@@ -9,6 +9,8 @@ import LoadingState from './ui/LoadingState.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { trpc } from '../lib/trpc'
 import { applyPlanned } from '../lib/plan'
+import { useConfirm } from '../lib/confirm'
+import { useToast } from '../lib/toast'
 import { useAuth } from '../lib/auth'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -77,6 +79,30 @@ async function toggleSamba() {
 }
 
 onMounted(loadIdentity)
+
+// ── Two-step verification: reset for an account that lost its phone ─────────
+const { confirm } = useConfirm()
+const toast = useToast()
+const twoFactorOn = ref(false)
+const twoFactorBusy = ref(false)
+onMounted(async () => {
+  try { twoFactorOn.value = (await trpc.twoFactor.enabledUsers.query()).includes(props.user.id) } catch { /* not shown */ }
+})
+
+async function resetTwoFactor() {
+  const name = props.user.displayName || props.user.username
+  if (!await confirm(t('twoFactor.resetConfirm', { name }), { title: t('twoFactor.reset'), confirmLabel: t('twoFactor.turnOff'), danger: true })) return
+  twoFactorBusy.value = true
+  try {
+    await trpc.twoFactor.reset.mutate({ userId: props.user.id })
+    twoFactorOn.value = false
+    toast.success(t('twoFactor.resetDone', { name }))
+  } catch (e: any) {
+    toast.error(e?.message ?? t('uis.settings.UserDetailPanel.failedToUpdate'))
+  } finally {
+    twoFactorBusy.value = false
+  }
+}
 
 const form        = reactive({ displayName: props.user.displayName ?? '' })
 const saveLoading = ref(false)
@@ -333,6 +359,16 @@ async function deleteUser() {
     <!-- ── Danger zone ─────────────────────────────────────────────────────── -->
     <div v-if="!isSelf" class="space-y-3 pt-2">
       <h4 class="text-2xs font-semibold uppercase tracking-caps text-error">{{ t('ui.settings.UserDetailPanel.dangerZone') }}</h4>
+
+      <Alert v-if="twoFactorOn" variant="destructive" class="block p-4 text-base-content" role="note">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-sm font-medium text-base-content">{{ t('twoFactor.reset') }}</p>
+            <p class="text-xs text-base-content/70 mt-0.5">{{ t('twoFactor.onForAccount') }}</p>
+          </div>
+          <Button variant="outline" size="sm" :disabled="twoFactorBusy" class="shrink-0" @click="resetTwoFactor">{{ t('twoFactor.turnOff') }}</Button>
+        </div>
+      </Alert>
 
       <Alert variant="destructive" class="block p-4 text-base-content" role="note">
         <div class="flex items-start justify-between gap-4">

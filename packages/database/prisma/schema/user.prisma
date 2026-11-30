@@ -28,6 +28,7 @@ model User {
   assistantUsage AssistantUsage[]
   dashboardBoards DashboardBoard[]
   dashboardWalls  DashboardWall[]
+  twoFactor       UserTwoFactor?
 }
 
 model UserCapability {
@@ -38,4 +39,19 @@ model UserCapability {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([userId, capability])
+}
+
+// Two-step verification (TOTP, RFC 6238) of an account. A row without
+// enabledAt is an enrollment not confirmed yet. The secret is encrypted with
+// HSI_SECRETS_KEY; recovery codes are kept as SHA-256 hashes, each used once.
+model UserTwoFactor {
+  userId        String    @id
+  secret        String
+  enabledAt     DateTime?
+  // The last time step a code was accepted for: a code is never accepted twice.
+  lastStep      Int?
+  recoveryCodes String    @default("[]")
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
