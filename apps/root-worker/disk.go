@@ -180,8 +180,11 @@ type BlockDev struct {
 	UsageFree   int64  `json:"usageFree"`
 	// Usage is what the device is used for; see assignUsage. Owner names the
 	// array (md0) or volume group that uses a member, when it is known.
-	Usage    string     `json:"usage"`
-	Owner    string     `json:"owner,omitempty"`
+	Usage string `json:"usage"`
+	Owner string `json:"owner,omitempty"`
+	// LvmRole: "snapshot" (an LVM snapshot) or "internal" (LVM's -real and -cow
+	// devices under a volume that has snapshots): never a volume of its own.
+	LvmRole  string     `json:"lvmRole,omitempty"`
 	Children []BlockDev `json:"children"`
 }
 
@@ -307,6 +310,11 @@ func handleBlockDevices(nc *nats.Conn, msg *nats.Msg) {
 		devices = append(devices, dev)
 	}
 	assignByID(devices, preferredByID(hostByIDLinks()))
+	snapDm := map[string]bool{}
+	for _, s := range listLvmSnapshots() {
+		snapDm[lvmDmName(s.VG, s.Short)] = true
+	}
+	markLvmRoles(devices, snapDm)
 
 	mdData, _ := os.ReadFile("/proc/mdstat")
 	raids := parseMdstat(string(mdData))
@@ -425,8 +433,12 @@ func getLvmInfo() (pvs []lvmPV, vgs []lvmVG, lvs []lvmLV) {
 	}
 
 	lvOut := lvmCmd("lvs", "--reportformat", "json", "--units", "b", "--nosuffix",
-		"-o", "lv_name,vg_name,lv_size,lv_path")
+		"-o", "lv_name,vg_name,lv_size,lv_path,origin")
 	for _, row := range parseLvmReport(lvOut, "lv") {
+		// Snapshots are listed with their volume in Storage > Snapshots, not as volumes.
+		if row["origin"] != "" {
+			continue
+		}
 		path := row["lv_path"]
 		if path == "" {
 			path = "/dev/" + row["vg_name"] + "/" + row["lv_name"]

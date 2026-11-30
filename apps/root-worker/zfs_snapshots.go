@@ -184,9 +184,16 @@ func snapshotLs(snapshot, p string) ([]snapEntry, bool, *fsError) {
 		return nil, false, fe
 	}
 	_, short, _ := splitSnapshot(snapshot)
-	fd, err := openNoLinks(filepath.Join(mount, ".zfs", "snapshot", short), rel)
+	children := childMountsOf(mount)
+	return listNoLinks(filepath.Join(mount, ".zfs", "snapshot", short), rel, p, func(n string) bool { return children[filepath.Join(mount, rel, n)] })
+}
+
+// listNoLinks lists root/rel, never following a link; isChild marks an
+// entry where another filesystem mounts (empty in a snapshot of the parent).
+func listNoLinks(root, rel, shown string, isChild func(name string) bool) ([]snapEntry, bool, *fsError) {
+	fd, err := openNoLinks(root, rel)
 	if err != nil {
-		return nil, false, &fsError{Code: "ERR", Message: "cannot open " + p + " in the snapshot (a link or not a folder)"}
+		return nil, false, &fsError{Code: "ERR", Message: "cannot open " + shown + " in the snapshot (a link or not a folder)"}
 	}
 	dir := os.NewFile(uintptr(fd), "snapshot")
 	defer dir.Close()
@@ -196,7 +203,6 @@ func snapshotLs(snapshot, p string) ([]snapEntry, bool, *fsError) {
 		names = names[:maxSnapEntries]
 	}
 	sort.Strings(names)
-	children := childMountsOf(mount)
 	entries := []snapEntry{}
 	for _, n := range names {
 		var st unix.Stat_t
@@ -204,7 +210,7 @@ func snapshotLs(snapshot, p string) ([]snapEntry, bool, *fsError) {
 			continue
 		}
 		kind := "other"
-		if children[filepath.Join(mount, rel, n)] {
+		if isChild(n) {
 			kind = "dataset" // another dataset mounts here: its files are in its own snapshots
 			entries = append(entries, snapEntry{Name: n, Kind: kind, MTime: st.Mtim.Sec})
 			continue
@@ -322,6 +328,18 @@ var childMountsOf = func(mount string) map[string]bool {
 // descriptor (its name can be changed by the users of the folder, never what
 // it is), then is moved in place without replacing anything.
 func restoreFromSnapshot(mount, parentRel, src, name string) (string, error) {
+	return restoreFromSnapshotThen(mount, parentRel, src, name, nil)
+}
+
+// restoreFromSnapshotThen: done runs once the copy is over, whether it ended
+// within the request or in the background (an LVM snapshot is unmounted then).
+func restoreFromSnapshotThen(mount, parentRel, src, name string, done func()) (string, error) {
+	ran := false
+	defer func() {
+		if !ran && done != nil {
+			done()
+		}
+	}()
 	dfd, err := openNoLinks(mount, parentRel)
 	if err != nil {
 		return "", errors.New("the destination folder changed: " + err.Error())
@@ -349,10 +367,11 @@ func restoreFromSnapshot(mount, parentRel, src, name string) (string, error) {
 		return "", err
 	}
 	if !restoreBusy.CompareAndSwap(false, true) {
-		finishRestore(dfd, tfd, tmp, tst, false)
+		finishRestore(dfd, tfd, tmp, tst, nil)
 		return "", errors.New("a restore is still copying: wait for it to finish")
 	}
-	done := make(chan error, 1)
+	finished := make(chan error, 1)
+	ran = true
 	go func() {
 		here := "/proc/" + strconv.Itoa(os.Getpid()) + "/fd/" + strconv.Itoa(tfd)
 		out, err := copyArgv(here, []string{"cp", "-a", "--reflink=auto", "--", src, "x"})
@@ -361,14 +380,20 @@ func restoreFromSnapshot(mount, parentRel, src, name string) (string, error) {
 		} else if rerr := unix.Renameat2(tfd, "x", dfd, name, unix.RENAME_NOREPLACE); rerr != nil {
 			err = errors.New("could not put " + name + " in place: " + rerr.Error())
 		}
-		finishRestore(dfd, tfd, tmp, tst, true)
+		// Done (an LVM snapshot unmounted) before the next restore may start.
+		finishRestore(dfd, tfd, tmp, tst, func() {
+			if done != nil {
+				done()
+			}
+			restoreBusy.Store(false)
+		})
 		if err != nil {
 			logger.Warn("zfs restore", "target", name, "error", err.Error())
 		}
-		done <- err
+		finished <- err
 	}()
 	select {
-	case err := <-done:
+	case err := <-finished:
 		return "", err
 	case <-time.After(restoreWait):
 		return "still copying: " + name + " appears next to the original once done", nil
@@ -402,7 +427,8 @@ func emptyDirFd(fd int) bool {
 
 // finishRestore removes what is left of the temporary folder (only if it is
 // still the folder HSI made) and releases the descriptors.
-func finishRestore(dfd, tfd int, tmp string, tst unix.Stat_t, busy bool) {
+// With release (a restore that held the lock), release runs, then the lock goes.
+func finishRestore(dfd, tfd int, tmp string, tst unix.Stat_t, release func()) {
 	here := "/proc/" + strconv.Itoa(os.Getpid()) + "/fd/" + strconv.Itoa(tfd)
 	_, _ = copyArgv(here, []string{"rm", "-rf", "--one-file-system", "--", "x"})
 	var now unix.Stat_t
@@ -411,8 +437,8 @@ func finishRestore(dfd, tfd int, tmp string, tst unix.Stat_t, busy bool) {
 	}
 	unix.Close(tfd)
 	unix.Close(dfd)
-	if busy {
-		restoreBusy.Store(false)
+	if release != nil {
+		release()
 	}
 }
 

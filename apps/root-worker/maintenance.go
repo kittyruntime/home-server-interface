@@ -347,12 +347,12 @@ func runMaintenanceCLI() int {
 	// The fallback for expansions when the worker daemon is down (#7).
 	finishExpansions(time.Now())
 	// Scheduled ZFS snapshots: due ones taken, the oldest beyond keep deleted.
-	for _, r := range runZfsSnapshotRules() {
+	for _, r := range append(runZfsSnapshotRules(), runLvmSnapshotRules()...) {
 		level := logger.Info
 		if r.Status != "started" {
 			level = logger.Warn
 		}
-		level("zfs snapshots", "target", r.Device, "status", r.Status, "message", r.Message)
+		level("scheduled snapshots", "target", r.Device, "status", r.Status, "message", r.Message)
 	}
 	if err := runMaintenance(time.Now(), ""); err != nil {
 		logger.Warn("maintenance run skipped", "error", err.Error())
