@@ -466,11 +466,11 @@ export default {
     groups: { apps: 'Apps', settings: 'Settings', storage: 'Storage', actions: 'Tasks', files: 'Files' },
     searching: 'Searching the files…',
     noResults: 'Nothing matches',
-    hint: '/ opens this search anywhere',
+    hint: 'Ctrl+K or / opens this search anywhere',
     navigate: 'to move',
     open: 'to open',
     in: 'in {place}',
-    button: 'Search (/)',
+    button: 'Search (Ctrl+K)',
     actions: {
       share: 'Share a folder',
       snapshot: 'Take a snapshot',
