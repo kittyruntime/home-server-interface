@@ -21,7 +21,7 @@ from the destination at the next run. Use versions when you want to go back in t
 ## Repositories
 
 A versioned plan writes to a repository, which you create once on the Backups page
-and reuse for several plans. Four types are available:
+and reuse for several plans. Five types are available:
 
 | Type | What it needs |
 |---|---|
@@ -29,6 +29,7 @@ and reuse for several plans. Four types are available:
 | SFTP | Host, port, user, a folder on the remote server and the path of a private SSH key on this server. |
 | S3-compatible | Endpoint, bucket, access key and secret key (Amazon S3, MinIO, Backblaze B2 and similar). |
 | REST server | The URL of a [restic REST server](https://github.com/restic/rest-server), with its user and password when it has one. |
+| Cloud storage | Google Drive, Dropbox, Backblaze B2, or any other cloud storage rclone supports (OneDrive, pCloud, WebDAV...), and a folder in it. |
 
 A local folder is written by root: HSI refuses one reached through a symbolic link,
 creates it readable by root only when it does not exist yet, and checks before every
@@ -37,6 +38,23 @@ be inside a folder the plan backs up, nor hold one.
 
 An S3 endpoint is reached over HTTPS. For a server on your local network without
 TLS, such as MinIO, write the scheme: `http://minio.lan:9000`.
+
+### Cloud storage
+
+HSI reaches cloud storage through [rclone](https://rclone.org), which the
+installer adds next to restic.
+
+- **Google Drive** and **Dropbox** need a token. On a computer with a web browser
+  and rclone, run the command the form shows (`rclone authorize "drive"` or
+  `rclone authorize "dropbox"`), sign in, and paste the token it prints.
+- **Backblaze B2** needs an application key ID and its key.
+- **Other**: set the remote up with `rclone config` on your computer (OneDrive,
+  pCloud, WebDAV and the like), then paste what `rclone config show <name>`
+  prints for it. Settings that run a program, and backends that reach this
+  server's own files, are refused.
+
+The settings are kept readable by root only. rclone writes the refreshed
+tokens back into them, so a repository keeps working without signing in again.
 
 ### SFTP and the host key
 

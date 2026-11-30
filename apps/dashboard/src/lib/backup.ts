@@ -3,7 +3,8 @@ import { tr } from './tr.ts'
 
 export interface Schedule { every: 'manual' | 'hourly' | 'daily' | 'weekly'; minute: number; hour: number; weekday: number }
 export interface Retention { keepLast: number; keepDaily: number; keepWeekly: number; keepMonthly: number }
-export interface RepoLocation { type: 'local' | 'sftp' | 's3' | 'rest'; path?: string; host?: string; user?: string; port?: number; endpoint?: string; bucket?: string; url?: string }
+export type CloudProvider = 'drive' | 'dropbox' | 'onedrive' | 'b2' | 'other'
+export interface RepoLocation { type: 'local' | 'sftp' | 's3' | 'rest' | 'rclone'; provider?: CloudProvider | string; path?: string; host?: string; user?: string; port?: number; endpoint?: string; bucket?: string; url?: string }
 
 /** Retention applied to a new plan: a week of dailies, a month of weeklies, half a year of monthlies. */
 export const DEFAULT_RETENTION: Retention = { keepLast: 0, keepDaily: 7, keepWeekly: 4, keepMonthly: 6 }
@@ -33,6 +34,36 @@ export function locationLabel(r: RepoLocation): string {
     }
     case 's3': return [r.endpoint, r.bucket, r.path].filter(Boolean).join('/')
     case 'rest': return r.url ?? ''
+    case 'rclone': return `${CLOUD_PROVIDERS[r.provider as CloudProvider] ?? 'rclone'}: ${r.path ?? ''}`
+  }
+}
+
+/** Cloud storage reached through rclone. "other" takes settings from `rclone config`. */
+export const CLOUD_PROVIDERS: Record<CloudProvider, string> = {
+  drive: 'Google Drive', dropbox: 'Dropbox', onedrive: 'OneDrive', b2: 'Backblaze B2', other: 'rclone',
+}
+
+/** Providers signed in with a token from `rclone authorize`. */
+export const TOKEN_PROVIDERS: CloudProvider[] = ['drive', 'dropbox']
+
+/** Why a pasted token is not the JSON `rclone authorize` prints, '' when it is (or is blank). */
+export function cloudTokenError(token: string): string {
+  const v = token.trim()
+  if (!v) return ''
+  try {
+    const parsed = JSON.parse(v)
+    if (parsed && typeof parsed === 'object' && (typeof parsed.access_token === 'string' || typeof parsed.refresh_token === 'string')) return ''
+  } catch { /* reported below */ }
+  return tr('lib.backup.cloudTokenInvalid', 'Paste the whole token rclone authorize printed, from { to }')
+}
+
+/** The rclone settings of a cloud repository; '' keeps the stored ones. */
+function rcloneConfigOf(provider: CloudProvider, c: { token: string; account: string; key: string; config: string }): string {
+  switch (provider) {
+    case 'drive': return c.token.trim() ? `type = drive\nscope = drive\ntoken = ${c.token.trim()}\n` : ''
+    case 'dropbox': return c.token.trim() ? `type = dropbox\ntoken = ${c.token.trim()}\n` : ''
+    case 'b2': return c.account.trim() && c.key.trim() ? `type = b2\naccount = ${c.account.trim()}\nkey = ${c.key.trim()}\n` : ''
+    default: return c.config.trim() ? `${c.config.trim()}\n` : ''
   }
 }
 
@@ -240,6 +271,9 @@ export interface RepositoryFormState {
   url: string
   check: { every: CheckSchedule['every']; hour: number; weekday: number; day: number; subsetPercent: number }
   secrets: { password: string; sshKeyPath: string; accessKeyId: string; secretAccessKey: string; restUser: string; restPassword: string }
+  provider: CloudProvider
+  /** The cloud settings typed (never read back): a token, B2 keys, or rclone settings. */
+  cloud: { token: string; account: string; key: string; config: string }
 }
 
 export interface RepositoryStatusLike extends RepoLocation {
@@ -253,6 +287,7 @@ export function emptyRepositoryForm(id: string): RepositoryFormState {
     id, name: '', type: 'local', path: '', host: '', user: '', port: 22, endpoint: '', bucket: '', url: '',
     check: { every: 'weekly', hour: 4, weekday: 0, day: 1, subsetPercent: 5 },
     secrets: { password: '', sshKeyPath: '', accessKeyId: '', secretAccessKey: '', restUser: '', restPassword: '' },
+    provider: 'drive', cloud: { token: '', account: '', key: '', config: '' },
   }
 }
 
@@ -264,6 +299,7 @@ export function repositoryFormOf(r: RepositoryStatusLike): RepositoryFormState {
     name: r.name, type: r.type,
     path: r.path ?? '', host: r.host ?? '', user: r.user ?? '', port: r.port || 22,
     endpoint: r.endpoint ?? '', bucket: r.bucket ?? '', url: r.url ?? '',
+    provider: (r.provider as CloudProvider | undefined) ?? 'drive',
     check: {
       every: r.check.every as CheckSchedule['every'], hour: r.check.hour, weekday: r.check.weekday,
       day: r.check.day || 1, subsetPercent: Number.isFinite(percent) ? percent : 5,
@@ -292,6 +328,10 @@ export function repositoryPayload(f: RepositoryFormState) {
       location.url = f.url.trim()
       secrets.restUser = f.secrets.restUser.trim()
       secrets.restPassword = f.secrets.restPassword
+      break
+    case 'rclone':
+      Object.assign(location, { provider: f.provider, path: f.path.trim() })
+      secrets.rcloneConfig = rcloneConfigOf(f.provider, f.cloud)
       break
   }
   const c = f.check
@@ -323,8 +363,8 @@ export function defaultRepository(current: string, repositories: Array<{ id: str
 }
 
 /** The SSH key or S3 keys are required unless they are stored already: on an edit that keeps the type. */
-export function locationSecretsRequired(storedType: RepoLocation['type'] | null, type: RepoLocation['type']): boolean {
-  return storedType !== type
+export function locationSecretsRequired(storedType: RepoLocation['type'] | null, type: RepoLocation['type'], storedProvider?: string, provider?: string): boolean {
+  return storedType !== type || (type === 'rclone' && storedProvider !== provider)
 }
 
 /** A generated password exists nowhere else yet: its dialog closes only once the admin says it is stored. */

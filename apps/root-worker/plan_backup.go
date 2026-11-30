@@ -215,6 +215,7 @@ func mergeSecrets(stored, given repoSecrets, locationChanged bool) repoSecrets {
 		SecretAccessKey: pick(given.SecretAccessKey, stored.SecretAccessKey),
 		RestUser:        pick(given.RestUser, stored.RestUser),
 		RestPassword:    pick(given.RestPassword, stored.RestPassword),
+		RcloneConfig:    pick(given.RcloneConfig, stored.RcloneConfig),
 	}
 	if stored.Password != "" && !locationChanged {
 		out.Password = stored.Password
@@ -232,6 +233,14 @@ func validateRepoSecrets(r repositoryCfg, s repoSecrets) error {
 	if r.Type == "sftp" || s.SSHKeyPath != "" {
 		if err := validSSHKeyPath(s.SSHKeyPath); err != nil {
 			return fmt.Errorf("a valid SSH key path is required")
+		}
+	}
+	if r.Type == "rclone" {
+		if s.RcloneConfig == "" {
+			return fmt.Errorf("the cloud storage settings are required")
+		}
+		if _, err := rcloneConfigSection(r.Provider, s.RcloneConfig); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -277,13 +286,24 @@ func planRepositorySave(raw json.RawMessage) (*opPlan, *fsError) {
 	}
 	old, exists := cfg.repository(repo.ID)
 	location := resticRepository(repo)
-	locationChanged := !exists || resticRepository(old) != location
+	// New cloud settings may reach another account: checked like a new location.
+	locationChanged := !exists || resticRepository(old) != location || (repo.Type == "rclone" && req.Secrets.RcloneConfig != "")
 	// Read even for a new repository: an apply that failed after the init left the
 	// secrets of this id, and a retry attaches with them.
 	stored, _ := readRepoSecrets(repo.ID)
 	sec := mergeSecrets(stored, req.Secrets, locationChanged)
 	if err := validateRepoSecrets(repo, sec); err != nil {
 		return nil, planInvalid(err.Error())
+	}
+	writeConf := false
+	if repo.Type == "rclone" {
+		if !rcloneInstalled() {
+			return nil, planInvalid("rclone is not installed: run the HSI installer again to add it")
+		}
+		// The section takes the repository's provider name.
+		sec.RcloneConfig, _ = rcloneConfigSection(repo.Provider, sec.RcloneConfig)
+		_, statErr := os.Stat(rcloneConfPath(repo.ID))
+		writeConf = req.Secrets.RcloneConfig != "" || statErr != nil || (exists && old.Provider != repo.Provider)
 	}
 	if repo.Type == "local" {
 		if err := checkLocalRepoPath(repo.Path); err != nil {
@@ -299,6 +319,12 @@ func planRepositorySave(raw json.RawMessage) (*opPlan, *fsError) {
 	}
 
 	p := &opPlan{Op: "backup.repository.save", Reply: map[string]any{}}
+	if writeConf {
+		conf := sec.RcloneConfig
+		p.Steps = append(p.Steps, planStep{Kind: "update", Target: rcloneConfPath(repo.ID),
+			Summary: "Store the cloud storage settings for rclone (readable by root only)",
+			run:     func() (string, error) { return "", writeRcloneConf(repo.ID, conf) }})
+	}
 	generate := false
 	if locationChanged {
 		// restic refuses an empty password: without one, a throwaway password
@@ -306,6 +332,16 @@ func planRepositorySave(raw json.RawMessage) (*opPlan, *fsError) {
 		probeSec := sec
 		if sec.Password == "" {
 			probeSec.Password = randomPassword()
+		}
+		if repo.Type == "rclone" {
+			// The probe reads the settings given from a file of its own: the
+			// repository's is only written once the plan is applied.
+			tmp, err := writeProbeRcloneConf(sec.RcloneConfig)
+			if err != nil {
+				return nil, &fsError{Code: "ERR", Message: err.Error()}
+			}
+			defer os.Remove(tmp)
+			probeSec.rcloneConfPath = tmp
 		}
 		state, msg := resticProbe(repo, probeSec)
 		switch {
@@ -358,6 +394,7 @@ func planRepositorySave(raw json.RawMessage) (*opPlan, *fsError) {
 		"password": secretMark(req.Secrets.Password), "sshKeyPath": secretMark(req.Secrets.SSHKeyPath),
 		"accessKeyId": secretMark(req.Secrets.AccessKeyID), "secretAccessKey": secretMark(req.Secrets.SecretAccessKey),
 		"restUser": secretMark(req.Secrets.RestUser), "restPassword": secretMark(req.Secrets.RestPassword),
+		"rcloneConfig": secretMark(req.Secrets.RcloneConfig),
 	}})
 	p.Observed = backupObserved()
 	p.Observed["secrets"] = secretsMtime(repo.ID)

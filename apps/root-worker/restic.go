@@ -118,6 +118,8 @@ func resticRepository(r repositoryCfg) string {
 		return repo
 	case "rest":
 		return "rest:" + r.URL
+	case "rclone":
+		return "rclone:" + rcloneRemote(r.Provider) + ":" + r.Path
 	}
 	return r.Path
 }
@@ -139,11 +141,20 @@ func resticEnv(r repositoryCfg, s repoSecrets) []string {
 		env = append(env, "AWS_ACCESS_KEY_ID="+s.AccessKeyID, "AWS_SECRET_ACCESS_KEY="+s.SecretAccessKey)
 	case "rest":
 		env = append(env, "RESTIC_REST_USERNAME="+s.RestUser, "RESTIC_REST_PASSWORD="+s.RestPassword)
+	case "rclone":
+		conf := s.rcloneConfPath
+		if conf == "" {
+			conf = rcloneConfPath(r.ID)
+		}
+		env = append(env, "RCLONE_CONFIG="+conf)
 	}
 	return env
 }
 
 func resticGlobalArgs(r repositoryCfg, s repoSecrets) ([]string, error) {
+	if r.Type == "rclone" {
+		return []string{"-o", "rclone.program=" + rclonePath()}, nil
+	}
 	if r.Type != "sftp" {
 		return nil, nil
 	}
@@ -169,6 +180,11 @@ func resticCmdFiles(r repositoryCfg, s repoSecrets, lead []string, own []string,
 	}
 	args = append(args, global...)
 	args = append(args, own...)
+	if r.Type == "rclone" && s.rcloneConfPath == "" {
+		if err := ensureRcloneConf(r.ID, s); err != nil {
+			return 0, "", err
+		}
+	}
 	env, files := resticEnv(r, s), extra
 	if r.Type == "local" {
 		repo, err := openLocalRepo(r.Path, lead[0] == "init")

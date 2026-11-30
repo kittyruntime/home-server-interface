@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   asksOverwriteConfirm, canCloseReveal, clip, defaultRepository, latestOnly, locationSecretsRequired, poller, RESTORE_GRACE_MS, restorePollStep,
   asksRepositoryPassword, breadcrumbs, bytesLabel, commonPrefix, restorePayload, durationLabel, emptyPlanForm, emptyRepositoryForm, locationLabel, parentPath, planFormOf, planPayload,
-  pollDelay, repositoryFormOf, repositoryPayload, runLabel, scheduleLabel, untilLabel,
+  pollDelay, repositoryFormOf, repositoryPayload, runLabel, scheduleLabel, untilLabel, cloudTokenError,
 } from '../src/lib/backup.ts'
 
 test('scheduleLabel names each schedule', () => {
@@ -219,4 +219,46 @@ test('poller stops for good, even when a run ends after stop', async () => {
   await new Promise(r => setTimeout(r, 0))
   assert.equal(runs, 2)
   assert.equal(scheduled.length, 1, 'nothing scheduled after stop')
+})
+
+test('a cloud repository sends its rclone settings, built per provider', () => {
+  const f = emptyRepositoryForm(REPO)
+  f.name = 'Drive'
+  f.type = 'rclone'
+  f.provider = 'drive'
+  f.path = 'hsi/backups'
+  f.cloud.token = ' {"access_token":"a","refresh_token":"r"} '
+  assert.deepEqual(repositoryPayload(f), {
+    repository: { id: REPO, name: 'Drive', type: 'rclone', provider: 'drive', path: 'hsi/backups',
+      check: { every: 'weekly', hour: 4, weekday: 0, day: 1, subset: '5%' } },
+    secrets: { password: '', rcloneConfig: 'type = drive\nscope = drive\ntoken = {"access_token":"a","refresh_token":"r"}\n' },
+  })
+  f.provider = 'b2'
+  Object.assign(f.cloud, { account: 'K1', key: 'S1' })
+  assert.equal(repositoryPayload(f).secrets.rcloneConfig, 'type = b2\naccount = K1\nkey = S1\n')
+  f.provider = 'other'
+  f.cloud.config = '[mine]\ntype = onedrive\ntoken = {}\n'
+  assert.equal(repositoryPayload(f).secrets.rcloneConfig, '[mine]\ntype = onedrive\ntoken = {}\n')
+  // On edit, blank settings keep the stored ones.
+  f.provider = 'dropbox'
+  f.cloud.token = ''
+  assert.equal(repositoryPayload(f).secrets.rcloneConfig, '')
+})
+
+test('cloudTokenError checks the pasted token is the JSON rclone authorize prints', () => {
+  assert.equal(cloudTokenError(''), '')
+  assert.equal(cloudTokenError('{"access_token":"a","refresh_token":"r"}'), '')
+  assert.notEqual(cloudTokenError('not json'), '')
+  assert.notEqual(cloudTokenError('{"foo":1}'), '')
+})
+
+test('locationLabel names a cloud repository by its provider', () => {
+  assert.equal(locationLabel({ type: 'rclone', provider: 'drive', path: 'hsi' }), 'Google Drive: hsi')
+  assert.equal(locationLabel({ type: 'rclone', provider: 'other', path: 'x/y' }), 'rclone: x/y')
+})
+
+test('a cloud repository needs new settings when its provider changes', () => {
+  assert.equal(locationSecretsRequired('rclone', 'rclone', 'drive', 'drive'), false)
+  assert.equal(locationSecretsRequired('rclone', 'rclone', 'drive', 'dropbox'), true)
+  assert.equal(locationSecretsRequired('s3', 'rclone'), true)
 })

@@ -19,7 +19,7 @@ type Repository = Status['repositories'][number]
 const props = defineProps<{ repository: Repository; plans: Status['plans'] }>()
 const emit = defineEmits<{ edit: []; changed: [] }>()
 
-const TYPE_LABEL: Record<Repository['type'], string> = { local: 'Local', sftp: 'SFTP', s3: 'S3', rest: 'REST' }
+const TYPE_LABEL: Record<Repository['type'], string> = { local: 'Local', sftp: 'SFTP', s3: 'S3', rest: 'REST', rclone: 'Cloud' }
 
 const error = ref('')
 const starting = ref<'' | 'quick' | 'full'>('')

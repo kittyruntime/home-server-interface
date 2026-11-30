@@ -519,6 +519,34 @@ grant_vmuser() {
   sign_token "$id" false /root/token-vmuser
 }
 
+# A cloud repository through rclone: a WebDAV server run by rclone on the VM
+# stands for the cloud. The repository is made there, its settings stay
+# root-only, settings that run a program are refused, and removing it removes
+# its settings.
+backup_cloud_feature() {
+  local repo input conf
+  log "Cloud backup repository through rclone"
+  vm_ssh 'test -x /usr/local/lib/hsi/rclone' || fail "the installer did not install rclone"
+  vm_ssh 'mkdir -p /root/webdav && systemd-run --quiet --unit=hsi-test-webdav /usr/local/lib/hsi/rclone serve webdav /root/webdav --addr 127.0.0.1:8090' \
+    || fail "could not start the WebDAV server"
+  vm_until 30 "the WebDAV server did not start" 'curl -s -o /dev/null http://127.0.0.1:8090/'
+  repo=$(python3 -c 'import uuid; print(uuid.uuid4())')
+  input="{\"repository\":{\"id\":\"$repo\",\"name\":\"Cloud\",\"type\":\"rclone\",\"provider\":\"other\",\"path\":\"hsi\",\"check\":{\"every\":\"off\",\"hour\":4,\"weekday\":0,\"day\":1,\"subset\":\"5%\"}},\"secrets\":{\"password\":\"\",\"rcloneConfig\":\"[dav]\\ntype = webdav\\nurl = http://127.0.0.1:8090\\nbearer_token_command = id\\n\"}}"
+  api_error storage.plan "{\"op\":\"backup.repository.save\",\"input\":$input}" | grep -q 'runs a program' || fail "a setting that runs a program was not refused"
+  input=${input/\\nbearer_token_command = id/\\nvendor = other}
+  apply_plan backup.repository.save "$input" >/dev/null
+  vm_ssh 'test -f /root/webdav/hsi/config' || fail "no restic repository was made in the cloud storage"
+  conf=$(vm_ssh "find / -xdev -name '$repo.rclone.conf' 2>/dev/null | head -1")
+  [[ -n $conf && $(vm_ssh "stat -c '%U %a' '$conf'") == "root 600" ]] || fail "the rclone settings are not a root-only file: $conf"
+  vm_ssh "grep -q '^\[hsi-other\]' '$conf' && ! ls \$(dirname '$conf')/.probe-* 2>/dev/null" || fail "the rclone settings are wrong, or a probe file was left"
+  api_query backup.status | python3 -c 'import json,sys; s=json.load(sys.stdin); assert s["cloud"]["installed"] and any(r["id"]==sys.argv[1] and r["provider"]=="other" for r in s["repositories"]), s' "$repo" \
+    || fail "the status does not list the cloud repository"
+  apply_plan backup.repository.remove "{\"id\":\"$repo\"}" >/dev/null
+  vm_ssh "! test -e '$conf'" || fail "removing the repository left its rclone settings"
+  vm_ssh 'systemctl stop hsi-test-webdav || true'
+  log "Cloud repository made through rclone, then removed"
+}
+
 # The file manager as vmuser, in the mirror's Place: the files it makes
 # are its own on the host.
 files_feature() {
@@ -1193,6 +1221,7 @@ case "$scenario" in
     nfs_feature
     remote_mount_feature
     sftp_feature
+    backup_cloud_feature
     trash_feature
     mcp_feature
     assistant_feature

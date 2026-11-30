@@ -35,6 +35,7 @@ export default {
     everyAt: 'Every {p0} at {p1}',
     succeeded: 'Succeeded {p0}',
     everyWeekAt: 'Every week at {p0}',
+    cloudTokenInvalid: 'Paste the whole token rclone authorize printed, from { to }',
     succeeded2: 'Succeeded',
     unknownError: 'unknown error',
   },
