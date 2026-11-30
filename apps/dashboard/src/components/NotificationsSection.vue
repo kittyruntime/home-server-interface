@@ -194,7 +194,7 @@ function formatTime(at: string | Date): string {
       <div class="space-y-6">
 
         <!-- Connectors -->
-        <section class="glass rounded-xl text-base-content overflow-hidden">
+        <section class="frost rounded-xl text-base-content overflow-hidden">
           <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-base-300">
             <p class="eyebrow">{{ $t('ui.settings.NotificationsSection.connectors') }}</p>
             <Button size="xs" @click="openConnectorDialog(null)">
@@ -225,7 +225,7 @@ function formatTime(at: string | Date): string {
         </section>
 
         <!-- Rules -->
-        <section class="glass rounded-xl text-base-content overflow-hidden">
+        <section class="frost rounded-xl text-base-content overflow-hidden">
           <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-base-300">
             <p class="eyebrow">{{ $t('ui.settings.NotificationsSection.rules') }}</p>
             <Button size="xs" @click="openRuleDialog(null)">
@@ -264,7 +264,7 @@ function formatTime(at: string | Date): string {
         </section>
 
         <!-- Recent deliveries -->
-        <Collapsible class="glass rounded-xl text-base-content overflow-hidden" :open="deliveriesExpanded" @update:open="v => deliveriesExpanded = v">
+        <Collapsible class="frost rounded-xl text-base-content overflow-hidden" :open="deliveriesExpanded" @update:open="v => deliveriesExpanded = v">
           <CollapsibleTrigger
             :class="['w-full flex items-center justify-between gap-3 px-5 py-3 outline-none hover:bg-base-200/50 focus-visible:ring-3 focus-visible:ring-base-content/30', deliveriesExpanded ? 'border-b border-base-300' : '']"
           >

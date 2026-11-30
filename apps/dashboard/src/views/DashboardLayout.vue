@@ -35,6 +35,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { maintenance } from '../lib/maintenance'
 import Dock from '../components/desktop/Dock.vue'
 import Launchpad from '../components/desktop/Launchpad.vue'
+import { useWallpaper } from '../lib/wallpaper'
 import DesktopShell from '../components/desktop/DesktopShell.vue'
 import { BellIcon, EllipsisIcon, LayoutGridIcon, PlusIcon, TriangleAlertIcon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -67,6 +68,11 @@ async function checkUpdateBadge() {
     updateAvailable.value = s.hasUpdate
   } catch { /* non-critical */ }
 }
+
+// Desktop mode on a wide screen: the wallpaper and the frosted bar.
+const onDesktop = computed(() => desktopMode.value && !isMobile.value)
+const { backgroundStyle: wallpaperStyle, current: wallpaper } = useWallpaper()
+const hasWallpaper = computed(() => wallpaper.value.kind !== 'none')
 
 const activeApp        = ref<string>('dashboard')
 const settingsSection  = ref<'profile' | 'users' | 'places' | 'permissions' | 'groups' | 'notifications' | 'data-backups' | 'secure' | 'updates' | 'alerting' | null>(null)
@@ -283,10 +289,15 @@ onUnmounted(() => {
   <!-- Single root wrapper: required so the route <Transition> in App.vue can
        animate this view and its style fallthrough (--ui-dur) merges here. -->
   <div>
-    <div class="flex h-[100dvh] w-full max-w-full flex-col overflow-hidden bg-base-100 sm:flex-row">
+    <!-- In desktop mode the wallpaper spans the whole screen, the dock's bar
+         included: the windows and the bar are frosted over it. -->
+    <div
+      :class="['flex h-[100dvh] w-full max-w-full flex-col overflow-hidden sm:flex-row', onDesktop ? (hasWallpaper ? 'bg-base-100' : 'frost-field') : 'bg-base-100']"
+      :style="onDesktop ? wallpaperStyle : undefined"
+    >
 
       <!-- Sidebar: 64px (desktop only) -->
-      <aside class="rail hidden sm:flex flex-col items-center w-16 bg-base-100 text-base-content border-r border-base-300 py-4 flex-shrink-0">
+      <aside :class="['rail hidden sm:flex flex-col items-center w-16 text-base-content py-4 flex-shrink-0', onDesktop ? 'frost frost-bar' : 'bg-base-100 border-r border-base-300']">
 
         <template v-if="desktopMode && !isMobile">
           <Dock class="flex-1" @open-launchpad="launchpadOpen = true" />
@@ -385,7 +396,7 @@ onUnmounted(() => {
       </aside>
 
       <!-- Main area -->
-      <main class="glass-field flex min-w-0 flex-1 flex-col overflow-hidden">
+      <main :class="['flex min-w-0 flex-1 flex-col overflow-hidden', !onDesktop && 'frost-field']">
         <!-- Forced password change: this account was created with its password still
            at the value it was seeded with. Not dismissible: the server refuses
            every other mutation until it's changed (see blockIfMustChangePassword

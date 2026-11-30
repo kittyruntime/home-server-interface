@@ -70,7 +70,7 @@ async function remove() {
 </script>
 
 <template>
-  <article class="glass rounded-xl text-base-content overflow-hidden p-5">
+  <article class="frost rounded-xl text-base-content overflow-hidden p-5">
     <!-- Full width: long source paths wrap at the card's width, never in a squeezed column. -->
     <div class="min-w-0">
       <div class="flex flex-wrap items-center gap-2">

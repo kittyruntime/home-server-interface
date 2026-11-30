@@ -28,7 +28,7 @@ const steps: Array<{ target: 'places' | 'store' | 'backups'; icon: Component; ti
   <Transition name="ui-fade">
     <section
       v-if="!dismissed"
-      class="glass @container relative mx-4 mt-4 rounded-box px-5 py-4 text-base-content sm:mx-6 sm:mt-5"
+      class="frost @container relative mx-4 mt-4 rounded-box px-5 py-4 text-base-content sm:mx-6 sm:mt-5"
       :aria-labelledby="'getting-started-title'"
     >
       <Button variant="ghost" size="icon-xs"

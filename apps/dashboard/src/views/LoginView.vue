@@ -52,7 +52,7 @@ async function handleLogin() {
 </script>
 
 <template>
-  <div class="glass-field min-h-dvh flex items-center justify-center px-4 py-10">
+  <div class="frost-field min-h-dvh flex items-center justify-center px-4 py-10">
     <div :class="['w-full max-w-sm login-card', mounted && 'is-in']">
       <div class="mb-8 flex flex-col items-center text-center">
         <HsiMark class="size-11" />
@@ -62,7 +62,7 @@ async function handleLogin() {
 
       <form
         @submit.prevent="handleLogin"
-        class="glass rounded-box p-7"
+        class="frost rounded-box p-7"
       >
         <div class="mb-5">
           <label for="login-username" class="mb-2 block text-sm font-medium text-base-content">{{ t('login.username') }}</label>

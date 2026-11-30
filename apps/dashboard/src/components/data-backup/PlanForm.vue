@@ -63,7 +63,7 @@ async function save() {
 </script>
 
 <template>
-  <form class="glass rounded-xl text-base-content overflow-hidden p-5 space-y-4" @submit.prevent="save">
+  <form class="frost rounded-xl text-base-content overflow-hidden p-5 space-y-4" @submit.prevent="save">
     <div class="flex items-center justify-between gap-3">
       <h3 class="text-sm font-semibold text-base-content">{{ plan ? 'Edit plan' : 'New plan' }}</h3>
       <Badge variant="secondary" v-if="plan">{{ plan.type === 'sync' ? 'Sync' : 'Versions' }}</Badge>

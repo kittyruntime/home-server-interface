@@ -807,45 +807,46 @@ html, body, #app {
 /* Declared on each surface, not on :root: a var() inside a custom property
    resolves where it is declared, so a pane in a dark area takes the dark
    theme's base, and light-dark() reads that area's color-scheme. */
-:where([data-slot="card"], .glass, .glass-field) {
-  --glass-tint: color-mix(in oklab, var(--color-base-100) 68%, transparent);
-  --glass-blur: blur(22px) saturate(1.7);
-  --glass-rim: color-mix(in oklab, var(--color-base-content) 9%, transparent);
-  --glass-light: light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.10));
-  --glass-sheen: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.05));
-  --glass-shadow:
+:where([data-slot="card"], .frost, .frost-field) {
+  --frost-tint: color-mix(in oklab, var(--color-base-100) 68%, transparent);
+  --frost-blur: blur(22px) saturate(1.7);
+  --frost-rim: color-mix(in oklab, var(--color-base-content) 9%, transparent);
+  --frost-light: light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.10));
+  --frost-sheen: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.05));
+  --frost-shadow:
     0 1px 1px light-dark(rgb(0 0 0 / 0.03), rgb(0 0 0 / 0.25)),
     0 10px 30px -14px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.55));
 }
 
 @layer components {
   [data-slot="card"],
-  .glass {
+  .frost {
     position: relative;
     isolation: isolate;
-    background-color: var(--glass-tint);
+    background-color: var(--frost-tint);
     /* The sheen: light caught along the top of the pane, fading downwards. */
-    background-image: linear-gradient(180deg, var(--glass-sheen), transparent 38%);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-rim);
+    background-image: linear-gradient(180deg, var(--frost-sheen), transparent 38%);
+    -webkit-backdrop-filter: var(--frost-blur);
+    backdrop-filter: var(--frost-blur);
+    border: 1px solid var(--frost-rim);
     box-shadow:
-      inset 0 1px 0 0 var(--glass-light),
-      inset 0 0 0 1px color-mix(in oklab, var(--glass-light) 35%, transparent),
-      var(--glass-shadow);
+      inset 0 1px 0 0 var(--frost-light),
+      inset 0 0 0 1px color-mix(in oklab, var(--frost-light) 35%, transparent),
+      var(--frost-shadow);
   }
 
-  /* A pane inside a pane is not glass again: one blur is clearer than two. */
-  :is([data-slot="card"], .glass) :is([data-slot="card"], .glass) {
+  /* A pane inside a pane is not frosted again: one blur is clearer than two.
+     A dialog or a menu (.frost-top) stays a full pane wherever it opens. */
+  :is([data-slot="card"], .frost) :is([data-slot="card"], .frost):not(.frost-top) {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background-color: color-mix(in oklab, var(--color-base-100) 55%, transparent);
-    box-shadow: inset 0 1px 0 0 var(--glass-light);
+    box-shadow: inset 0 1px 0 0 var(--frost-light);
   }
 
   /* The field behind the panes: a faint wash of the theme's own colors, so
-     the glass has something to refract. Fixed to the app, not the scroll. */
-  .glass-field {
+     the panes have something to refract. Fixed to the app, not the scroll. */
+  .frost-field {
     background-color: var(--color-base-200);
     background-image:
       radial-gradient(60rem 40rem at 0% 0%, color-mix(in oklab, var(--color-primary) 12%, transparent), transparent 70%),
@@ -855,23 +856,65 @@ html, body, #app {
   }
 }
 
+/* Unlayered, like the tokens they override. */
+/* Variants of the pane. A strong pane carries text over a wallpaper (an
+   active window, a dialog); a bar is a pane along an edge, without corners
+   or drop shadow; a menu floats above the content. */
+.frost.frost-strong { --frost-tint: color-mix(in oklab, var(--color-base-100) 86%, transparent); }
+.frost.frost-soft { --frost-tint: color-mix(in oklab, var(--color-base-100) 76%, transparent); }
+.frost.frost-bar {
+  --frost-tint: color-mix(in oklab, var(--color-base-100) 62%, transparent);
+  border-width: 0;
+  box-shadow: inset -1px 0 0 0 var(--frost-rim);
+  background-image: none;
+}
+.frost.frost-menu {
+  --frost-tint: color-mix(in oklab, var(--color-base-100) 80%, transparent);
+  --frost-shadow:
+    0 2px 4px light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.3)),
+    0 18px 40px -16px light-dark(rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.65));
+}
+
+/* A screen of frosted glass over everything (the launchpad). */
+.frost-screen {
+  background-color: color-mix(in oklab, var(--color-base-100) 55%, transparent);
+  -webkit-backdrop-filter: blur(36px) saturate(1.6);
+  backdrop-filter: blur(36px) saturate(1.6);
+}
+
+/* Behind a dialog, the page blurs as it dims. */
+dialog.modal:not(.frost-screen) {
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   [data-slot="card"],
-  .glass {
+  .frost {
     background-color: var(--color-base-100);
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
   [data-slot="card"],
-  .glass,
-  :is([data-slot="card"], .glass) :is([data-slot="card"], .glass) {
+  .frost,
+  :is([data-slot="card"], .frost) :is([data-slot="card"], .frost) {
     background-color: var(--color-base-100);
     background-image: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  .glass-field {
+  .frost-field {
     background-image: none;
+  }
+  .frost-screen {
+    background-color: var(--color-base-100);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  dialog.modal {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }

@@ -52,7 +52,7 @@ function launch(id: AppId) {
   <dialog
     ref="el"
     :aria-labelledby="titleId"
-    :class="['modal bg-base-100 transition-opacity', { 'pointer-events-none opacity-0': !open }]"
+    :class="['modal frost-screen transition-opacity', { 'pointer-events-none opacity-0': !open }]"
     :style="{ transitionDuration: 'var(--dur-slow)' }"
     @cancel="onCancel"
     @close="onNativeClose"
@@ -70,7 +70,7 @@ function launch(id: AppId) {
             @click="launch(id)"
             class="h-auto flex-col gap-3 p-4 rounded-box font-normal whitespace-normal focus-visible:bg-base-200"
           >
-            <div class="glass relative size-16 rounded-box flex items-center justify-center text-base-content/80">
+            <div class="frost relative size-16 rounded-box flex items-center justify-center text-base-content/80">
               <AppIcon :app="id" :stroke-width="1.5" class="size-7" />
               <span v-if="id === 'storage' && hasAlerts('storage.')"
                 class="absolute top-1.5 right-1.5 size-2 rounded-full bg-error" />

@@ -143,7 +143,7 @@ function onKeydown(event: KeyboardEvent) {
         popover="manual"
         data-dismissable-layer
         @mousedown="onBoxMousedown"
-        class="glass text-base-content z-50 w-64 max-w-[calc(100vw-1rem)] rounded-box"
+        class="frost text-base-content z-50 w-64 max-w-[calc(100vw-1rem)] rounded-box"
       >
         <div class="border-b border-base-300 p-2">
           <input

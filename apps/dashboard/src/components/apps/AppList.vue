@@ -502,7 +502,7 @@ async function unpin(app: App) {
 
           <section v-else class="mt-7" :aria-label="t('ui.apps.AppList.containers')">
             <h2 v-if="pinnedApps.length && !search.trim()" class="mb-3 text-lg font-semibold tracking-tight text-base-content">{{ t('ui.apps.AppList.allApps') }}</h2>
-            <ul class="glass overflow-hidden rounded-box">
+            <ul class="frost overflow-hidden rounded-box">
               <li
                 v-for="app in visibleApps" :key="app.id"
                 :data-app-name="app.name"

@@ -144,8 +144,8 @@ function onMaximizeClick() {
 
 <template>
   <div
-    class="glass-field absolute flex flex-col rounded-box overflow-hidden border"
-    :class="focused ? 'border-primary ring-1 ring-primary shadow-2xl' : 'border-base-300 shadow-sm'"
+    class="frost frost-top absolute flex flex-col rounded-box overflow-hidden"
+    :class="focused ? 'frost-strong ring-1 ring-primary' : 'frost-soft'"
     :data-window-focused="focused || undefined"
     :style="{ left: win.x + 'px', top: win.y + 'px', width: win.w + 'px', height: win.h + 'px', zIndex: win.zIndex }"
     @pointerdown="focusWindow(win.id)"
@@ -153,7 +153,7 @@ function onMaximizeClick() {
   >
     <div
       class="h-9 flex items-center justify-between px-3 border-b border-base-300 flex-shrink-0 select-none cursor-default"
-      :class="focused ? 'bg-base-100' : 'bg-base-200'"
+      :class="focused ? 'text-base-content' : 'text-base-content/80'"
       @pointerdown="startDrag"
       @dblclick="onMaximizeClick"
     >
