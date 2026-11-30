@@ -231,6 +231,37 @@ create_mirror() {
   fast_resync
 }
 
+# LVM snapshots on vmvg/vmlv (60 % of its group): taken, never a volume of
+# its own, browsed and a deleted file restored next to where it was, rolled
+# back, scheduled by the hourly maintenance, deleted.
+lvm_snapshots() {
+  local snap out
+  log "LVM snapshots of vmvg/vmlv through HSI"
+  vm_ssh 'echo keep > /srv/vm-mirror/snapfile.txt && sync'
+  apply_plan lvm.snapshot.create '{"lv":"vmvg/vmlv","sizePct":10}' >/dev/null
+  snap=$(vm_ssh "lvs --noheadings -o lv_name vmvg | tr -d ' ' | grep -- '-hsi-manual-'")
+  [[ -n $snap ]] || fail "no manual snapshot of vmvg/vmlv"
+  api_query storage.volumes.overview | python3 -c 'import json,sys; v=json.load(sys.stdin)["volumes"]; assert [x["mountPoint"] for x in v if x.get("mountPoint")]==["/srv/vm-mirror"], [(x["name"], x.get("mountPoint")) for x in v]' \
+    || fail "the snapshot shows as a volume, or the volume changed"
+  vm_ssh 'rm /srv/vm-mirror/snapfile.txt'
+  api_get storage.zfs.lvmSnapshotLs "{\"snapshot\":\"vmvg/$snap\",\"path\":\"\"}" | grep -q '"snapfile.txt"' || fail "the snapshot does not list snapfile.txt"
+  apply_plan lvm.snapshot.restore "{\"snapshot\":\"vmvg/$snap\",\"path\":\"snapfile.txt\"}" >/dev/null
+  vm_ssh 'for i in $(seq 1 30); do cat /srv/vm-mirror/snapfile\ \(restored\ *\).txt 2>/dev/null | grep -q keep && exit 0; sleep 1; done; exit 1' || fail "snapfile.txt was not restored"
+  vm_ssh '! findmnt -rn | grep -q /run/hsi/lvm-snap' || fail "a snapshot stayed mounted after the restore"
+  vm_ssh 'touch /srv/vm-mirror/later.txt'
+  apply_plan lvm.snapshot.rollback "{\"snapshot\":\"vmvg/$snap\"}" >/dev/null
+  vm_ssh 'for i in $(seq 1 30); do findmnt /srv/vm-mirror >/dev/null && [ -e /srv/vm-mirror/snapfile.txt ] && [ ! -e /srv/vm-mirror/later.txt ] && exit 0; sleep 1; done; exit 1' \
+    || fail "the roll back did not bring vmvg/vmlv back to its snapshot, mounted"
+  apply_plan lvm.snapshot.rules '{"rules":[{"lv":"vmvg/vmlv","every":"hourly","keep":1,"sizePct":5}]}' >/dev/null
+  out=$(vm_ssh 'systemctl start hsi-maintenance.service; lvs --noheadings -o lv_name vmvg')
+  grep -q -- '-hsi-hourly-' <<<"$out" || fail "the hourly maintenance took no LVM snapshot: $out"
+  snap=$(grep -o 'vmlv-hsi-hourly-[0-9-]*' <<<"$out" | head -1)
+  apply_plan lvm.snapshot.rules '{"rules":[]}' >/dev/null
+  apply_plan lvm.snapshot.destroy "{\"snapshot\":\"vmvg/$snap\"}" >/dev/null
+  vm_ssh "! lvs vmvg/$snap >/dev/null 2>&1" || fail "vmvg/$snap was not deleted"
+  log "LVM snapshots taken, restored, rolled back, scheduled and deleted"
+}
+
 expect_mirror() {
   # Each check names itself; a failure shows the state it looked at.
   vm_ssh 'md=$(lsblk -nro NAME,TYPE | awk "\$2==\"raid1\"{print \$1; exit}")
@@ -1096,6 +1127,8 @@ case "$scenario" in
     create_mirror 60
     expect_mirror
     add_mirror_data
+    lvm_snapshots
+    expect_mirror; expect_mirror_data
     expand_mirror
     expect_mirror; expect_mirror_data
     replace_disk

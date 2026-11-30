@@ -14,7 +14,7 @@ import { crumbs, joinPath } from './snapshot-model'
 
 // Browse a snapshot read-only and copy a file or a folder back next to its
 // original, under a "restored" name: nothing in place is overwritten.
-const props = defineProps<{ snapshot: string }>()
+const props = defineProps<{ snapshot: string; type?: 'zfs' | 'lvm' }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const toast = useToast()
@@ -29,7 +29,9 @@ async function open(p: string) {
   loading.value = true
   error.value = ''
   try {
-    const r = await trpc.storage.zfs.snapshotLs.query({ snapshot: props.snapshot, path: p })
+    const r = props.type === 'lvm'
+      ? await trpc.storage.zfs.lvmSnapshotLs.query({ snapshot: props.snapshot, path: p })
+      : await trpc.storage.zfs.snapshotLs.query({ snapshot: props.snapshot, path: p })
     entries.value = r.entries
     truncated.value = r.truncated
     path.value = p
@@ -44,7 +46,7 @@ onMounted(() => { void open('') })
 async function restore(e: Entry) {
   const p = joinPath(path.value, e.name)
   try {
-    await applyPlanned('zfs.snapshot.restore', { snapshot: props.snapshot, path: p }, {
+    await applyPlanned(props.type === 'lvm' ? 'lvm.snapshot.restore' : 'zfs.snapshot.restore', { snapshot: props.snapshot, path: p }, {
       title: t('ui.storage.ZfsSnap.restoreTitle', { path: p }), actionLabel: t('ui.storage.ZfsSnap.restore'),
     })
     toast.success(t('ui.storage.ZfsSnap.restored', { path: p }))

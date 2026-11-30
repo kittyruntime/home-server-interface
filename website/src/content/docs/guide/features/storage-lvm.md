@@ -69,3 +69,20 @@ carries and its operations.
   not running (disks moved from another machine, or after a reinstall) are
   listed and can be assembled or activated without formatting.
 
+## Snapshots
+
+Storage > Snapshots also lists the snapshots of LVM volumes (type badge `LVM`).
+An LVM snapshot is a copy-on-write copy: it takes a share of the volume's size
+from its volume group (10 % by default), and the blocks the volume changes are
+copied there first. Its row shows how full that space is; full, the snapshot
+becomes invalid and can only be deleted, so give a busy volume a larger share.
+
+- **Take a snapshot**, or schedule them per volume (every hour, day, week or
+  month, keeping the latest N, with their share).
+- **Browse** mounts the snapshot read-only for the time of the listing;
+  **Restore** copies a file or folder next to the original without overwriting.
+- **Roll back** unmounts the volume (refused while it is busy), merges the
+  snapshot into it and mounts it again: every change since is lost.
+
+Only data volumes (mounted in /srv, /mnt or /media) are snapshotted.
+

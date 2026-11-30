@@ -26,3 +26,12 @@ test('a path inside a snapshot as breadcrumbs', () => {
   assert.equal(joinPath('', 'x'), 'x')
   assert.equal(joinPath('a/b', 'x'), 'a/b/x')
 })
+
+test('an LVM snapshot reads like a ZFS one, with how full its space is', async () => {
+  const { fromLvm, snapKind: kind } = await import('../src/components/storage/snapshot-model.ts')
+  const s = fromLvm({ name: 'vg0/data-hsi-daily-20261126-0300', vg: 'vg0', short: 'data-hsi-daily-20261126-0300', origin: 'vg0/data', size: 1000, usedPct: 25, created: 5, invalid: false })
+  assert.deepEqual([s.type, s.dataset, s.short, s.used, s.usedPct, s.invalid], ['lvm', 'vg0/data', 'data-hsi-daily-20261126-0300', 250, 25, false])
+  assert.equal(kind(s.short), 'daily')
+  assert.equal(kind('data-hsi-manual-20261128-100509'), 'manual')
+  assert.equal(kind('mine'), 'other')
+})

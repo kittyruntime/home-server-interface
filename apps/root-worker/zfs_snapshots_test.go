@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"golang.org/x/sys/unix"
 	"os"
 	"path/filepath"
 	"strings"
@@ -401,5 +402,19 @@ func TestRollbackNamesBookmarksAndRefusesClones(t *testing.T) {
 	props = strings.Replace(props, "20261122-0300\tuserrefs\t0", "20261122-0300\tuserrefs\t1", 1)
 	if _, fe := planZfsSnapshotRollback([]byte(`{"snapshot":"tank/media@mine"}`)); fe == nil || !strings.Contains(fe.Message, "hold") {
 		t.Errorf("a newer snapshot with a hold was accepted: %v", fe)
+	}
+}
+
+// A Place's folder is setgid (2775): the temporary folder made in it
+// inherits the bit, which is not a swapped folder.
+func TestTempFolderOurs(t *testing.T) {
+	st := func(mode uint32, uid uint32) unix.Stat_t { return unix.Stat_t{Mode: unix.S_IFDIR | mode, Uid: uid} }
+	if !tempFolderOurs(st(0o700, 0), 0) || !tempFolderOurs(st(unix.S_ISGID|0o700, 0), 0) {
+		t.Error("a 0700 folder, setgid inherited or not, is ours")
+	}
+	for _, bad := range []unix.Stat_t{st(0o755, 0), st(0o700, 1000), st(unix.S_ISUID|0o700, 0), st(unix.S_ISVTX|0o700, 0), {Mode: unix.S_IFLNK | 0o700}} {
+		if tempFolderOurs(bad, 0) {
+			t.Errorf("accepted %o uid %d", bad.Mode, bad.Uid)
+		}
 	}
 }
