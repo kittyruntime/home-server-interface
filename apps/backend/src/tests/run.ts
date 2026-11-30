@@ -521,6 +521,112 @@ async function testDiffAlerts() {
 
 await testDiffAlerts()
 
+const totp = await import('../services/totp')
+
+function testTotp() {
+  // RFC 6238, appendix B (SHA-1, the 20-byte ASCII secret), last 6 digits.
+  const key = Buffer.from('12345678901234567890')
+  assert.equal(totp.totpAt(key, 59_000), '287082')
+  assert.equal(totp.totpAt(key, 1_111_111_109_000), '081804')
+  assert.equal(totp.totpAt(key, 2_000_000_000_000), '279037')
+  // Base32 round trip, as authenticator apps read it.
+  assert.equal(totp.base32Encode(key), 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ')
+  assert.deepEqual(totp.base32Decode('gezd gnbv gy3t qojq gezd gnbv gy3t qojq'), key)
+  // A code from the step before or after is accepted; never one twice.
+  const now = 1_111_111_109_000
+  const step = Math.floor(now / 30_000)
+  assert.equal(totp.matchTotp(key, '081804', now, null), step)
+  assert.equal(totp.matchTotp(key, totp.totpAt(key, now - 30_000), now, null), step - 1)
+  assert.equal(totp.matchTotp(key, totp.totpAt(key, now + 30_000), now, null), step + 1)
+  assert.equal(totp.matchTotp(key, totp.totpAt(key, now - 60_000), now, null), null)
+  assert.equal(totp.matchTotp(key, '081804', now, step), null)
+  assert.equal(totp.matchTotp(key, ' 081 804 ', now, null), step)
+  assert.equal(totp.matchTotp(key, '08180', now, null), null)
+  // The URI an authenticator app scans.
+  assert.equal(totp.otpauthUri('HSI (nas)', 'alice', 'ABC'), 'otpauth://totp/HSI%20(nas):alice?secret=ABC&issuer=HSI%20(nas)&algorithm=SHA1&digits=6&period=30')
+  // Recovery codes: 10, readable, matched whatever their case and dashes.
+  const codes = totp.newRecoveryCodes()
+  assert.equal(codes.length, 10)
+  assert.equal(new Set(codes).size, 10)
+  for (const c of codes) assert.match(c, /^[a-z2-9]{5}-[a-z2-9]{5}$/)
+  assert.equal(totp.hashRecoveryCode(codes[0]!.toUpperCase().replace('-', ' ')), totp.hashRecoveryCode(codes[0]!))
+  assert.equal(totp.newTotpSecret().length, 32)
+}
+testTotp()
+
+const twoFactor = await import('../services/two-factor')
+
+async function testTwoFactor() {
+  process.env.HSI_SECRETS_KEY = 'a'.repeat(64)
+  type R = { userId: string; secret: string; enabledAt: Date | null; lastStep: number | null; recoveryCodes: string }
+  const rows = new Map<string, R>()
+  const matches = (r: R, w: Record<string, unknown>) => Object.entries(w).every(([k, v]) => {
+    if (k === 'userId') return r.userId === v
+    const cur = (r as Record<string, unknown>)[k]
+    if (v && typeof v === 'object' && 'lt' in v) return cur != null && (cur as number) < (v as { lt: number }).lt
+    return cur === v
+  })
+  const db: import('../services/two-factor').TwoFactorStore = { userTwoFactor: {
+    findUnique: async ({ where }) => rows.get(where.userId) ?? null,
+    upsert: async ({ where, create, update }) => { rows.set(where.userId, { ...(rows.get(where.userId) ?? create), ...update } as R) },
+    update: async ({ where, data }) => { rows.set(where.userId, { ...rows.get(where.userId)!, ...data }) },
+    updateMany: async ({ where, data }) => {
+      const r = rows.get(where.userId)
+      if (!r || !matches(r, where)) return { count: 0 }
+      rows.set(where.userId, { ...r, ...data })
+      return { count: 1 }
+    },
+    deleteMany: async ({ where }) => { rows.delete(where.userId) },
+  } }
+  const { secret, uri } = await twoFactor.startEnrollment(db, 'u1', 'alice', 'nas')
+  assert.match(uri, /^otpauth:\/\/totp\/HSI%20\(nas\):alice\?secret=/)
+  assert.notEqual(rows.get('u1')!.secret, secret) // stored encrypted
+  assert.equal(await twoFactor.twoFactorEnabled(db, 'u1'), false)
+  const key = totp.base32Decode(secret)
+  const t0 = 1_800_000_000_000
+  await assert.rejects(twoFactor.confirmEnrollment(db, 'u1', '000000', t0))
+  const codes = await twoFactor.confirmEnrollment(db, 'u1', totp.totpAt(key, t0), t0)
+  assert.equal(codes.length, 10)
+  assert.equal(await twoFactor.twoFactorEnabled(db, 'u1'), true)
+  await assert.rejects(twoFactor.startEnrollment(db, 'u1', 'alice', 'nas'))
+  // The code that confirmed it does not sign in; the next one does, once.
+  assert.equal(await twoFactor.verifyCode(db, 'u1', totp.totpAt(key, t0), t0), false)
+  const t1 = t0 + 30_000
+  assert.equal(await twoFactor.verifyCode(db, 'u1', totp.totpAt(key, t1), t1), true)
+  assert.equal(await twoFactor.verifyCode(db, 'u1', totp.totpAt(key, t1), t1), false)
+  // A recovery code works once, in any case.
+  assert.equal(await twoFactor.verifyCode(db, 'u1', codes[3]!.toUpperCase(), t1), true)
+  assert.equal(await twoFactor.verifyCode(db, 'u1', codes[3]!, t1), false)
+  assert.equal((await twoFactor.twoFactorStatus(db, 'u1')).recoveryLeft, 9)
+  assert.equal(await twoFactor.verifyCode(db, 'u1', 'nonsense', t1), false)
+  // New recovery codes replace the old ones.
+  const fresh = await twoFactor.regenerateRecoveryCodes(db, 'u1')
+  assert.equal(await twoFactor.verifyCode(db, 'u1', codes[0]!, t1), false)
+  assert.equal(await twoFactor.verifyCode(db, 'u1', fresh[0]!, t1), true)
+  // Another secrets key: the app's codes stop, the recovery codes still work.
+  process.env.HSI_SECRETS_KEY = 'b'.repeat(64)
+  const t2 = t1 + 60_000
+  assert.equal(await twoFactor.verifyCode(db, 'u1', totp.totpAt(key, t2), t2), false)
+  assert.equal(await twoFactor.verifyCode(db, 'u1', fresh[1]!, t2), true)
+  process.env.HSI_SECRETS_KEY = 'a'.repeat(64)
+  await twoFactor.disableTwoFactor(db, 'u1')
+  assert.equal(await twoFactor.twoFactorEnabled(db, 'u1'), false)
+
+  // Tickets: 5 tries, 5 minutes.
+  const ticket = twoFactor.createTicket('u2', t0)
+  for (let i = 0; i < 5; i++) assert.equal(twoFactor.takeTicketTry(ticket, t0), 'u2')
+  assert.equal(twoFactor.takeTicketTry(ticket, t0), null)
+  // A new ticket replaces the account's previous one.
+  const first = twoFactor.createTicket('u3', t0)
+  const second = twoFactor.createTicket('u3', t0)
+  assert.equal(twoFactor.takeTicketTry(first, t0), null)
+  assert.equal(twoFactor.takeTicketTry(second, t0), 'u3')
+  const late = twoFactor.createTicket('u2', t0)
+  assert.equal(twoFactor.takeTicketTry(late, t0 + 5 * 60_000), null)
+  assert.equal(twoFactor.takeTicketTry('made-up', t0), null)
+  delete process.env.HSI_SECRETS_KEY
+}
+await testTwoFactor()
 const { lvmSnapshotAlerts, maintenanceAlerts, remoteMountAlerts } = await import('../services/storage-alerts')
 
 function testLvmSnapshotAlerts() {
@@ -3016,6 +3122,7 @@ async function testSensitiveCallsAreCountedInBatches() {
   assert.deepEqual(sensitiveCalls('auth.login,auth.login,shareLink.unlock,auth.login'), { login: 3, unlock: 1 })
   assert.deepEqual(sensitiveCalls('system.metrics,tls.status'), { login: 0, unlock: 0 })
   assert.deepEqual(sensitiveCalls('auth.loginHistory'), { login: 0, unlock: 0 })
+  assert.deepEqual(sensitiveCalls('auth.loginCode,twoFactor.disable'), { login: 2, unlock: 0 })
   // Revealing a repository password is a credential check too.
   assert.deepEqual(sensitiveCalls('backup.password'), { login: 1, unlock: 0 })
   assert.deepEqual(sensitiveCalls('backup.passwordX'), { login: 0, unlock: 0 })
