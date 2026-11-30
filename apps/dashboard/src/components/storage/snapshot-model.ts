@@ -1,13 +1,13 @@
 // Pure helpers of the Snapshots section (ZFS datasets and LVM volumes).
 /** `dataset`: what it is a snapshot of (a ZFS dataset, or vg/lv). */
 export type Snap = { name: string; dataset: string; short: string; created: number; used: number; refer: number
-  type?: 'zfs' | 'lvm'; usedPct?: number; invalid?: boolean }
-export type LvmSnap = { name: string; vg: string; short: string; origin: string; size: number; usedPct: number; created: number; invalid: boolean }
+  type?: 'zfs' | 'lvm'; usedPct?: number; invalid?: boolean; merging?: boolean }
+export type LvmSnap = { name: string; vg: string; short: string; origin: string; size: number; usedPct: number; created: number; invalid: boolean; merging?: boolean }
 
 /** An LVM snapshot as a row: its used space is how much of its copy-on-write space is taken. */
 export function fromLvm(s: LvmSnap): Snap {
   return { name: s.name, dataset: s.origin, short: s.short, created: s.created, used: Math.round((s.size * s.usedPct) / 100), refer: 0,
-    type: 'lvm', usedPct: s.usedPct, invalid: s.invalid }
+    type: 'lvm', usedPct: s.usedPct, invalid: s.invalid, merging: !!s.merging }
 }
 export type SnapKind = 'manual' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'other'
 

@@ -441,8 +441,9 @@ export default {
     },
   },
   LvmSnap: {
+    merging: 'Rolling back into its volume',
     takeNotice: 'The snapshot takes 10 % of the volume\'s size from its volume group, for the blocks the volume changes. Full, it becomes invalid.',
-    rollbackNotice: 'The volume is unmounted for a moment (refused if it is busy), every change since the snapshot is lost, and the snapshot is used up.',
+    rollbackNotice: 'The volume is unmounted for a moment (refused, and mounted again, if anything holds it open), every change since the snapshot is lost, and the snapshot is used up. Apps stopped by the volume guard meanwhile are resumed from Storage.',
     size: 'Size',
     sizeHint: 'Share of the volume\'s size taken from its volume group for the changes.',
     used: '{pct}% full',

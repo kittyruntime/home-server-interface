@@ -50,12 +50,23 @@ async function load() {
 }
 onMounted(async () => {
   await loadZfs()
+  try {
+    const o = await trpc.storage.volumes.overview.query()
+    lvmMounts.value = Object.fromEntries(o.volumes.flatMap(v => {
+      const lv = v.stack.find(l => l.kind === 'lv'), vg = v.stack.find(l => l.kind === 'vg')
+      return lv && vg ? [[`${vg.name}/${lv.name}`, v.mountPoint ?? '']] : []
+    }))
+  } catch { /* the targets stay as listed */ }
   await load()
   loading.value = false
 })
 
 const zfsTargets = computed(() => (zfs.value?.datasets ?? []).map(d => d.name).sort())
-const lvmTargets = computed(() => lvmLVs.value.map(v => `${v.vgName}/${v.name}`).sort())
+// Data volumes only (the worker refuses the system's LVs): mounted in /srv,
+// /mnt or /media, or not mounted.
+const lvmMounts = ref<Record<string, string>>({})
+const lvmTargets = computed(() => lvmLVs.value.map(v => `${v.vgName}/${v.name}`)
+  .filter(n => { const mp = lvmMounts.value[n]; return !mp || /^\/(srv|mnt|media)\//.test(mp) }).sort())
 const datasets = computed(() => [...zfsTargets.value, ...lvmTargets.value])
 const typeOf = (target: string): Target => (lvmTargets.value.includes(target) ? 'lvm' : 'zfs')
 const groups = computed(() => byDataset(snaps.value, datasets.value))
@@ -169,11 +180,13 @@ const KIND_CLASS: Record<string, string> = { manual: 'bg-base-200 text-base-cont
             <span class="min-w-0 basis-full truncate font-mono @3xl/content:basis-auto @3xl/content:flex-1" :title="s.short">{{ s.short }}</span>
             <span class="rounded-sm px-1.5 py-0.5 text-2xs font-semibold uppercase" :class="KIND_CLASS[snapKind(s.short)] ?? 'bg-engine-zfs/15 text-base-content'">{{ t(`ui.storage.ZfsSnap.kind.${snapKind(s.short)}`) }}</span>
             <span class="text-xs text-base-content/70">{{ formatDateTime(s.created * 1000) }}</span>
-            <span v-if="s.type === 'lvm'" class="text-xs tabular-nums @3xl/content:w-28 @3xl/content:text-right"
+            <span v-if="s.merging" class="text-xs text-info">{{ t('ui.storage.LvmSnap.merging') }}</span>
+            <span v-else-if="s.type === 'lvm'" class="text-xs tabular-nums @3xl/content:w-28 @3xl/content:text-right"
               :class="s.invalid ? 'text-error' : (s.usedPct ?? 0) >= 80 ? 'text-warning' : 'text-base-content/70'"
               :title="t('ui.storage.LvmSnap.usedHint')">{{ s.invalid ? t('ui.storage.LvmSnap.invalid') : t('ui.storage.LvmSnap.used', { pct: Math.round(s.usedPct ?? 0) }) }}</span>
             <span v-else class="text-xs text-base-content/70 tabular-nums @3xl/content:w-20 @3xl/content:text-right">{{ fmtBytes(s.used) }}</span>
             <span v-if="!manageable(s)" class="text-xs text-base-content/70">{{ t('ui.storage.ZfsSnap.unmanageable') }}</span>
+            <span v-else-if="s.merging" />
             <span v-else class="ml-auto flex gap-1 @3xl/content:ml-0">
               <Button v-if="!s.invalid" variant="ghost" size="xs" @click="browsing = { name: s.name, type: s.type ?? 'zfs' }">{{ t('ui.storage.ZfsSnap.browse') }}</Button>
               <Button v-if="!s.invalid" variant="ghost" size="xs" @click="rollback(s)">{{ t('ui.storage.ZfsSnap.rollback') }}</Button>

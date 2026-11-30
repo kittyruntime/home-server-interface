@@ -310,11 +310,7 @@ func handleBlockDevices(nc *nats.Conn, msg *nats.Msg) {
 		devices = append(devices, dev)
 	}
 	assignByID(devices, preferredByID(hostByIDLinks()))
-	snapDm := map[string]bool{}
-	for _, s := range listLvmSnapshots() {
-		snapDm[lvmDmName(s.VG, s.Short)] = true
-	}
-	markLvmRoles(devices, snapDm)
+	markLvmRoles(devices, listLvmSnapshots())
 
 	mdData, _ := os.ReadFile("/proc/mdstat")
 	raids := parseMdstat(string(mdData))

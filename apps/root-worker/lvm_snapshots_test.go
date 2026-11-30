@@ -13,7 +13,7 @@ import (
 const lvsJSON = `{"report":[{"lv":[
  {"lv_name":"data","vg_name":"vg0","origin":"","lv_size":"10737418240","data_percent":"","lv_time":"2026-11-01 10:00:00 +0000","lv_attr":"owi-aos---"},
  {"lv_name":"data-hsi-daily-20261126-0300","vg_name":"vg0","origin":"data","lv_size":"1073741824","data_percent":"12.50","lv_time":"2026-11-26 03:00:00 +0000","lv_attr":"swi-a-s---"},
- {"lv_name":"data-hsi-daily-20261127-0300","vg_name":"vg0","origin":"data","lv_size":"1073741824","data_percent":"100.00","lv_time":"2026-11-27 03:00:00 +0000","lv_attr":"SwI-a-s---"},
+ {"lv_name":"data-hsi-daily-20261127-0300","vg_name":"vg0","origin":"data","lv_size":"1073741824","data_percent":"100.00","lv_time":"2026-11-27 03:00:00 +0000","lv_attr":"swi-I-s---"},
  {"lv_name":"mine","vg_name":"vg0","origin":"data","lv_size":"1073741824","data_percent":"1.00","lv_time":"2026-11-25 09:00:00 +0000","lv_attr":"swi-a-s---"},
  {"lv_name":"root","vg_name":"ubuntu-vg","origin":"","lv_size":"20000000000","data_percent":"","lv_time":"2026-01-01 00:00:00 +0000","lv_attr":"-wi-ao----"}
 ]}]}`
@@ -76,6 +76,16 @@ func lvmHost(t *testing.T) (snapDir, live string, ran *[]string) {
 		}
 		return "", ""
 	}
+	prevOM, prevOC, prevMS := lvmOriginMounts, lvmOpenCount, lvmMergeStarted
+	t.Cleanup(func() { lvmOriginMounts, lvmOpenCount, lvmMergeStarted = prevOM, prevOC, prevMS })
+	lvmOriginMounts = func(vg, lv string) []originMount {
+		if vg+"/"+lv == "vg0/data" {
+			return []originMount{{Target: live, Options: "rw,relatime", Source: "/dev/mapper/vg0-data"}}
+		}
+		return nil
+	}
+	lvmOpenCount = func(string) int { return 0 }
+	lvmMergeStarted = func(string) bool { return true }
 	var mounts atomic.Int32
 	lvmSnapMount = func(vg, snap, fstype string) (string, error) { mounts.Add(1); return snapDir, nil }
 	lvmSnapUmount = func(dir string) error { mounts.Add(-1); return nil }
@@ -106,12 +116,13 @@ func TestPlanLvmSnapshotCreate(t *testing.T) {
 		t.Errorf("ran %v", *ran)
 	}
 	for in, why := range map[string]string{
-		`{"lv":"vg0/data","sizePct":50}`:       "more than the VG has free",
-		`{"lv":"ubuntu-vg/root","sizePct":10}`: "a system volume",
-		`{"lv":"vg0/nope","sizePct":10}`:       "a missing volume",
-		`{"lv":"vg0/data","sizePct":0}`:        "no size",
-		`{"lv":"vg0/../x","sizePct":10}`:       "an invalid name",
-		`{"lv":"vg0/mine","sizePct":10}`:       "a snapshot of a snapshot",
+		`{"lv":"vg0/data","sizePct":50}`:                             "more than the VG has free",
+		`{"lv":"ubuntu-vg/root","sizePct":10}`:                       "a system volume",
+		`{"lv":"vg0/nope","sizePct":10}`:                             "a missing volume",
+		`{"lv":"vg0/data","sizePct":0}`:                              "no size",
+		`{"lv":"vg0/../x","sizePct":10}`:                             "an invalid name",
+		`{"lv":"vg0/mine","sizePct":10}`:                             "a snapshot of a snapshot",
+		`{"lv":"vg0/` + strings.Repeat("l", 110) + `","sizePct":10}`: "a name too long once suffixed",
 	} {
 		if _, fe := planLvmSnapshotCreate([]byte(in)); fe == nil {
 			t.Errorf("accepted %s (%s)", in, why)
@@ -120,7 +131,7 @@ func TestPlanLvmSnapshotCreate(t *testing.T) {
 }
 
 func TestPlanLvmSnapshotDestroyAndRollback(t *testing.T) {
-	_, live, _ := lvmHost(t)
+	_, live, ran := lvmHost(t)
 	p, fe := planLvmSnapshotDestroy([]byte(`{"snapshot":"vg0/mine"}`))
 	if fe != nil || commands(p) != "lvremove -y vg0/mine" || !p.Steps[0].Destructive {
 		t.Errorf("%v %v", p, fe)
@@ -132,11 +143,42 @@ func TestPlanLvmSnapshotDestroyAndRollback(t *testing.T) {
 	if fe != nil {
 		t.Fatal(fe.Message)
 	}
-	if got := commands(p); got != "umount "+live+";lvconvert --merge vg0/mine;mount "+live {
-		t.Errorf("commands: %s", got)
+	if len(p.Steps) != 1 || !p.Steps[0].Destructive {
+		t.Fatalf("%+v", p.Steps)
 	}
-	if !p.Steps[1].Destructive || p.Steps[2].OnFailure != "warn" {
-		t.Errorf("%+v", p.Steps)
+	// Run: unmounted, nothing else holds it open, merged, mounted again
+	// with the device and options it had.
+	*ran = nil
+	if _, err := p.Steps[0].run(); err != nil {
+		t.Fatal(err)
+	}
+	want := "umount " + live + ";lvconvert --merge vg0/mine;mount -o rw,relatime /dev/vg0/data " + live
+	if strings.Join(*ran, ";") != want {
+		t.Errorf("ran\n%s\nwant\n%s", strings.Join(*ran, ";"), want)
+	}
+	// Still open (an app's bind mount): mounted back, nothing merged.
+	*ran = nil
+	lvmOpenCount = func(string) int { return 1 }
+	if _, err := p.Steps[0].run(); err == nil || !strings.Contains(err.Error(), "open") {
+		t.Errorf("a merge was attempted on a volume still open: %v", err)
+	}
+	if strings.Join(*ran, ";") != "umount "+live+";mount -o rw,relatime /dev/vg0/data "+live {
+		t.Errorf("ran %v", *ran)
+	}
+	lvmOpenCount = func(string) int { return 0 }
+	// The merge put off by LVM (origin open after all): said, not hidden.
+	*ran = nil
+	lvmMergeStarted = func(string) bool { return false }
+	if _, err := p.Steps[0].run(); err == nil || !strings.Contains(err.Error(), "next") {
+		t.Errorf("a postponed merge was reported as done: %v", err)
+	}
+	lvmMergeStarted = func(string) bool { return true }
+	// Mounted twice: refused at the plan.
+	lvmOriginMounts = func(vg, lv string) []originMount {
+		return []originMount{{Target: live, Options: "rw", Source: "/dev/mapper/vg0-data"}, {Target: "/srv/other", Options: "rw", Source: "/dev/mapper/vg0-data"}}
+	}
+	if _, fe := planLvmSnapshotRollback([]byte(`{"snapshot":"vg0/mine"}`)); fe == nil || !strings.Contains(fe.Message, "/srv/other") {
+		t.Errorf("a volume mounted twice was accepted: %v", fe)
 	}
 	if _, fe := planLvmSnapshotRollback([]byte(`{"snapshot":"vg0/data-hsi-daily-20261127-0300"}`)); fe == nil || !strings.Contains(fe.Message, "full") {
 		t.Errorf("rolling back to an invalid (full) snapshot was accepted: %v", fe)
@@ -183,6 +225,7 @@ func TestPlanLvmSnapshotRules(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 	for _, bad := range []string{
+		`[{"lv":"ubuntu-vg/root","every":"daily","keep":7,"sizePct":10}]`,
 		`[{"lv":"vg0/nope","every":"daily","keep":7,"sizePct":10}]`,
 		`[{"lv":"vg0/data","every":"yearly","keep":7,"sizePct":10}]`,
 		`[{"lv":"vg0/data","every":"daily","keep":0,"sizePct":10}]`,
@@ -217,12 +260,22 @@ func TestMarkLvmRoles(t *testing.T) {
 		{Name: "vg--x-data--hsi--manual--1-cow", Type: "lvm", Children: []BlockDev{{Name: "vg--x-data--hsi--manual--1", Type: "lvm"}}},
 		{Name: "vg--x-foo--real", Type: "lvm"},
 	}}}
-	markLvmRoles(devs, map[string]bool{"vg--x-data--hsi--manual--1": true})
+	snaps := []lvmSnap{{VG: "vg-x", Short: "data-hsi-manual-1", Origin: "vg-x/data"}}
+	devs[0].Children = append(devs[0].Children, BlockDev{Name: "vg--x-real", Type: "lvm"})
+	markLvmRoles(devs, snaps)
 	c := devs[0].Children
-	if c[0].LvmRole != "internal" || c[0].Children[0].LvmRole != "" || c[0].Children[1].LvmRole != "snapshot" || c[1].LvmRole != "internal" || c[2].LvmRole != "" {
+	if c[0].LvmRole != "internal" || c[0].Children[0].LvmRole != "" || c[0].Children[1].LvmRole != "snapshot" || c[1].LvmRole != "internal" || c[2].LvmRole != "" || c[3].LvmRole != "" {
 		t.Errorf("%+v", c)
 	}
 	if got := lvmDmName("vg-x", "data-hsi-manual-1"); got != "vg--x-data--hsi--manual--1" {
 		t.Error(got)
+	}
+}
+
+func TestLvmSnapshotOnlyExtAndXfs(t *testing.T) {
+	lvmHost(t)
+	lvmOriginInfo = func(vg, lv string) (string, string) { return "", "btrfs" }
+	if _, fe := planLvmSnapshotCreate([]byte(`{"lv":"vg0/data","sizePct":10}`)); fe == nil || !strings.Contains(fe.Message, "btrfs") {
+		t.Errorf("a btrfs volume was snapshotted: %v", fe)
 	}
 }

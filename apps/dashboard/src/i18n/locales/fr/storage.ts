@@ -440,8 +440,9 @@ export default {
     },
   },
   LvmSnap: {
+    merging: 'Fusion dans son volume en cours',
     takeNotice: 'Le snapshot prend 10 % de la taille du volume dans son groupe de volumes, pour les blocs que le volume modifie. Plein, il devient invalide.',
-    rollbackNotice: 'Le volume est démonté un instant (refusé s’il est occupé), toutes les modifications depuis le snapshot sont perdues, et le snapshot est consommé.',
+    rollbackNotice: 'Le volume est démonté un instant (refusé, et remonté, si quelque chose le tient ouvert), toutes les modifications depuis le snapshot sont perdues, et le snapshot est consommé. Les apps arrêtées entre-temps par la protection des volumes se relancent depuis Stockage.',
     size: 'Taille',
     sizeHint: 'Part de la taille du volume prise dans son groupe de volumes pour les modifications.',
     used: 'plein à {pct} %',

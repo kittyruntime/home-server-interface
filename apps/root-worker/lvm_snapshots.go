@@ -31,6 +31,7 @@ type lvmSnap struct {
 	UsedPct float64 `json:"usedPct"`
 	Created int64   `json:"created"`
 	Invalid bool    `json:"invalid"` // full: its data is lost
+	Merging bool    `json:"merging"` // being merged into its volume (a roll back)
 }
 
 type lvmSnapRule struct {
@@ -63,8 +64,11 @@ func lvRows(report []byte) []lvRow {
 	for _, r := range parseLvmReport(report, "lv") {
 		pct, _ := strconv.ParseFloat(r["data_percent"], 64)
 		var created int64
-		if t, err := time.Parse("2006-01-02 15:04:05 -0700", r["lv_time"]); err == nil {
-			created = t.Unix()
+		for _, layout := range []string{"2006-01-02 15:04:05 -0700", "2006-01-02 15:04:05"} {
+			if t, err := time.Parse(layout, r["lv_time"]); err == nil {
+				created = t.Unix()
+				break
+			}
 		}
 		rows = append(rows, lvRow{Name: r["lv_name"], VG: r["vg_name"], Origin: r["origin"], Attr: r["lv_attr"], Size: lvmParseInt(r["lv_size"]), DataPct: pct, Time: created})
 	}
@@ -79,15 +83,30 @@ func lvsReport() []byte {
 	return out
 }
 
-// parseLvmSnapshots keeps the snapshots (attr s, or S once invalid), oldest first.
+// lvAttrInvalid: lv_attr marks an invalid (full) snapshot in its state, the
+// 5th character (I, or S suspended), and older versions with an S type.
+func lvAttrInvalid(attr string) bool {
+	return strings.HasPrefix(attr, "S") || (len(attr) > 4 && (attr[4] == 'I' || attr[4] == 'S'))
+}
+
+// parseLvmSnapshots keeps the snapshots, oldest first. An origin typed O has
+// a snapshot merging into it: that snapshot is no longer to touch.
 func parseLvmSnapshots(report []byte) []lvmSnap {
 	snaps := []lvmSnap{}
-	for _, r := range lvRows(report) {
+	rows := lvRows(report)
+	merging := map[string]bool{}
+	for _, r := range rows {
+		if strings.HasPrefix(r.Attr, "O") {
+			merging[r.VG+"/"+r.Name] = true
+		}
+	}
+	for _, r := range rows {
 		if r.Origin == "" || r.Attr == "" || (r.Attr[0] != 's' && r.Attr[0] != 'S') {
 			continue
 		}
-		snaps = append(snaps, lvmSnap{Name: r.VG + "/" + r.Name, VG: r.VG, Short: r.Name, Origin: r.VG + "/" + r.Origin,
-			Size: r.Size, UsedPct: r.DataPct, Created: r.Time, Invalid: r.Attr[0] == 'S'})
+		origin := r.VG + "/" + r.Origin
+		snaps = append(snaps, lvmSnap{Name: r.VG + "/" + r.Name, VG: r.VG, Short: r.Name, Origin: origin,
+			Size: r.Size, UsedPct: r.DataPct, Created: r.Time, Invalid: lvAttrInvalid(r.Attr), Merging: merging[origin]})
 	}
 	sort.SliceStable(snaps, func(i, j int) bool { return snaps[i].Created < snaps[j].Created })
 	return snaps
@@ -150,6 +169,19 @@ func lvmSnapSize(vg string, originSize int64, pct int) (size, free int64, fe *fs
 	return size, free, nil
 }
 
+// snapshotableFs: a block copy of ext or XFS mounts safely next to its volume
+// (with noload or nouuid); one of btrfs, which identifies its devices by
+// their filesystem id, does not.
+func snapshotableFs(lv, fstype string) *fsError {
+	switch fstype {
+	case "ext2", "ext3", "ext4", "xfs":
+		return nil
+	case "":
+		return &fsError{Code: "ERR", Message: lv + " holds no filesystem HSI can snapshot"}
+	}
+	return &fsError{Code: "ERR", Message: lv + " holds " + fstype + ": HSI snapshots ext4 and XFS volumes only (a copy of " + fstype + " is not safe to mount next to it)"}
+}
+
 func lvmSnapName(lv, every string, at time.Time) string {
 	format := "20060102-1504"
 	if every == "manual" {
@@ -186,9 +218,15 @@ func planLvmSnapshotCreate(raw json.RawMessage) (*opPlan, *fsError) {
 	if origin.Origin != "" {
 		return nil, &fsError{Code: "ERR", Message: req.LV + " is itself a snapshot"}
 	}
-	mp, _ := lvmOriginInfo(vg, lv)
+	mp, fstype := lvmOriginInfo(vg, lv)
 	if !dataMount(mp) {
 		return nil, &fsError{Code: "ERR", Message: req.LV + " is mounted on " + mp + ", a system folder: HSI snapshots data volumes only"}
+	}
+	if fe := snapshotableFs(req.LV, fstype); fe != nil {
+		return nil, fe
+	}
+	if len(lv)+len("-hsi-manual-20060102-150405") > 127 {
+		return nil, &fsError{Code: "ERR", Message: "the name " + lv + " is too long for its snapshots' names (LVM allows 127 characters)"}
 	}
 	size, free, fe := lvmSnapSize(vg, origin.Size, req.SizePct)
 	if fe != nil {
@@ -228,6 +266,48 @@ func planLvmSnapshotDestroy(raw json.RawMessage) (*opPlan, *fsError) {
 	return &opPlan{Op: "lvm.snapshot.destroy", Steps: []planStep{step}, Observed: map[string]string{}}, nil
 }
 
+type originMount struct{ Target, Options, Source string }
+
+// lvmOriginMounts: every mount of vg/lv (findmnt lists bind mounts too).
+var lvmOriginMounts = func(vg, lv string) []originMount {
+	out, err := hostOutput("findmnt", "-rn", "-o", "TARGET,OPTIONS,SOURCE", "--source", "/dev/"+vg+"/"+lv)
+	if err != nil {
+		return nil
+	}
+	res := []originMount{}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if f := strings.Fields(line); len(f) >= 3 {
+			res = append(res, originMount{Target: f[0], Options: f[1], Source: f[2]})
+		}
+	}
+	return res
+}
+
+// lvmOpenCount: how many hold the device open (a mount in an app's own
+// namespace, a process), which the host's mount table does not show.
+var lvmOpenCount = func(dm string) int {
+	out, err := hostOutput("dmsetup", "info", "-c", "--noheadings", "-o", "open", dm)
+	if err != nil {
+		return -1
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	if err != nil {
+		return -1
+	}
+	return n
+}
+
+// lvmMergeStarted: after lvconvert --merge, the origin merges (typed O) or
+// is already merged (the snapshot is gone); else LVM put it off.
+var lvmMergeStarted = func(snapshot string) bool {
+	for _, s := range listLvmSnapshots() {
+		if s.Name == snapshot {
+			return s.Merging
+		}
+	}
+	return true
+}
+
 func planLvmSnapshotRollback(raw json.RawMessage) (*opPlan, *fsError) {
 	var req struct {
 		Snapshot string `json:"snapshot"`
@@ -242,30 +322,85 @@ func planLvmSnapshotRollback(raw json.RawMessage) (*opPlan, *fsError) {
 	if s.Invalid {
 		return nil, &fsError{Code: "ERR", Message: s.Name + " is full and invalid: its data is lost, it can only be deleted"}
 	}
+	if s.Merging {
+		return nil, &fsError{Code: "EBUSY", Message: s.Origin + " is already being rolled back"}
+	}
 	vg, lv, _ := splitLv(s.Origin)
-	mp, _ := lvmOriginInfo(vg, lv)
-	if !dataMount(mp) {
-		return nil, &fsError{Code: "ERR", Message: s.Origin + " is mounted on " + mp + ", a system folder"}
+	mounts := lvmOriginMounts(vg, lv)
+	if len(mounts) > 1 {
+		targets := []string{}
+		for _, m := range mounts {
+			targets = append(targets, m.Target)
+		}
+		return nil, &fsError{Code: "EBUSY", Message: s.Origin + " is mounted in several places (" + strings.Join(targets, ", ") + "): unmount the others first"}
 	}
-	steps := []planStep{}
-	if mp != "" {
-		steps = append(steps, cmdStep(mp, "Unmount "+mp+" (if it is busy, nothing is changed)", []string{"umount", mp}))
+	var m *originMount
+	if len(mounts) == 1 {
+		m = &mounts[0]
+		if !dataMount(m.Target) {
+			return nil, &fsError{Code: "ERR", Message: s.Origin + " is mounted on " + m.Target + ", a system folder"}
+		}
 	}
-	merge := cmdStep(s.Origin, "Roll "+s.Origin+" back to "+s.Short+": every change made since is lost, and the snapshot is used up", []string{"lvconvert", "--merge", s.Name})
-	merge.Destructive = true
-	steps = append(steps, merge)
-	if mp != "" {
-		m := cmdStep(mp, "Mount "+mp+" again", []string{"mount", mp})
-		m.OnFailure = "warn"
-		steps = append(steps, m)
+	dev := "/dev/" + s.Origin
+	shown := []string{"lvconvert", "--merge", s.Name}
+	summary := "Roll " + s.Origin + " back to " + s.Short + ": every change made since is lost, and the snapshot is used up"
+	if m != nil {
+		summary = "Unmount " + m.Target + ", roll " + s.Origin + " back to " + s.Short + " and mount it again: every change made since is lost, and the snapshot is used up. Refused, with the volume mounted again, while anything else holds it open (an app, a shell)"
 	}
-	return &opPlan{Op: "lvm.snapshot.rollback", Steps: steps, Observed: map[string]string{"mount": mp}}, nil
+	step := planStep{Kind: "run", Target: s.Origin, Summary: summary, Command: shown, Destructive: true,
+		run: func() (string, error) {
+			remount := func() error {
+				if m == nil {
+					return nil
+				}
+				if out, err := runArgv([]string{"mount", "-o", m.Options, dev, m.Target}); err != nil {
+					return errors.New("and " + m.Target + " could not be mounted again: " + cmdErrMessage(out, err))
+				}
+				return nil
+			}
+			if m != nil {
+				if out, err := runArgv([]string{"umount", m.Target}); err != nil {
+					return "", errors.New(m.Target + " is busy: nothing was changed (" + cmdErrMessage(out, err) + ")")
+				}
+			}
+			// LVM would put the merge off until the next activation, and
+			// everything written meanwhile would be lost at the next reboot.
+			if n := lvmOpenCount(lvmDmName(vg, lv)); n != 0 {
+				err := errors.New(s.Origin + " is still open (an app or another mount holds it): nothing was changed")
+				if rerr := remount(); rerr != nil {
+					err = errors.New(err.Error() + ", " + rerr.Error())
+				}
+				return "", err
+			}
+			if out, err := runArgv([]string{"lvconvert", "--merge", s.Name}); err != nil {
+				e := errors.New("the merge failed: " + cmdErrMessage(out, err))
+				if rerr := remount(); rerr != nil {
+					e = errors.New(e.Error() + ", " + rerr.Error())
+				}
+				return "", e
+			}
+			if !lvmMergeStarted(s.Name) {
+				_ = remount()
+				return "", errors.New("LVM put the merge off until the next activation of " + s.Origin + " (it is still open): it will happen at the next reboot, and what is written until then will be lost")
+			}
+			return "", remount()
+		}}
+	obs := map[string]string{}
+	if m != nil {
+		obs["mount"] = m.Target + " " + m.Options
+	}
+	return &opPlan{Op: "lvm.snapshot.rollback", Steps: []planStep{step}, Observed: obs}, nil
 }
 
 // lvmSnapMount mounts a snapshot read-only for one browse or restore.
 var lvmSnapMount = func(vg, snap, fstype string) (string, error) {
-	dir := filepath.Join("/run/hsi/lvm-snap", vg+"-"+snap)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	// A folder per operation: a browse during a restore of the same snapshot
+	// never stacks a mount on the other one.
+	if err := os.MkdirAll(lvmSnapMountRoot, 0o700); err != nil {
+		return "", err
+	}
+	dir, err := os.MkdirTemp(lvmSnapMountRoot, vg+"-"+snap+"-")
+	if err != nil {
 		return "", err
 	}
 	opts := "ro,nosuid,nodev,noexec"
@@ -276,17 +411,38 @@ var lvmSnapMount = func(vg, snap, fstype string) (string, error) {
 		opts += ",nouuid,norecovery"
 	}
 	if out, err := runArgv([]string{"mount", "-o", opts, "/dev/" + vg + "/" + snap, dir}); err != nil {
+		_ = os.Remove(dir)
 		return "", errors.New(cmdErrMessage(out, err))
 	}
 	return dir, nil
 }
 
+const lvmSnapMountRoot = "/run/hsi/lvm-snap"
+
+// lvmSnapUmount: a busy mount is detached lazily, so the snapshot is never
+// left open (a delete or a roll back would fail until a reboot).
 var lvmSnapUmount = func(dir string) error {
 	if out, err := runArgv([]string{"umount", dir}); err != nil {
-		return errors.New(cmdErrMessage(out, err))
+		logger.Warn("lvm snapshot: unmount failed, detaching", "dir", dir, "error", cmdErrMessage(out, err))
+		if out, err := runArgv([]string{"umount", "-l", dir}); err != nil {
+			return errors.New(cmdErrMessage(out, err))
+		}
 	}
 	_ = os.Remove(dir)
 	return nil
+}
+
+// cleanupLvmSnapMounts detaches what a stopped worker left mounted.
+func cleanupLvmSnapMounts() {
+	data, err := os.ReadFile("/proc/self/mounts")
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if f := strings.Fields(line); len(f) >= 2 && strings.HasPrefix(f[1], lvmSnapMountRoot+"/") {
+			_ = lvmSnapUmount(f[1])
+		}
+	}
 }
 
 // lvmSnapOpen mounts a valid snapshot and gives its origin's mount point.
@@ -298,10 +454,16 @@ func lvmSnapOpen(snapshot string) (s *lvmSnap, dir, originMount string, fe *fsEr
 	if s.Invalid {
 		return nil, "", "", &fsError{Code: "ERR", Message: s.Name + " is full and invalid: it cannot be read"}
 	}
+	if s.Merging {
+		return nil, "", "", &fsError{Code: "EBUSY", Message: s.Name + " is being merged into its volume"}
+	}
 	vg, lv, _ := splitLv(s.Origin)
 	originMount, fstype := lvmOriginInfo(vg, lv)
 	if !dataMount(originMount) {
 		return nil, "", "", &fsError{Code: "ERR", Message: s.Origin + " is not a data volume"}
+	}
+	if fe := snapshotableFs(s.Origin, fstype); fe != nil {
+		return nil, "", "", fe
 	}
 	dir, err := lvmSnapMount(s.VG, s.Short, fstype)
 	if err != nil {
@@ -413,6 +575,14 @@ func planLvmSnapshotRules(raw json.RawMessage) (*opPlan, *fsError) {
 	}
 	seen := map[string]bool{}
 	for _, r := range req.Rules {
+		if vg, lv, ok := splitLv(r.LV); ok && lvs[r.LV] {
+			if mp, _ := lvmOriginInfo(vg, lv); !dataMount(mp) {
+				return nil, &fsError{Code: "ERR", Message: r.LV + " is mounted on " + mp + ", a system folder: HSI snapshots data volumes only"}
+			}
+			if len(lv)+len("-hsi-monthly-20060102-1504") > 127 {
+				return nil, &fsError{Code: "ERR", Message: "the name " + lv + " is too long for its snapshots' names"}
+			}
+		}
 		switch {
 		case !lvs[r.LV] && !saved[r]:
 			return nil, &fsError{Code: "ERR", Message: r.LV + " does not exist"}
@@ -470,6 +640,10 @@ func runLvmSnapshotRules() []taskResult {
 		}
 		if origin == nil || !snapEvery[r.Every] || r.Keep < 1 || r.SizePct < 1 {
 			results = append(results, taskResult{Device: r.LV, Status: "skipped", Message: "the volume is gone or the rule is invalid"})
+			continue
+		}
+		if mp, _ := lvmOriginInfo(vg, lv); !dataMount(mp) {
+			results = append(results, taskResult{Device: r.LV, Status: "skipped", Message: "not a data volume"})
 			continue
 		}
 		prefix := lv + "-hsi-" + r.Every + "-"
@@ -536,20 +710,31 @@ func lvmDmName(vg, lv string) string {
 	return strings.ReplaceAll(vg, "-", "--") + "-" + strings.ReplaceAll(lv, "-", "--")
 }
 
-// markLvmRoles marks LVM snapshots and the -real/-cow devices LVM puts
-// under a volume with snapshots (a single dash: an LV's own dash is doubled).
-func markLvmRoles(devs []BlockDev, snapDm map[string]bool) {
-	for i := range devs {
-		d := &devs[i]
-		if d.Type == "lvm" {
-			switch {
-			case snapDm[d.Name]:
-				d.LvmRole = "snapshot"
-			case (strings.HasSuffix(d.Name, "-real") && !strings.HasSuffix(d.Name, "--real")) ||
-				(strings.HasSuffix(d.Name, "-cow") && !strings.HasSuffix(d.Name, "--cow")):
-				d.LvmRole = "internal"
-			}
-		}
-		markLvmRoles(d.Children, snapDm)
+// markLvmRoles marks LVM snapshots and the -real (under an origin) and -cow
+// (under a snapshot) devices LVM adds, named from the listed snapshots: an
+// LV that happens to be called real or cow is left alone.
+func markLvmRoles(devs []BlockDev, snaps []lvmSnap) {
+	snapDm, internal := map[string]bool{}, map[string]bool{}
+	for _, s := range snaps {
+		_, origin, _ := splitLv(s.Origin)
+		snapDm[lvmDmName(s.VG, s.Short)] = true
+		internal[lvmDmName(s.VG, origin)+"-real"] = true
+		internal[lvmDmName(s.VG, s.Short)+"-cow"] = true
 	}
+	var walk func(ds []BlockDev)
+	walk = func(ds []BlockDev) {
+		for i := range ds {
+			d := &ds[i]
+			if d.Type == "lvm" {
+				switch {
+				case snapDm[d.Name]:
+					d.LvmRole = "snapshot"
+				case internal[d.Name]:
+					d.LvmRole = "internal"
+				}
+			}
+			walk(d.Children)
+		}
+	}
+	walk(devs)
 }
