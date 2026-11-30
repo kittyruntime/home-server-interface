@@ -7,16 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- Cards and panels are frosted glass panes over a faint ambient field of the
-  theme's colors; solid again when the system asks for less transparency.
-
-### Added
-
-- Gradient wallpapers in desktop mode: Aurora, Dawn, Lagoon, Dune, Forest,
-  Nebula, Mist and Graphite, next to a color or an image.
-
 ## [1.98.0] - 2026-11-30
 
 ### Added
