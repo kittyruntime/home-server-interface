@@ -229,6 +229,13 @@ usePoll(() => !selected.value && refresh(), 6000, { immediate: false })
 
         <AppStoreSkeleton v-if="loading && !apps.length" />
 
+        <!-- No catalog yet: it comes from the catalog repository only. -->
+        <div v-else-if="!apps.length" class="py-20 text-center">
+          <p class="text-sm font-medium text-base-content">{{ t('store.catalog.emptyTitle') }}</p>
+          <p class="mx-auto mt-1 max-w-md text-sm text-base-content/70">{{ t('store.catalog.emptyHint') }}</p>
+          <CatalogSource class="mt-4 justify-center" @updated="refresh" />
+        </div>
+
         <div v-else-if="filtered.length === 0" class="py-20 text-center">
           <p class="text-sm text-base-content/70">{{ t('uip.store.AppStorePanel.noAppsMatch', { p0: search }) }}</p>
           <Button variant="ghost" size="sm" class="mt-2" @click="search = ''; category = 'All'">{{ t('ui.store.AppStorePanel.clearFilters') }}</Button>

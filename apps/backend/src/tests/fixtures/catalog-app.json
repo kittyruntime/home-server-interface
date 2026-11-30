@@ -1,0 +1,18 @@
+{
+  "id": "demo",
+  "name": "Demo",
+  "category": "Developer",
+  "added": "2026-07-13",
+  "tagline": "A test app, not in any catalog.",
+  "description": "The manifest the backend tests read the catalog with.",
+  "website": "https://example.com",
+  "image": "example/demo:1.2.3",
+  "changelog": "https://example.com/releases",
+  "license": "MIT",
+  "source": "https://example.com/source",
+  "postInstall": ["Open it."],
+  "webUiPort": 80,
+  "ports": [{ "container": 80, "protocol": "tcp", "label": "Web UI" }],
+  "env": [{ "key": "DEMO_SECRET", "secret": true }],
+  "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect width=\"24\" height=\"24\"/></svg>"
+}
