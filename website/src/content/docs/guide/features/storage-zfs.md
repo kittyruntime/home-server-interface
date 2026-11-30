@@ -113,7 +113,9 @@ Storage > Volumes lists the pool's **zvols**: block devices at
 formats. **New zvol** creates one inside a dataset, sparse (it takes only what is
 written) or with its whole size reserved. **Grow** makes it larger; HSI never
 shrinks one, as that would cut what lies beyond. **Delete** is refused while it
-is mounted or held by another device, or while it has snapshots.
+is mounted, used as swap, held by another device or open by a program (a running
+virtual machine), or while it has snapshots. Deleting a pool is refused likewise
+while one of its zvols is in use, and the review names the zvols that go with it.
 
 ## Snapshots
 

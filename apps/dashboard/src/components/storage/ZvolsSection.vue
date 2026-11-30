@@ -36,9 +36,9 @@ async function submit() {
   if (!d) return
   try {
     if (d.zvol) {
-      await applyPlanned('zfs.zvol.resize', { name: d.zvol.name, size: d.gib * GIB }, { title: t('ui.storage.Zvols.growTitle', { name: d.zvol.name }), actionLabel: t('ui.storage.Zvols.grow') })
+      await applyPlanned('zfs.zvol.resize', { name: d.zvol.name, size: Math.round(d.gib * GIB) }, { title: t('ui.storage.Zvols.growTitle', { name: d.zvol.name }), actionLabel: t('ui.storage.Zvols.grow') })
     } else {
-      await applyPlanned('zfs.zvol.create', { name: `${d.parent}/${d.name}`, size: d.gib * GIB, sparse: d.sparse }, { title: t('ui.storage.Zvols.createTitle', { name: `${d.parent}/${d.name}` }), actionLabel: t('ui.storage.Zvols.create') })
+      await applyPlanned('zfs.zvol.create', { name: `${d.parent}/${d.name}`, size: Math.round(d.gib * GIB), sparse: d.sparse }, { title: t('ui.storage.Zvols.createTitle', { name: `${d.parent}/${d.name}` }), actionLabel: t('ui.storage.Zvols.create') })
     }
     dialog.value = null
     await loadZfs()

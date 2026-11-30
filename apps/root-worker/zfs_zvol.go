@@ -53,29 +53,98 @@ func listZvols() []zfsZvol {
 	return z
 }
 
-// zvolInUse says what holds a zvol: a mount of it or of one of its
-// partitions, or a holder (device mapper, md, a VM's open device is not seen).
+// zvolInUse says what holds a zvol, read on every listing: a mount of it or
+// of a partition (by major:minor, whatever path was mounted), a swap, or a
+// holder (device mapper, md, an LVM physical volume).
 var zvolInUse = func(name string) string {
 	real, err := filepath.EvalSymlinks("/dev/zvol/" + name)
 	if err != nil {
 		return ""
 	}
 	base := filepath.Base(real)
-	if mounts, err := os.ReadFile("/proc/self/mounts"); err == nil {
-		for _, line := range strings.Split(string(mounts), "\n") {
-			f := strings.Fields(line)
-			if len(f) >= 2 && (f[0] == real || strings.HasPrefix(f[0], real+"p")) {
-				return "mounted on " + f[1]
-			}
+	parts, _ := filepath.Glob("/sys/block/" + base + "/" + base + "*")
+	devs := map[string]bool{}
+	for _, d := range append([]string{"/sys/block/" + base}, parts...) {
+		if b, err := os.ReadFile(d + "/dev"); err == nil {
+			devs[strings.TrimSpace(string(b))] = true
 		}
 	}
-	dirs, _ := filepath.Glob("/sys/block/" + base + "/" + base + "*/holders")
-	for _, d := range append([]string{"/sys/block/" + base + "/holders"}, dirs...) {
-		if hs, err := os.ReadDir(d); err == nil && len(hs) > 0 {
+	if mi, err := os.ReadFile("/proc/self/mountinfo"); err == nil {
+		if u := zvolMountUse(devs, string(mi)); u != "" {
+			return u
+		}
+	}
+	if sw, err := os.ReadFile("/proc/swaps"); err == nil {
+		if u := zvolSwapUse(real, string(sw)); u != "" {
+			return u
+		}
+	}
+	for _, d := range append([]string{"/sys/block/" + base}, parts...) {
+		if hs, err := os.ReadDir(d + "/holders"); err == nil && len(hs) > 0 {
 			return "used by " + hs[0].Name()
 		}
 	}
 	return ""
+}
+
+// zvolOpenCheck: a process holding the zvol open (a running VM). Scanning
+// every process's descriptors costs more: only before a deletion.
+var zvolOpenCheck = func(name string) string {
+	real, err := filepath.EvalSymlinks("/dev/zvol/" + name)
+	if err != nil {
+		return ""
+	}
+	return zvolOpenBy(real, "/proc")
+}
+
+// zvolMountUse reads /proc/self/mountinfo: field 3 is the device's major:minor.
+func zvolMountUse(devs map[string]bool, mountinfo string) string {
+	for _, line := range strings.Split(mountinfo, "\n") {
+		f := strings.Fields(line)
+		if len(f) >= 5 && devs[f[2]] {
+			return "mounted on " + f[4]
+		}
+	}
+	return ""
+}
+
+// zvolSwapUse reads /proc/swaps.
+func zvolSwapUse(real, swaps string) string {
+	for _, line := range strings.Split(swaps, "\n") {
+		f := strings.Fields(line)
+		if len(f) > 0 && (f[0] == real || strings.HasPrefix(f[0], real+"p")) {
+			return "used as swap"
+		}
+	}
+	return ""
+}
+
+// zvolOpenBy finds a process with the zvol or one of its partitions open.
+func zvolOpenBy(real, proc string) string {
+	entries, _ := os.ReadDir(proc)
+	self := strconv.Itoa(os.Getpid())
+	for _, e := range entries {
+		pid := e.Name()
+		if _, err := strconv.Atoi(pid); err != nil || pid == self {
+			continue
+		}
+		fds, _ := os.ReadDir(filepath.Join(proc, pid, "fd"))
+		for _, fd := range fds {
+			target, err := os.Readlink(filepath.Join(proc, pid, "fd", fd.Name()))
+			if err == nil && (target == real || strings.HasPrefix(target, real+"p")) {
+				comm, _ := os.ReadFile(filepath.Join(proc, pid, "comm"))
+				return "open by " + strings.TrimSpace(string(comm)) + " (pid " + pid + ")"
+			}
+		}
+	}
+	return ""
+}
+
+func zvolsClause(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	return ", with its zvols " + strings.Join(names, ", ")
 }
 
 func findZvol(name string) *zfsZvol {
@@ -107,7 +176,11 @@ func planZfsZvolCreate(raw json.RawMessage) (*opPlan, *fsError) {
 	}
 	size := (req.Size + mib - 1) / mib * mib
 	info := zfsSnapshot()
-	if findDataset(info.Datasets, req.Name) != nil || findZvol(req.Name) != nil {
+	exists := findDataset(info.Datasets, req.Name) != nil
+	for _, z := range info.Zvols {
+		exists = exists || z.Name == req.Name
+	}
+	if exists {
 		return nil, &fsError{Code: "EEXIST", Message: req.Name + " already exists"}
 	}
 	if findDataset(info.Datasets, parent) == nil {
@@ -115,8 +188,9 @@ func planZfsZvolCreate(raw json.RawMessage) (*opPlan, *fsError) {
 	}
 	if !req.Sparse {
 		out, err := hostOutput("zfs", "get", "-Hp", "-o", "value", "available", parent)
-		if avail := atoi64(strings.TrimSpace(string(out))); err == nil && avail > 0 && size > avail {
-			return nil, &fsError{Code: "ENOSPC", Message: "only " + strconv.FormatInt(avail, 10) + " bytes are free in " + parent + ": choose a smaller size, or a sparse zvol"}
+		// A reserved zvol also takes its metadata (and raidz padding): 2% kept aside.
+		if avail := atoi64(strings.TrimSpace(string(out))); err == nil && avail > 0 && size > avail-avail/50 {
+			return nil, &fsError{Code: "ENOSPC", Message: "about " + strconv.FormatInt(avail, 10) + " bytes are free in " + parent + ", some of which a reserved zvol needs for its metadata: choose a smaller size, or a sparse zvol"}
 		}
 	}
 	argv := []string{"zfs", "create"}
@@ -169,7 +243,15 @@ func planZfsZvolDestroy(raw json.RawMessage) (*opPlan, *fsError) {
 	if z.InUse != "" {
 		return nil, &fsError{Code: "EBUSY", Message: req.Name + " is " + z.InUse + ": stop using it first"}
 	}
-	if out, err := hostOutput("zfs", "list", "-H", "-o", "name", "-t", "all", "-r", req.Name); err == nil {
+	if open := zvolOpenCheck(req.Name); open != "" {
+		return nil, &fsError{Code: "EBUSY", Message: req.Name + " is " + open + ": stop it first"}
+	}
+	// Snapshots or children: refused (zfs destroy without -r would refuse too).
+	out, err := hostOutput("zfs", "list", "-H", "-o", "name", "-t", "all", "-r", req.Name)
+	if err != nil {
+		return nil, &fsError{Code: "ERR", Message: "could not list what " + req.Name + " holds: " + err.Error()}
+	}
+	{
 		for _, line := range strings.Split(string(out), "\n") {
 			n := strings.TrimSpace(line)
 			if strings.HasPrefix(n, req.Name+"@") || strings.HasPrefix(n, req.Name+"/") {

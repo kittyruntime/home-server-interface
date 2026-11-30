@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -34,8 +36,9 @@ func zvolHost(t *testing.T, inUse map[string]bool, children string) {
 		}
 		return inner(name, args...)
 	}
-	prev := zvolInUse
-	t.Cleanup(func() { zvolInUse = prev })
+	prev, prevO := zvolInUse, zvolOpenCheck
+	t.Cleanup(func() { zvolInUse, zvolOpenCheck = prev, prevO })
+	zvolOpenCheck = func(string) string { return "" }
 	zvolInUse = func(name string) string {
 		if inUse[name] {
 			return "mounted on /mnt/x"
@@ -98,5 +101,41 @@ func TestPlanZvolDestroy(t *testing.T) {
 	}
 	if _, fe := planZfsZvolDestroy([]byte(`{"name":"tank/media"}`)); fe == nil {
 		t.Error("a dataset was destroyed as a zvol")
+	}
+}
+
+func TestZvolUseFromProc(t *testing.T) {
+	// A mount by major:minor (whatever path mount was given), a swap, and a
+	// process holding the device open (a VM).
+	mountinfo := "36 25 230:16 / /mnt/vm rw - ext4 /dev/zvol/tank/vm1-part1 rw\n"
+	if got := zvolMountUse(map[string]bool{"230:16": true}, mountinfo); got != "mounted on /mnt/vm" {
+		t.Errorf("mount: %q", got)
+	}
+	if got := zvolSwapUse("/dev/zd0", "Filename Type Size Used Priority\n/dev/zd0 partition 1048572 0 -2\n"); got != "used as swap" {
+		t.Errorf("swap: %q", got)
+	}
+	proc := t.TempDir()
+	must := func(err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(os.MkdirAll(filepath.Join(proc, "4242", "fd"), 0o755))
+	must(os.Symlink("/dev/zd0p1", filepath.Join(proc, "4242", "fd", "7")))
+	must(os.WriteFile(filepath.Join(proc, "4242", "comm"), []byte("qemu-system-x86\n"), 0o644))
+	must(os.MkdirAll(filepath.Join(proc, "99", "fd"), 0o755))
+	must(os.Symlink("/dev/sda", filepath.Join(proc, "99", "fd", "3")))
+	if got := zvolOpenBy("/dev/zd0", proc); got != "open by qemu-system-x86 (pid 4242)" {
+		t.Errorf("open: %q", got)
+	}
+	if got := zvolOpenBy("/dev/zd16", proc); got != "" {
+		t.Errorf("another zvol: %q", got)
+	}
+}
+
+func TestPoolDestroyRefusesAZvolInUse(t *testing.T) {
+	zvolHost(t, map[string]bool{"tank/vm1": true}, "")
+	if _, fe := planZfsPoolDestroy([]byte(`{"name":"tank"}`)); fe == nil || !strings.Contains(fe.Message, "tank/vm1") {
+		t.Errorf("a pool with a zvol in use was accepted: %v", fe)
 	}
 }
