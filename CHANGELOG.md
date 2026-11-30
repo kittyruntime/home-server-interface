@@ -7,15 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- Cloud backup repositories through rclone: Google Drive and Dropbox with a
-  token from `rclone authorize`, Backblaze B2 with its keys, or any other cloud
-  storage rclone supports (OneDrive, pCloud, WebDAV...) from its settings. The
-  installer adds rclone (pinned version and checksum); the settings stay
-  root-only and keep the tokens rclone refreshes. Settings that run a program,
-  and backends that reach the server's own files, are refused.
-
 ## [1.98.0] - 2026-11-30
 
 ### Added
