@@ -34,6 +34,7 @@ export default {
     everyAt: 'Chaque {p0} à {p1}',
     succeeded: 'Réussi {p0}',
     everyWeekAt: 'Toutes les semaines à {p0}',
+    cloudTokenInvalid: 'Collez le jeton entier affiché par rclone authorize, de { à }',
     succeeded2: 'Réussi',
     unknownError: 'erreur inconnue',
   },

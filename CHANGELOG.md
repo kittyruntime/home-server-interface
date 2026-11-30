@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Previous versions in the file manager: a file's versions from the snapshots
+  of its volume (ZFS and LVM), once per change, each restored as a copy next to
+  the current file; on a folder, browse what a snapshot held to bring back a
+  file that changed or was deleted. Read with the user's own rights, so a
+  version shows only to whoever could read it then.
+- SMB shares on a ZFS dataset show its HSI snapshots in the Previous versions
+  tab of the client (Samba vfs_shadow_copy2).
+
 ## [1.98.0] - 2026-11-30
 
 ### Added

@@ -66,6 +66,7 @@ func backupStatus() map[string]any {
 	return map[string]any{
 		"configExists":     exists,
 		"engine":           map[string]any{"installed": installed, "version": version},
+		"cloud":            map[string]any{"installed": rcloneInstalled()},
 		"plans":            plans,
 		"repositories":     repos,
 		"migrationSkipped": migrationSkipped(),

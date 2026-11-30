@@ -403,6 +403,12 @@ func fsTypeName(magic int64) string {
 // mountOf returns the mount point and source holding path, from the longest
 // matching mount point in a mountinfo listing.
 func mountOf(mountinfo, path string) (mountPoint, source string) {
+	mountPoint, _, source = mountEntryOf(mountinfo, path)
+	return mountPoint, source
+}
+
+// mountEntryOf is mountOf with the filesystem type.
+func mountEntryOf(mountinfo, path string) (mountPoint, fstype, source string) {
 	best := -1
 	for _, line := range strings.Split(mountinfo, "\n") {
 		fields := strings.Fields(line)
@@ -422,10 +428,10 @@ func mountOf(mountinfo, path string) (mountPoint, source string) {
 		}
 		if len(mp) > best {
 			best = len(mp)
-			mountPoint, source = mp, fields[sep+2]
+			mountPoint, fstype, source = mp, fields[sep+1], fields[sep+2]
 		}
 	}
-	return mountPoint, source
+	return mountPoint, fstype, source
 }
 
 // unescapeMount decodes the octal escapes mountinfo uses for spaces and tabs.
