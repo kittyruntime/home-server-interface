@@ -178,6 +178,10 @@ const PLAN_INPUTS = {
   'zfs.snapshot.rollback': z.object({ snapshot: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})*@[A-Za-z0-9_.:-]{1,128}$/) }),
   'zfs.snapshot.restore': z.object({ snapshot: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})*@[A-Za-z0-9_.:-]{1,128}$/), path: zSnapPath.refine(p => p !== '', 'pick a file or a folder') }),
   'zfs.snapshot.rules': z.object({ rules: z.array(z.object({ dataset: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})*$/), every: z.enum(['hourly', 'daily', 'weekly', 'monthly']), keep: z.number().int().min(1).max(1000) })).max(200) }),
+  // ZFS volumes (zvols): block devices; grown, never shrunk.
+  'zfs.zvol.create': z.object({ name: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})+$/), size: z.number().int().positive().max(2 ** 53), sparse: z.boolean().optional() }),
+  'zfs.zvol.resize': z.object({ name: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})+$/), size: z.number().int().positive().max(2 ** 53) }),
+  'zfs.zvol.destroy': z.object({ name: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})+$/) }),
   // Growing a pool (lot 5).
   'zfs.pool.add': z.object({ pool: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/), disks: z.array(z.string().regex(/^[a-z][a-z0-9]{1,31}$/)).min(1).max(24) }),
   'zfs.pool.expand': z.object({ pool: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/) }),
