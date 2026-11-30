@@ -44,6 +44,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   progress first; the new Overview sums up capacity, health and what needs
   attention.
 
+### Fixed
+
+- Restoring a file or folder from a ZFS snapshot into a Place's folder failed
+  with "the temporary folder was replaced": the folder made for the copy
+  inherits the Place's setgid bit, which is now expected.
+
 ## [1.97.1] - 2026-11-27
 
 ### Changed
