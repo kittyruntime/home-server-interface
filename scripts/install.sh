@@ -117,6 +117,48 @@ install_restic() {
   rm -rf "$tmp"
 }
 
+# install_rclone: lets restic reach cloud storage (Google Drive, Dropbox,
+# OneDrive, B2...), from the official rclone release at a pinned version,
+# checked against a pinned SHA-256. The release is a zip: unzip, or python3
+# when unzip is missing. A failure leaves cloud repositories unavailable.
+RCLONE_VERSION="1.76.0"
+RCLONE_SHA256_amd64="b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7"
+RCLONE_SHA256_arm64="ee169016675e23a69d77240565133ff7dbc9b33d16fa8f7053d4af39f1eaeb78"
+RCLONE_DEST="${RCLONE_DEST:-/usr/local/lib/hsi/rclone}"
+RCLONE_URL_BASE="${RCLONE_URL_BASE:-https://downloads.rclone.org}"
+
+install_rclone() {
+  local arch sum tmp name
+  case "$(uname -m)" in
+    x86_64) arch=amd64 ;;
+    aarch64|arm64) arch=arm64 ;;
+    *) warn "No rclone build for $(uname -m): cloud backup repositories are unavailable"; return 1 ;;
+  esac
+  if [[ -x "$RCLONE_DEST" ]] && "$RCLONE_DEST" version 2>/dev/null | head -1 | grep -qx "rclone v${RCLONE_VERSION}"; then
+    return 0
+  fi
+  sum="RCLONE_SHA256_${arch}"; sum="${!sum}"
+  name="rclone-v${RCLONE_VERSION}-linux-${arch}"
+  tmp="$(mktemp -d)"
+  if ! curl -fsSL --retry 3 -o "$tmp/rclone.zip" "${RCLONE_URL_BASE}/v${RCLONE_VERSION}/${name}.zip"; then
+    rm -rf "$tmp"; warn "Could not download rclone ${RCLONE_VERSION}: cloud backup repositories are unavailable until the installer runs again"; return 1
+  fi
+  if [[ "$(sha256sum "$tmp/rclone.zip" | cut -d' ' -f1)" != "$sum" ]]; then
+    rm -rf "$tmp"; warn "rclone ${RCLONE_VERSION} download does not match its checksum: not installed"; return 1
+  fi
+  if command -v unzip &>/dev/null; then
+    unzip -q -o "$tmp/rclone.zip" "${name}/rclone" -d "$tmp" 2>/dev/null
+  elif command -v python3 &>/dev/null; then
+    python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extract(sys.argv[2], sys.argv[3])' "$tmp/rclone.zip" "${name}/rclone" "$tmp" 2>/dev/null
+  fi
+  # Root-owned so the worker never runs a binary another user could replace.
+  local owner=(); (( EUID == 0 )) && owner=(-o root -g root)
+  if ! { [[ -f "$tmp/${name}/rclone" ]] && install -D -m 0755 "${owner[@]}" "$tmp/${name}/rclone" "$RCLONE_DEST"; }; then
+    rm -rf "$tmp"; warn "Could not unpack rclone ${RCLONE_VERSION} (unzip or python3 is needed): cloud backup repositories are unavailable"; return 1
+  fi
+  rm -rf "$tmp"
+}
+
 # Run a shell snippet as another user with that user's HOME. runuser ships with
 # util-linux, so the installer does not depend on sudo being installed. The update
 # lock (fd 9) is closed for it: an app process must not hold the lock or write to it.
@@ -1446,6 +1488,7 @@ if [[ "$FROM_SOURCE" -eq 1 ]]; then
   install -m 755 "$APP_DIR/apps/root-worker/${APP_NAME}-worker" "/usr/local/bin/${APP_NAME}-worker"
   success "Installed: /usr/local/bin/${APP_NAME}-worker"
   install_restic || true
+  install_rclone || true
 
   step "Building backend"
   run_as "$APP_USER" "cd '$APP_DIR' && pnpm --filter @app/backend build"
@@ -1511,6 +1554,7 @@ else
   ln -sfn "$INSTALL_DIR/current/bin/$RELEASE_WORKER_BIN" "$SYSTEM_WORKER"
   success "Linked: $SYSTEM_WORKER → $INSTALL_DIR/current/bin/$RELEASE_WORKER_BIN"
   install_restic || true
+  install_rclone || true
 
   PRISMA_BIN="$REL_DIR/node_modules/.bin/prisma"
   TSX_BIN="$REL_DIR/node_modules/.bin/tsx"
@@ -1814,6 +1858,7 @@ HSI_BACKUP_SECRETS=$APP_CONF_DIR/backup
 HSI_BACKUP_STATE=/var/lib/${APP_NAME}/backup
 HSI_BACKUP_LOCKS=/run/${APP_NAME}/backup
 HSI_RESTIC=$RESTIC_DEST
+HSI_RCLONE=$RCLONE_DEST
 HSI_INSTALL_DIR=$APP_DIR
 HSI_UPDATE_STATE=$UPDATE_STATE
 HSI_WORKER_ENV=$WORKER_ENV

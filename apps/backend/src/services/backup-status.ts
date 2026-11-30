@@ -40,7 +40,9 @@ export interface BackupPlanStatus {
 export interface BackupRepositoryStatus {
   id: string
   name: string
-  type: 'local' | 'sftp' | 's3' | 'rest'
+  type: 'local' | 'sftp' | 's3' | 'rest' | 'rclone'
+  /** rclone: drive, dropbox, onedrive, b2 or other. */
+  provider?: string
   path?: string
   host?: string
   user?: string
@@ -57,6 +59,8 @@ export interface BackupRepositoryStatus {
 export interface BackupStatus {
   configExists: boolean
   engine: { installed: boolean; version: string }
+  /** rclone, for the cloud repositories (absent from an older worker). */
+  cloud?: { installed: boolean }
   plans: BackupPlanStatus[]
   repositories: BackupRepositoryStatus[]
   /** Former rsync plans the migration could not convert, until the admin dismisses them. */

@@ -144,6 +144,7 @@ onUnmounted(() => polling.stop())
           v-if="repoEdit"
           :key="repoEdit === 'new' ? 'new' : repoEdit.id"
           :repository="repoEdit === 'new' ? null : repoEdit"
+          :cloud-installed="status.cloud?.installed ?? false"
           class="mb-3"
           @saved="repoSaved"
           @cancel="repoEdit = null"
