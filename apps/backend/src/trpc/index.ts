@@ -108,7 +108,7 @@ export function extractTarget(input: unknown): string | undefined {
   let i = input as Record<string, unknown>
   // Operation plans wrap the operation's input: { op, input, fingerprint }.
   if (typeof i['op'] === 'string' && i['input'] && typeof i['input'] === 'object') i = i['input'] as Record<string, unknown>
-  const v = i['path'] ?? i['device'] ?? i['mountpoint'] ?? i['name'] ??
+  const v = i['path'] ?? i['device'] ?? i['mountpoint'] ?? i['mountPoint'] ?? i['name'] ??
     i['username'] ?? i['vgName'] ?? i['lvName'] ?? i['id'] ?? i['url']
   return v != null ? String(v) : undefined
 }

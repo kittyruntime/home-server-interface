@@ -1246,6 +1246,7 @@ func main() {
 		"root.zfs.list":                  handleZfsList,
 		"root.zfs.import.scan":           handleZfsImportScan,
 		"root.zfs.snapshots":             handleZfsSnapshots,
+		"root.mount.remote.list":         handleRemoteMounts,
 		"root.lvm.snapshots":             handleLvmSnapshots,
 		"root.lvm.snapshot.ls":           handleLvmSnapshotLs,
 		"root.zfs.snapshot.ls":           handleZfsSnapshotLs,

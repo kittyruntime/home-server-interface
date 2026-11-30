@@ -22,6 +22,8 @@ var planBuilders = map[string]func(json.RawMessage) (*opPlan, *fsError){
 	"lv.remove":             planLvRemove,
 	"vg.remove":             planVgRemove,
 	"mount":                 planMount,
+	"mount.remote":          planRemoteMount,
+	"mount.remote.remove":   planRemoteMountRemove,
 	"umount":                planUmount,
 	"raid.create":           planRaidCreate,
 	"raid.stop":             planRaidStop,
