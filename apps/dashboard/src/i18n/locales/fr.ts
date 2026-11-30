@@ -467,11 +467,11 @@ export default {
     groups: { apps: 'Applications', settings: 'Réglages', storage: 'Stockage', actions: 'Tâches', files: 'Fichiers' },
     searching: 'Recherche dans les fichiers…',
     noResults: 'Aucun résultat',
-    hint: 'Ctrl+K ou / ouvre cette recherche partout',
+    hint: '/ ouvre cette recherche partout',
     navigate: 'pour se déplacer',
     open: 'pour ouvrir',
     in: 'dans {place}',
-    button: 'Rechercher (Ctrl+K)',
+    button: 'Rechercher (/)',
     actions: {
       share: 'Partager un dossier',
       snapshot: 'Prendre un snapshot',

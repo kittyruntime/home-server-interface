@@ -264,15 +264,10 @@ async function handleLogout() {
 
 let updateTimer: ReturnType<typeof setInterval>
 
-// The command palette: Ctrl+K or Cmd+K anywhere (again to close), / when not
-// typing; not over another dialog.
+// The command palette: / when not typing, not over another dialog.
 const paletteOpen = ref(false)
 function onPaletteKey(e: KeyboardEvent) {
-  if (maintenance.kind || !paletteShortcut(e, isTypingTarget(e.target))) return
-  if (paletteOpen.value) {
-    if (e.key !== '/') { e.preventDefault(); paletteOpen.value = false }
-    return
-  }
+  if (maintenance.kind || paletteOpen.value || !paletteShortcut(e, isTypingTarget(e.target))) return
   if (document.querySelector('dialog[open]')) return
   e.preventDefault()
   paletteOpen.value = true
@@ -375,7 +370,7 @@ onUnmounted(() => {
               variant="ghost"
               size="icon-lg"
               :aria-label="t('palette.button')"
-              aria-keyshortcuts="Control+K Meta+K /"
+              aria-keyshortcuts="/"
               class="mb-1 rounded-xl text-base-content/70 hover:text-base-content [&_svg:not([class*=size-])]:size-5"
               @click="paletteOpen = true"
             >

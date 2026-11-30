@@ -19,11 +19,10 @@ test('filterCommands ignores accents and case', () => {
   assert.deepEqual(filterCommands('MISES A', all).map(c => c.id), ['a'])
 })
 
-test('paletteShortcut: Ctrl or Cmd + K anywhere, / outside a text field', () => {
+test('paletteShortcut: / outside a text field only', () => {
   const ev = (key: string, o: Partial<KeyboardEvent> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...o }) as KeyboardEvent
-  assert.equal(paletteShortcut(ev('k', { ctrlKey: true }), false), true)
-  assert.equal(paletteShortcut(ev('K', { metaKey: true }), true), true)
-  assert.equal(paletteShortcut(ev('k', { ctrlKey: true, shiftKey: true }), false), false)
+  assert.equal(paletteShortcut(ev('k', { ctrlKey: true }), false), false)
+  assert.equal(paletteShortcut(ev('k', { metaKey: true }), false), false)
   assert.equal(paletteShortcut(ev('/'), false), true)
   assert.equal(paletteShortcut(ev('/'), true), false)
   assert.equal(paletteShortcut(ev('/', { ctrlKey: true }), false), false)

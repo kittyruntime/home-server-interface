@@ -57,7 +57,7 @@ links** and the **Trash**. The path above the files can be copied with a click.
 | F2 | Rename the selected item |
 | Ctrl+A | Select everything in the folder |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut and paste |
-| Ctrl+F | Filter the folder by name |
+| Ctrl+K | Filter the folder by name |
 | Ctrl+H | Show or hide hidden files |
 
 On a Mac, Cmd works in place of Ctrl for these shortcuts, except Ctrl+H.

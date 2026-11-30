@@ -9,15 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Search from anywhere: Ctrl+K (Cmd+K), or / outside a text field, or the
-  magnifier in the side bar (the bottom bar on a phone) opens a command
-  palette that finds apps, sections of Settings and Storage, common tasks and
-  files by name in the Places you can read.
-
-### Changed
-
-- In Files, the folder filter moved from Ctrl+K to Ctrl+F: Ctrl+K opens the
-  search everywhere.
+- Search from anywhere: / outside a text field, or the magnifier in the side
+  bar (the bottom bar on a phone), opens a command palette that finds apps,
+  sections of Settings and Storage, common tasks and files by name in the
+  Places you can read.
 
 ## [1.98.0] - 2026-11-30
 

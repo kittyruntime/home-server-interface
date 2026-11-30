@@ -1,4 +1,4 @@
-// The command palette (Ctrl+K, Cmd+K, or / outside a text field): apps,
+// The command palette (/ outside a text field, as on most sites): apps,
 // sections of Settings and Storage, a few tasks, and file names. Pure parts
 // here; the component lists them and runs the one picked.
 
@@ -50,9 +50,7 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file'].includes(el.type ?? 'text')
 }
 
-/** Whether a key press opens the palette. */
+/** Whether a key press opens the palette: / outside a text field. */
 export function paletteShortcut(e: KeyboardEvent, typing: boolean): boolean {
-  if (e.altKey || e.shiftKey) return false
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') return true
-  return e.key === '/' && !e.ctrlKey && !e.metaKey && !typing
+  return e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing
 }
