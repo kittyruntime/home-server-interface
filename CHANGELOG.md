@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Dependencies updated to their latest compatible versions (Vue 3.5.46,
+  vue-i18n 11.4.24, tRPC 11.34, Vite 8.4, Fastify 5.12.8, Astro 7.4.13,
+  daisyUI 5.8.3, nodemailer 10.6.2, NATS 1.56 and golang.org/x on the worker,
+  among others); vue-tsc stays on 3.3.13, as 3.3.14 misreads v-model on a
+  reactive object.
+
 - Storage is organized by function instead of by technology: Overview, Disks,
   Pools, Volumes, Mounts, Snapshots and Maintenance. `mdadm`, LVM and ZFS are
   types shown as badges, their own actions on each object's page. Pools lists
