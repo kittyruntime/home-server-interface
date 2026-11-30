@@ -1,9 +1,11 @@
 import { prisma } from '@app/database'
+import { uptime } from 'node:os'
 import { leavesOf, type ZfsInfo, type ZfsPool } from './zfs-volumes'
 import { requestSync } from '../nats'
 import { dispatchEvent, type NotificationEvent, type Severity } from './notifications'
 import { log } from '../utils/log'
 import { BACKUP_ALERT_SOURCE, backupFindings, backupTargets, type BackupStatus } from './backup-status'
+import { lvmSnapshotAlerts, maintenanceAlerts, remoteMountAlerts } from './storage-alerts'
 
 type CheckResult = { target: string; message: string; severity: Severity }
 // authoritative: the check covers every target it can raise, so a target it
@@ -204,6 +206,26 @@ async function checkBackups(): Promise<CheckOutcome> {
   return { found: backupFindings(status), checked: backupTargets(status), authoritative: true }
 }
 
+async function checkLvmSnapshots(): Promise<CheckOutcome> {
+  const { snapshots } = await requestSync<{ snapshots: Parameters<typeof lvmSnapshotAlerts>[0] }>('root.lvm.snapshots', {}, 30_000)
+  return lvmSnapshotAlerts(snapshots ?? [])
+}
+
+async function checkMaintenance(): Promise<CheckOutcome> {
+  const { tasks } = await requestSync<{ tasks: Parameters<typeof maintenanceAlerts>[0] }>('root.sys.maintenance.get', {}, 10_000)
+  return maintenanceAlerts(tasks ?? {})
+}
+
+// Just after boot, a share mounted at boot may still be on its way (its
+// network, its server): nothing is checked, so nothing raises or clears.
+const REMOTE_MOUNT_GRACE_S = 600
+
+async function checkRemoteMounts(): Promise<CheckOutcome> {
+  if (uptime() < REMOTE_MOUNT_GRACE_S) return { found: [], checked: [] }
+  const { mounts } = await requestSync<{ mounts: Parameters<typeof remoteMountAlerts>[0] }>('root.mount.remote.list', {}, 10_000)
+  return remoteMountAlerts(mounts ?? [])
+}
+
 const checkers: Checker[] = [
   { source: 'storage.raid', check: checkRaid },
   { source: 'storage.smart', check: checkSmart },
@@ -212,6 +234,9 @@ const checkers: Checker[] = [
   { source: 'storage.disk-usage', check: checkDiskUsage },
   { source: 'storage.expand', check: checkExpansions },
   { source: 'storage.description', check: checkDescriptions },
+  { source: 'storage.lvm-snapshot', check: checkLvmSnapshots },
+  { source: 'storage.maintenance', check: checkMaintenance },
+  { source: 'storage.remote-mount', check: checkRemoteMounts },
   { source: BACKUP_ALERT_SOURCE, check: checkBackups },
 ]
 

@@ -34,7 +34,10 @@ Audit log.
 - **History**: CPU, memory and network over 1 hour to 7 days, with the average
   and the peak of each curve.
 - **Alerts**: background checks raise alerts for a degraded array, a failing disk,
-  a missing volume, a RAID consistency mismatch, a failed backup or update.
+  a missing volume, a RAID consistency mismatch, a failed backup or update, an
+  LVM snapshot over 80 % full (critical over 95 %, or once invalid), a
+  maintenance run that failed (SMART test, RAID check, TRIM, a scrub that could
+  not start) and a remote share mounted at boot that is not mounted.
   Monitor > Alerts lists them; an alert whose condition is still true comes back
   at the next check.
 - **Audit trail**: a filterable log of privileged actions, including every
