@@ -81,7 +81,7 @@ export async function verifyCode(db: TwoFactorStore, userId: string, code: strin
   if (!row?.enabledAt) return false
   // A secret that no longer decrypts (another secrets key) leaves the
   // recovery codes, which are only hashes.
-  let key: Buffer | null = null
+  let key: Buffer | null
   try { key = keyOf(row) } catch { key = null }
   const step = key ? matchTotp(key, code, now, row.lastStep) : null
   if (step != null) {
