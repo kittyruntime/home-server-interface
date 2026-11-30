@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import {
-  CATALOG_SIGNING_PUBLIC_KEY, CATALOG_URL, DEV_CATALOG_KEY_FINGERPRINT,
+  CATALOG_SIGNING_PUBLIC_KEY, CATALOG_URL, DEV_CATALOG_KEY_FINGERPRINT, MIN_CATALOG_VERSION,
   parseCatalogIndex, type AppManifest,
 } from '@app/app-catalog'
 import { log } from '../utils/log'
@@ -30,7 +30,7 @@ export interface CatalogState {
 }
 
 const EMPTY: CatalogState = {
-  apps: [], source: 'none', version: 0,
+  apps: [], source: 'none', version: MIN_CATALOG_VERSION,
   generatedAt: null, checkedAt: null, error: null, skipped: [],
 }
 
@@ -69,6 +69,7 @@ export function verifyCatalog(body: Buffer, signatureB64: string, key = CATALOG_
 export function applyIndex(body: Buffer, signatureB64: string, hsiVersion: string, opts: { key?: string } = {}): string | null {
   if (!verifyCatalog(body, signatureB64, opts.key)) return 'the catalog signature does not match'
   const index = parseCatalogIndex(body.toString('utf8'), hsiVersion)
+  if (index.version < MIN_CATALOG_VERSION) return 'the catalog is older than this HSI release accepts'
   if (index.version < state.version) return null // older than what is in use: kept as is
   if (index.version === state.version && state.source === 'online') return null
   if (index.apps.length === 0) return 'the catalog lists no app this HSI can install'

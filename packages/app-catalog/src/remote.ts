@@ -9,6 +9,13 @@ import { zAppManifest, type AppManifest } from './manifest'
 /** Format of the index file itself; a newer one is not read at all. */
 export const CATALOG_INDEX_SCHEMA = 1
 
+/**
+ * The oldest catalog this release accepts (YYYYMMDDHHmm, UTC): a replayed
+ * older index never applies, even on a server that has none yet. Raise it to
+ * a recent published version at each release.
+ */
+export const MIN_CATALOG_VERSION = 202611240029
+
 export interface CatalogIndex {
   version: number
   generatedAt: string

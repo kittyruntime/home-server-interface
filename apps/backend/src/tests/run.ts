@@ -136,7 +136,7 @@ async function testOnlineCatalog() {
   const crypto = await import('node:crypto')
   const cs = await import('../services/catalog-source')
   const demo = JSON.parse(readFileSync(new URL('./fixtures/catalog-app.json', import.meta.url), 'utf8'))
-  const V = 202611230000
+  const { MIN_CATALOG_VERSION: V } = await import('@app/app-catalog')
   const key = crypto.createPrivateKey(readFileSync(new URL('./fixtures/catalog-dev.key', import.meta.url)))
   const index = (version: number, apps: unknown[], schema = 1) => Buffer.from(JSON.stringify({ schema, version, generatedAt: '2026-11-04T12:00:00Z', apps }))
   const sign = (body: Buffer) => crypto.sign(null, body, key).toString('base64')
@@ -170,13 +170,18 @@ async function testOnlineCatalog() {
   assert.deepEqual(st.skipped.map(x => x.id).sort(), ['broken', 'newer', 'noicon'])
 
   // An older index (a replay) never replaces the one in use.
-  const old = index(V + 1 - 5, [app({ id: 'old' })])
+  const old = index(V, [app({ id: 'old' })])
   assert.equal(cs.applyIndex(old, sign(old), 'v1.80.1', opts), null)
   assert.deepEqual(cs.catalogApps().map(a => a.id), ['demo'])
-  // With no catalog yet, any valid signed index applies.
+  // With no catalog yet, a signed index applies from this release's floor
+  // up; an older one (a replay) never does.
   cs.resetCatalogForTests()
   assert.equal(cs.applyIndex(old, sign(old), 'v1.80.1', opts), null)
   assert.deepEqual(cs.catalogApps().map(a => a.id), ['old'])
+  cs.resetCatalogForTests()
+  const replay = index(V - 1, [app({ id: 'replayed' })])
+  assert.equal(cs.applyIndex(replay, sign(replay), 'v1.80.1', opts), 'the catalog is older than this HSI release accepts')
+  assert.deepEqual(cs.catalogApps(), [])
   // A newer index format is refused as a whole.
   const future = index(V + 9, [app()], 2)
   assert.throws(() => cs.applyIndex(future, sign(future), 'v1.80.1', opts), /format 2/)
