@@ -64,7 +64,7 @@ async function remove() {
 </script>
 
 <template>
-  <article class="rounded-xl border bg-base-100 text-base-content shadow-sm overflow-hidden p-5 bg-base-100">
+  <article class="frost rounded-xl text-base-content overflow-hidden p-5">
     <!-- Full width: the location wraps at the card's width, never in a squeezed column. -->
     <div class="min-w-0">
       <div class="flex flex-wrap items-center gap-2">

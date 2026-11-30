@@ -9,8 +9,8 @@ export const menuItemClass = [
 ].join(' ')
 
 export const menuContentClass = [
-  'menu bg-base-100 text-base-content z-50 min-w-32 max-w-[calc(100vw-1rem)] flex-nowrap gap-0.5 overflow-x-hidden overflow-y-auto',
-  'max-h-[calc(100dvh-1rem)] rounded-box border border-base-300 p-1 shadow-md outline-hidden',
+  'menu frost frost-menu frost-top text-base-content z-50 min-w-32 max-w-[calc(100vw-1rem)] flex-nowrap gap-0.5 overflow-x-hidden overflow-y-auto',
+  'max-h-[calc(100dvh-1rem)] rounded-box p-1 outline-hidden',
   'ui-float',
 ].join(' ')
 

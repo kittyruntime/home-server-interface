@@ -65,8 +65,8 @@ const isVolume = (d: ZfsDataset) => d.mountPoint.startsWith('/') && (d.canMount 
       <p class="mt-0.5 text-sm text-base-content/70">{{ t('ui.storage.Zfs.datasetsSubtitle') }}</p>
     </div>
     <LoadingState v-if="loading" variant="block" />
-    <Card v-else-if="!rows.length" class="block gap-0 py-0 shadow-none px-4 py-8 text-center text-sm text-base-content/70">{{ t('ui.storage.Zfs.noDatasets') }}</Card>
-    <Card v-else class="block gap-0 py-0 shadow-none overflow-x-auto">
+    <Card v-else-if="!rows.length" class="block gap-0 py-0 px-4 py-8 text-center text-sm text-base-content/70">{{ t('ui.storage.Zfs.noDatasets') }}</Card>
+    <Card v-else class="block gap-0 py-0 overflow-x-auto">
       <table class="table table-sm">
         <thead>
           <tr>

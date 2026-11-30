@@ -34,7 +34,7 @@ onMounted(async () => {
   <Transition name="ui-fade">
     <div
       v-if="show"
-      class="rounded-xl border bg-base-100 text-base-content shadow-sm overflow-hidden relative mx-4 mt-4 border-base-300 bg-base-100 p-4 pr-12 sm:mx-6 sm:mt-5"
+      class="frost rounded-xl text-base-content overflow-hidden relative mx-4 mt-4 border-base-300 p-4 pr-12 sm:mx-6 sm:mt-5"
     >
       <Button variant="ghost" size="icon-xs"
         :tooltip="t('ui.home.HttpsBanner.dismiss')"

@@ -210,11 +210,11 @@ async function mount(v: Volume) {
     <p v-if="error" role="alert" class="status-text text-error mb-3"><span class="status-tag">[ERR]</span> {{ error }}</p>
 
     <template v-if="!loading && overview">
-      <Card v-if="!volumes.length" class="block gap-0 py-0 shadow-none px-4 py-8 text-center text-sm text-base-content/70">
+      <Card v-if="!volumes.length" class="block gap-0 py-0 px-4 py-8 text-center text-sm text-base-content/70">
         {{ t('ui.storage.VolumesSection.noDataVolumeYetCreate') }}
       </Card>
 
-      <Card v-else class="block gap-0 py-0 shadow-none overflow-hidden">
+      <Card v-else class="block gap-0 py-0 overflow-hidden">
         <!-- Header (wide) -->
         <div class="hidden @3xl/content:grid vol-grid gap-3 px-4 py-2 border-b border-base-300 bg-base-200 text-2xs font-medium text-base-content/70">
           <Button variant="link" class="h-auto min-h-0 justify-start p-0 text-left no-underline hover:text-base-content hover:underline" :class="sortKey === 'name' ? 'text-base-content' : 'text-base-content/70'" @click="sortKey = 'name'">{{ t('ui.storage.VolumesSection.volume') }}</Button>

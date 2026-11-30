@@ -86,9 +86,9 @@ function onPanelKeydown(event: KeyboardEvent) {
 }
 
 const panelClasses = computed(() => cn(
-  'pointer-events-auto flex flex-col bg-base-100 text-base-content border outline-none',
+  'frost frost-strong frost-top pointer-events-auto flex flex-col text-base-content outline-none',
   inWindow.value
-    ? 'rounded-xl shadow-lg max-h-[90%]'
+    ? 'rounded-xl max-h-[90%]'
     : 'modal-box p-0 max-h-[92dvh] sm:max-h-[90dvh]',
   props.panelClass,
 ))
@@ -115,7 +115,7 @@ defineExpose({ requestClose })
       @click="onClick"
     >
       <Transition v-if="inWindow" name="ui-fade" appear>
-        <div v-if="open" class="pointer-events-auto absolute inset-0 -z-10 bg-black/50" @mousedown.prevent @click="closeOnBackdrop && requestClose()" />
+        <div v-if="open" class="pointer-events-auto absolute inset-0 -z-10 bg-black/50 backdrop-blur-sm" @mousedown.prevent @click="closeOnBackdrop && requestClose()" />
       </Transition>
       <Transition name="ui-pop" appear @after-leave="finish">
         <!-- v-show, not v-if: the panel keeps its content through the leave

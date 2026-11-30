@@ -4,11 +4,12 @@ import { Button } from '@/components/ui/button'
 import { ref } from 'vue'
 import Modal from '../ui/Modal.vue'
 import { useWallpaper } from '../../lib/wallpaper'
+import { GRADIENTS, GRADIENT_IDS } from '../../lib/wallpaper-gradients'
 
 const { t } = useI18n()
 
 const emit = defineEmits<{ close: [] }>()
-const { setColor, setImage, clear } = useWallpaper()
+const { current, setColor, setGradient, setImage, clear } = useWallpaper()
 
 const SWATCHES = ['#d71921', '#f97316', '#3b82f6', '#22c55e', '#a855f7', '#1a1a1a', '#666666', '#f5f5f5']
 
@@ -20,6 +21,15 @@ async function pickColor(value: string) {
   error.value = null
   try {
     await setColor(value)
+  } catch (e: any) {
+    error.value = e?.message ?? t('uis.desktop.WallpaperPicker.failedToSetColor')
+  }
+}
+
+async function pickGradient(id: string) {
+  error.value = null
+  try {
+    await setGradient(id)
   } catch (e: any) {
     error.value = e?.message ?? t('uis.desktop.WallpaperPicker.failedToSetColor')
   }
@@ -55,6 +65,23 @@ async function reset() {
     </template>
 
     <div class="p-6 space-y-5">
+      <div>
+        <p class="eyebrow mb-2">{{ t('ui.desktop.WallpaperPicker.gradient') }}</p>
+        <div class="grid grid-cols-4 gap-2">
+          <button
+            v-for="id in GRADIENT_IDS" :key="id"
+            type="button"
+            :aria-label="t(`ui.desktop.WallpaperPicker.gradients.${id}`)"
+            :aria-pressed="current.kind === 'gradient' && current.id === id"
+            :title="t(`ui.desktop.WallpaperPicker.gradients.${id}`)"
+            :style="{ backgroundImage: GRADIENTS[id] }"
+            :class="['aspect-[4/3] rounded-field border border-base-300 transition-colors duration-[var(--dur-fast)] hover:border-base-content/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                     current.kind === 'gradient' && current.id === id && 'ring-2 ring-primary ring-offset-2 ring-offset-base-100']"
+            @click="pickGradient(id)"
+          />
+        </div>
+      </div>
+
       <div>
         <p class="eyebrow mb-2">{{ t('ui.desktop.WallpaperPicker.color') }}</p>
         <div class="flex flex-wrap gap-2">

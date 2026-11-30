@@ -34,7 +34,7 @@ const TABS: { id: ObjectTab; label: string }[] = [
   <div>
     <LoadingState v-if="loading" />
     <p v-else-if="error" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ error }}</p>
-    <Card v-else-if="gone" class="block gap-0 py-0 shadow-none px-4 py-8 text-center text-sm text-base-content/80">
+    <Card v-else-if="gone" class="block gap-0 py-0 px-4 py-8 text-center text-sm text-base-content/80">
       {{ gone.text }}
       <Button variant="link" class="ml-1 h-auto p-0 text-base-content underline" @click="emit('back')">{{ gone.back }}</Button>
     </Card>

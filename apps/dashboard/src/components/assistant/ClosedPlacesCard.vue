@@ -70,7 +70,7 @@ onMounted(load)
 <template>
   <LoadingState v-if="loading" />
   <ErrorState v-else-if="error" :message="error" :retry-label="t('common.retry')" @retry="load" />
-  <Card v-else class="gap-3 px-4 py-4 shadow-none">
+  <Card v-else class="gap-3 px-4 py-4">
     <div>
       <p class="text-sm font-medium text-base-content">{{ t('assistant.closed.title') }}</p>
       <p class="mt-0.5 text-xs text-base-content/70">{{ t('assistant.closed.intro') }}</p>

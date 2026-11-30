@@ -103,7 +103,7 @@ async function run(op: 'zfs.watch' | 'zfs.unwatch') {
 <template>
   <div>
     <LoadingState v-if="!zfs" variant="block" />
-    <Card v-else-if="!pool" class="block gap-0 py-0 shadow-none px-4 py-8 text-center text-sm text-base-content/80">
+    <Card v-else-if="!pool" class="block gap-0 py-0 px-4 py-8 text-center text-sm text-base-content/80">
       {{ t('ui.storage.Zfs.gone') }}
       <Button variant="link" class="ml-1 h-auto p-0 text-base-content underline" @click="emit('navigate', 'pools')">{{ t('ui.storage.Zfs.back') }}</Button>
     </Card>
@@ -137,7 +137,7 @@ async function run(op: 'zfs.watch' | 'zfs.unwatch') {
       <DatasetDialog v-if="datasetOpen" mode="create" :parents="datasets.filter(d => !d.name.includes('@')).map(d => d.name)"
         @close="datasetOpen = false" @done="datasetOpen = false; void loadZfs()" />
       <h3 class="mt-6 mb-2 text-sm font-semibold text-base-content">{{ t('ui.storage.Zfs.datasets') }}</h3>
-      <Card class="block gap-0 py-0 shadow-none overflow-hidden">
+      <Card class="block gap-0 py-0 overflow-hidden">
         <ul class="divide-y divide-base-300">
           <li v-for="d in datasets" :key="d.name" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
             <span class="min-w-0 flex-1 truncate font-mono">{{ d.name }}</span>

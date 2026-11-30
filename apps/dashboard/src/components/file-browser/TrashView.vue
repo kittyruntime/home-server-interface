@@ -114,7 +114,7 @@ defineExpose({ load })
       </div>
       <p v-if="g.error" role="alert" class="text-xs text-error">{{ g.error }}</p>
       <div v-else-if="!g.entries.length" class="rounded-box border border-dashed border-base-300 px-4 py-3 text-xs text-base-content/70">{{ t('files.trash.emptyPlace') }}</div>
-      <Card v-else class="block gap-0 py-0 overflow-hidden divide-y divide-base-300 shadow-none">
+      <Card v-else class="block gap-0 py-0 overflow-hidden divide-y divide-base-300">
         <div v-for="e in g.entries" :key="e.id" class="flex items-center gap-3 px-4 py-2.5">
           <FileTypeIcon :name="e.name" :dir="e.type === 'dir'" class="size-5 shrink-0" aria-hidden="true" />
           <div class="min-w-0 flex-1">

@@ -195,7 +195,7 @@ const COLUMNS: { key: SortKey; label: string; class?: string }[] = [
 
       <template v-else>
         <!-- Summary: each count filters the list -->
-        <Card class="block gap-0 py-0 shadow-none px-4 py-3 mb-3">
+        <Card class="block gap-0 py-0 px-4 py-3 mb-3">
           <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
             <span class="font-semibold text-base-content">{{ t('ui.storage.PhysicalDisksSection.disksCount', summary.disks) }}</span>
             <span class="text-base-content/70 tabular-nums">{{ t('ui.storage.PhysicalDisksSection.total', { size: fmtBytes(summary.totalBytes) }) }}</span>
@@ -250,7 +250,7 @@ const COLUMNS: { key: SortKey; label: string; class?: string }[] = [
         </div>
 
         <!-- One row per disk; the row opens the disk's page -->
-        <Card v-else class="block gap-0 py-0 shadow-none overflow-hidden">
+        <Card v-else class="block gap-0 py-0 overflow-hidden">
           <div class="hidden @4xl/content:grid disk-grid gap-3 px-3 py-2 border-b border-base-300 bg-base-200 text-2xs font-medium text-base-content/70">
             <span v-for="c in COLUMNS" :key="c.key" :class="['min-w-0', c.class]"
               :aria-sort="prefs.sortKey === c.key ? (prefs.sortDir === 'asc' ? 'ascending' : 'descending') : 'none'">

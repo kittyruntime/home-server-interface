@@ -69,8 +69,8 @@ async function remove(m: Remote) {
       </div>
       <Button variant="outline" size="xs" @click="openForm">{{ t('ui.storage.Remote.add') }}</Button>
     </div>
-    <Card v-if="!mounts.length" class="block gap-0 py-0 shadow-none px-4 py-6 text-center text-sm text-base-content/70">{{ t('ui.storage.Remote.none') }}</Card>
-    <Card v-else class="block gap-0 py-0 shadow-none">
+    <Card v-if="!mounts.length" class="block gap-0 py-0 px-4 py-6 text-center text-sm text-base-content/70">{{ t('ui.storage.Remote.none') }}</Card>
+    <Card v-else class="block gap-0 py-0">
       <ul class="divide-y divide-base-300">
         <li v-for="m in mounts" :key="m.mountPoint" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
           <span class="min-w-0 basis-full @2xl/content:basis-auto @2xl/content:flex-1">

@@ -16,6 +16,8 @@ export default {
   WallpaperPicker: {
     changeWallpaper: 'Change wallpaper',
     color: 'Color',
+    gradient: 'Gradient',
+    gradients: { aurora: 'Aurora', dawn: 'Dawn', lagoon: 'Lagoon', dune: 'Dune', forest: 'Forest', nebula: 'Nebula', mist: 'Mist', graphite: 'Graphite' },
     image: 'Image',
     uploadImage: 'Upload image...',
     resetToDefault: 'Reset to default',

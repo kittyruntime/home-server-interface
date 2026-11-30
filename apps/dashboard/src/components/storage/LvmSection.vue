@@ -248,7 +248,7 @@ const shown = computed(() => props.only ? lvmVGs.value.filter(x => x.name === pr
 
       <div v-else class="space-y-3">
         <Card v-for="vg in shown" :key="vg.name"
-          class="gap-0 py-0 shadow-none overflow-hidden flex flex-row"
+          class="gap-0 py-0 overflow-hidden flex flex-row"
           :class="isSystemVg(vg.name) ? 'border-warning/20' : 'border-base-300'">
           <!-- Left stripe -->
           <div class="w-0.5 shrink-0" :class="isSystemVg(vg.name) ? 'bg-warning/60' : 'bg-secondary/50'" />

@@ -1,11 +1,13 @@
 import { ref, computed } from 'vue'
 import { trpc } from './trpc'
+import { gradientCss } from './wallpaper-gradients'
 
 const BASE_URL = import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/trpc$/, '') : ''
 
 type WallpaperState =
   | { kind: 'none' }
   | { kind: 'color'; value: string }
+  | { kind: 'gradient'; id: string }
   | { kind: 'image'; url: string }
 
 const state = ref<WallpaperState>({ kind: 'none' })
@@ -20,6 +22,8 @@ async function refresh() {
   const w = await trpc.wallpaper.get.query()
   if (w.kind === 'color') {
     state.value = { kind: 'color', value: w.value }
+  } else if (w.kind === 'gradient') {
+    state.value = { kind: 'gradient', id: w.id }
   } else if (w.kind === 'image') {
     state.value = { kind: 'image', url: await loadImageUrl() }
   } else {
@@ -38,6 +42,10 @@ export function useWallpaper() {
       const style: Record<string, string> = { backgroundColor: state.value.value }
       return style
     }
+    if (state.value.kind === 'gradient') {
+      const css = gradientCss(state.value.id)
+      return css ? { backgroundImage: css, backgroundSize: 'cover' } : {}
+    }
     if (state.value.kind === 'image') {
       const style: Record<string, string> = {
         backgroundImage: `url(${JSON.stringify(state.value.url)})`,
@@ -52,6 +60,11 @@ export function useWallpaper() {
   async function setColor(value: string) {
     await trpc.wallpaper.setColor.mutate({ value })
     state.value = { kind: 'color', value }
+  }
+
+  async function setGradient(id: string) {
+    await trpc.wallpaper.setGradient.mutate({ id })
+    state.value = { kind: 'gradient', id }
   }
 
   async function setImage(file: File) {
@@ -70,5 +83,7 @@ export function useWallpaper() {
     state.value = { kind: 'none' }
   }
 
-  return { backgroundStyle, setColor, setImage, clear }
+  const current = computed(() => state.value)
+
+  return { backgroundStyle, current, setColor, setGradient, setImage, clear }
 }

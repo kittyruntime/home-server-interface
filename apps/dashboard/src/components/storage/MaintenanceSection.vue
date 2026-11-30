@@ -139,7 +139,7 @@ const inProgress = computed(() => poolRows({
 
     <section v-if="inProgress.length" class="mb-6">
       <h3 class="mb-2 text-sm font-semibold text-base-content">{{ $t('ui.storage.Maintenance.running') }}</h3>
-      <Card class="block gap-0 py-0 shadow-none">
+      <Card class="block gap-0 py-0">
         <ul class="divide-y divide-base-300">
           <li v-for="r in inProgress" :key="`${r.type}:${r.name}`">
             <button type="button" class="block w-full px-4 py-3 text-left hover:bg-base-200/50" @click="emit('navigate', r.location)">
@@ -166,7 +166,7 @@ const inProgress = computed(() => poolRows({
       </Alert>
 
       <div class="space-y-4">
-        <Card v-for="t in TASKS" :key="t.id" class="block gap-0 py-0 shadow-none p-4">
+        <Card v-for="t in TASKS" :key="t.id" class="block gap-0 py-0 p-4">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
               <h3 class="text-sm font-semibold text-base-content flex items-center gap-1.5">{{ t.title }}<TermHelp :term="TERM[t.id]" /></h3>

@@ -68,8 +68,8 @@ async function destroy(z: Zvol) {
       </div>
       <Button variant="outline" size="xs" :disabled="!parents.length" @click="openCreate">{{ t('ui.storage.Zvols.create') }}</Button>
     </div>
-    <Card v-if="!zvols.length" class="block gap-0 py-0 shadow-none px-4 py-6 text-center text-sm text-base-content/70">{{ t('ui.storage.Zvols.none') }}</Card>
-    <Card v-else class="block gap-0 py-0 shadow-none">
+    <Card v-if="!zvols.length" class="block gap-0 py-0 px-4 py-6 text-center text-sm text-base-content/70">{{ t('ui.storage.Zvols.none') }}</Card>
+    <Card v-else class="block gap-0 py-0">
       <ul class="divide-y divide-base-300">
         <li v-for="z in zvols" :key="z.name" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
           <span class="min-w-0 basis-full @2xl/content:basis-auto @2xl/content:flex-1">

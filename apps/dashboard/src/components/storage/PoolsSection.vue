@@ -106,7 +106,7 @@ const HEALTH_CLASS: Record<PoolRow['health'], string> = {
     </div>
     <StorageIntro tab="pools" />
     <Alert v-if="bootOff" variant="warning" class="mb-4 block" role="note">{{ t('ui.storage.Zfs.bootUnitsOff') }} <code class="font-mono">systemctl enable zfs-import-cache.service zfs-mount.service</code></Alert>
-    <Card v-for="w in missing" :key="w.guid" class="mb-4 block gap-0 py-0 shadow-none border-error/40 p-4">
+    <Card v-for="w in missing" :key="w.guid" class="mb-4 block gap-0 py-0 border-error/40 p-4">
       <div class="flex flex-wrap items-center gap-2">
         <span class="font-mono font-semibold">{{ w.name }}</span><TypeBadge type="zfs" />
         <span class="badge badge-error badge-sm">{{ t('ui.storage.Zfs.missing') }}</span>
@@ -116,7 +116,7 @@ const HEALTH_CLASS: Record<PoolRow['health'], string> = {
     </Card>
 
     <LoadingState v-if="loading && !rows.length" variant="block" />
-    <Card v-else-if="!rows.length" class="block gap-0 py-0 shadow-none px-4 py-8 text-center text-sm text-base-content/70">{{ t('ui.storage.Pools.none') }}</Card>
+    <Card v-else-if="!rows.length" class="block gap-0 py-0 px-4 py-8 text-center text-sm text-base-content/70">{{ t('ui.storage.Pools.none') }}</Card>
     <ul v-else class="space-y-3">
       <li v-for="r in rows" :key="`${r.type}:${r.name}`">
         <button type="button" class="group block w-full rounded-box border bg-base-100 p-4 text-left transition-colors hover:bg-base-200/50 focus-visible:outline-2 focus-visible:outline-offset-2"

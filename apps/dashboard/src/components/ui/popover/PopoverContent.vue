@@ -69,7 +69,7 @@ watch(() => ctx.open.value && ctx.anchor(), anchor => {
     data-slot="popover-content"
     data-dismissable-layer
     :class="cn(
-      'bg-base-100 text-base-content z-50 w-72 max-w-[calc(100vw-1rem)] rounded-md border p-4 shadow-md outline-hidden',
+      'frost frost-menu frost-top text-base-content z-50 w-72 max-w-[calc(100vw-1rem)] rounded-md p-4 outline-hidden',
       'ui-float',
       props.class,
     )"

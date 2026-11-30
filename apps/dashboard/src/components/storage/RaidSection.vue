@@ -358,7 +358,7 @@ const shown = computed(() => props.only ? raids.value.filter(x => x.name === pro
 
       <div v-else class="space-y-3">
         <Card v-for="r in shown" :key="r.name"
-          class="gap-0 py-0 shadow-none overflow-hidden flex flex-row"
+          class="gap-0 py-0 overflow-hidden flex flex-row"
           :class="isRaidHealthy(r) ? 'border-base-300' : 'border-error/20'">
           <!-- Left accent stripe -->
           <div class="w-0.5 shrink-0" :class="isRaidHealthy(r) ? 'bg-primary/50' : 'bg-error'" />

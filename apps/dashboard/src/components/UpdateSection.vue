@@ -271,7 +271,7 @@ usePoll(fetchStatus, 60_000)
         </Button>
       </Card>
 
-      <div class="rounded-xl border bg-base-100 text-base-content shadow-sm overflow-hidden p-5 border-error/25 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="frost rounded-xl text-base-content overflow-hidden p-5 border-error/25 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p class="text-sm font-medium text-base-content">{{ t('ui.settings.UpdateSection.rebootServer') }}</p>
           <p class="mt-1 text-xs leading-5 text-base-content/70">{{ t('ui.settings.UpdateSection.restartThePhysicalHostAnd') }}</p>
