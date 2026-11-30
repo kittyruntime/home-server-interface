@@ -15,6 +15,8 @@ export default {
   WallpaperPicker: {
     changeWallpaper: 'Changer le fond d’écran',
     color: 'Couleur',
+    gradient: 'Dégradé',
+    gradients: { aurora: 'Aurore', dawn: 'Aube', lagoon: 'Lagon', dune: 'Dune', forest: 'Forêt', nebula: 'Nébuleuse', mist: 'Brume', graphite: 'Graphite' },
     image: 'Image',
     uploadImage: 'Envoyer une image…',
     resetToDefault: 'Rétablir par défaut',
