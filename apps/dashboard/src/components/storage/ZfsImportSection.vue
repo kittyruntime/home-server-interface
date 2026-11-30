@@ -70,9 +70,9 @@ async function importPool(p: Scan['pools'][number]) {
     <Alert v-if="lowMemory" variant="warning" class="mb-4 block" role="note">{{ t('ui.storage.Zfs.lowMemory') }}</Alert>
     <LoadingState v-if="!scan && !error" variant="block" />
     <p v-else-if="error" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ error }}</p>
-    <Card v-else-if="scan && !scan.pools.length" class="block gap-0 py-0 shadow-none px-4 py-8 text-center text-sm text-base-content/70">{{ t('ui.storage.Zfs.noImportable') }}</Card>
+    <Card v-else-if="scan && !scan.pools.length" class="block gap-0 py-0 px-4 py-8 text-center text-sm text-base-content/70">{{ t('ui.storage.Zfs.noImportable') }}</Card>
     <div v-else-if="scan" class="space-y-4">
-      <Card v-for="p in scan.pools" :key="p.guid" class="block gap-0 py-0 shadow-none p-4">
+      <Card v-for="p in scan.pools" :key="p.guid" class="block gap-0 py-0 p-4">
         <div class="flex flex-wrap items-center gap-2">
           <span class="font-semibold">{{ p.name }}</span>
           <span class="badge badge-sm" :class="p.state === 'ONLINE' ? 'badge-success badge-soft' : 'badge-warning'">{{ t(`ui.storage.Zfs.state.${p.state}`, p.state) }}</span>

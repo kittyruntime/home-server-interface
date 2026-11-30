@@ -90,7 +90,7 @@ function lvMountpoint(lv: { vgName: string; name: string; path: string }): strin
 
 <template>
   <Card
-    class="gap-0 py-0 shadow-none overflow-hidden flex flex-row"
+    class="gap-0 py-0 overflow-hidden flex flex-row"
     :class="disk.isSystem ? 'border-warning/20' : 'border-base-300'">
     <!-- Left stripe by type -->
     <div class="w-0.5 shrink-0"

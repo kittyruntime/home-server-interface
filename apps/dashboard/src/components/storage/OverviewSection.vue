@@ -76,13 +76,13 @@ const barClass = (r: PoolRow) => (r.health === 'ok' ? 'bg-base-content/70' : 'bg
     <LoadingState v-if="loading && !devices.length" variant="block" />
     <template v-else>
       <div class="grid gap-3 @3xl/content:grid-cols-3">
-        <Card class="block gap-0 py-0 shadow-none p-4">
+        <Card class="block gap-0 py-0 p-4">
           <p class="text-xs text-base-content/70">{{ t('ui.storage.Overview.capacity') }}</p>
           <p class="mt-1 font-figure text-2xl font-bold tabular-nums text-base-content">{{ fmtBytes(facts.capacity.total) }}</p>
           <p class="mt-1 text-xs text-base-content/70 tabular-nums">{{ t('ui.storage.Overview.capacityUsed', { used: fmtBytes(facts.capacity.used), pct: pct(facts.capacity.used, facts.capacity.total) }) }}</p>
           <span class="mt-3 block h-1.5 overflow-hidden rounded-full bg-base-300"><span class="block h-full rounded-full bg-base-content/70" :style="{ width: `${pct(facts.capacity.used, facts.capacity.total)}%` }" /></span>
         </Card>
-        <Card class="block gap-0 py-0 shadow-none p-4">
+        <Card class="block gap-0 py-0 p-4">
           <p class="text-xs text-base-content/70">{{ t('ui.storage.Overview.health') }}</p>
           <p class="mt-1 font-figure text-2xl font-bold tabular-nums text-base-content">{{ facts.healthyDisks }} / {{ facts.checkedDisks }}</p>
           <p class="mt-1 text-xs text-base-content/70">{{ t('ui.storage.Overview.healthyDisks', facts.healthyDisks) }}<template v-if="facts.uncheckedDisks"> · {{ t('ui.storage.Overview.unchecked', { n: facts.uncheckedDisks }, facts.uncheckedDisks) }}</template></p>
@@ -92,7 +92,7 @@ const barClass = (r: PoolRow) => (r.health === 'ok' ? 'bg-base-content/70' : 'bg
             </li>
           </ul>
         </Card>
-        <Card class="block gap-0 py-0 shadow-none p-4">
+        <Card class="block gap-0 py-0 p-4">
           <p class="text-xs text-base-content/70">{{ t('ui.storage.Overview.running') }}</p>
           <p v-if="!facts.running.length" class="mt-2 text-sm text-base-content/70">{{ t('ui.storage.Overview.nothingRunning') }}</p>
           <button v-for="r in facts.running" :key="`${r.type}:${r.name}`" type="button" class="mt-2 block w-full text-left" @click="emit('navigate', r.location)">
@@ -103,7 +103,7 @@ const barClass = (r: PoolRow) => (r.health === 'ok' ? 'bg-base-content/70' : 'bg
       </div>
 
       <h3 class="mt-8 mb-3 text-sm font-semibold text-base-content">{{ t('ui.storage.Overview.layers') }}</h3>
-      <Card class="block gap-0 py-0 shadow-none overflow-hidden">
+      <Card class="block gap-0 py-0 overflow-hidden">
         <div class="grid grid-cols-2 gap-px bg-base-300 @3xl/content:grid-cols-4">
           <button v-for="(l, i) in LINKS" :key="l.section" type="button" class="flex items-center gap-3 bg-base-100 p-4 text-left transition-colors hover:bg-base-200"
             @click="emit('navigate', l.section)">
@@ -116,7 +116,7 @@ const barClass = (r: PoolRow) => (r.health === 'ok' ? 'bg-base-content/70' : 'bg
 
       <template v-if="sized.length">
         <h3 class="mt-8 mb-3 text-sm font-semibold text-base-content">{{ t('ui.storage.Overview.byPool') }}</h3>
-        <Card class="block gap-0 py-0 shadow-none">
+        <Card class="block gap-0 py-0">
           <ul class="divide-y divide-base-300">
             <li v-for="r in sized" :key="`${r.type}:${r.name}`">
               <button type="button" class="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 text-left hover:bg-base-200/50 @3xl/content:grid-cols-[12rem_1fr_auto]" @click="emit('navigate', r.location)">
@@ -130,7 +130,7 @@ const barClass = (r: PoolRow) => (r.health === 'ok' ? 'bg-base-content/70' : 'bg
       </template>
 
       <h3 class="mt-8 mb-3 text-sm font-semibold text-base-content">{{ t('ui.storage.Overview.attention') }}</h3>
-      <Card class="block gap-0 py-0 shadow-none">
+      <Card class="block gap-0 py-0">
         <ul v-if="facts.troubled.length || sickDisks.length || volumeIssues.length" class="divide-y divide-base-300 text-sm">
           <li v-for="r in facts.troubled" :key="`p:${r.type}:${r.name}`" class="flex items-center gap-3 px-4 py-3">
             <TriangleAlertIcon class="size-4 shrink-0" :class="r.health === 'failed' ? 'text-error' : 'text-warning'" aria-hidden="true" />

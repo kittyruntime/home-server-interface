@@ -147,7 +147,7 @@ onMounted(load)
 
     <div v-else class="space-y-6 max-w-xl">
       <!-- The secret, once -->
-      <Card v-if="created" class="gap-3 px-4 py-4 shadow-none border-primary/40">
+      <Card v-if="created" class="gap-3 px-4 py-4 border-primary/40">
         <p class="text-sm font-medium text-base-content">{{ t('aiAccess.createdTitle', { name: created.name }) }}</p>
         <p class="text-xs text-base-content/70">{{ t('aiAccess.createdHint') }}</p>
         <div class="flex items-center gap-2">
@@ -202,7 +202,7 @@ onMounted(load)
       <div class="space-y-2">
         <p class="eyebrow">{{ t('aiAccess.yourTokens') }}</p>
         <p v-if="!tokens.length" class="text-sm text-base-content/70">{{ t('aiAccess.none') }}</p>
-        <Card v-for="token in tokens" :key="token.id" class="gap-2 px-4 py-3 shadow-none" :class="state(token) !== 'active' && 'opacity-60'">
+        <Card v-for="token in tokens" :key="token.id" class="gap-2 px-4 py-3" :class="state(token) !== 'active' && 'opacity-60'">
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm text-base-content truncate">{{ token.name }} <span class="font-mono text-xs text-base-content/70">{{ token.prefix }}…</span></p>
@@ -224,7 +224,7 @@ onMounted(load)
       <!-- Everyone else's, for an admin -->
       <div v-if="isAdmin && others.length" class="space-y-2">
         <p class="eyebrow">{{ t('aiAccess.otherTokens') }}</p>
-        <Card v-for="token in others" :key="token.id" class="flex flex-row items-center justify-between gap-3 px-4 py-3 shadow-none">
+        <Card v-for="token in others" :key="token.id" class="flex flex-row items-center justify-between gap-3 px-4 py-3">
           <p class="text-sm text-base-content min-w-0 truncate">
             {{ token.user.username }} · {{ token.name }} <span class="font-mono text-xs text-base-content/70">{{ token.prefix }}…</span>
           </p>

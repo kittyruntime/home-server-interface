@@ -33,6 +33,6 @@ onMounted(async () => {
     <ImportFound kind="raid" @imported="refresh" />
     <ImportFound kind="lvm" @imported="refresh" />
     <ZfsImportSection v-if="zfs?.available" embedded @navigate="l => emit('navigate', l)" />
-    <Card v-else-if="nothing" class="block gap-0 py-0 shadow-none px-4 py-8 text-center text-sm text-base-content/70">{{ t('ui.storage.Pools.nothingToImport') }}</Card>
+    <Card v-else-if="nothing" class="block gap-0 py-0 px-4 py-8 text-center text-sm text-base-content/70">{{ t('ui.storage.Pools.nothingToImport') }}</Card>
   </div>
 </template>

@@ -230,7 +230,7 @@ onMounted(async () => {
         <Card
           v-for="place in places"
           :key="place.id"
-          class="block gap-0 py-0 shadow-none overflow-hidden"
+          class="block gap-0 py-0 overflow-hidden"
         >
           <!-- Place row -->
           <div class="flex items-center gap-2 px-4 py-3 group">
