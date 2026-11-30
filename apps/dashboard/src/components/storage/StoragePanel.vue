@@ -24,7 +24,8 @@ import MountsSection from './MountsSection.vue'
 import MaintenanceSection from './MaintenanceSection.vue'
 import { useHostTools } from './tools'
 import { useStorageData } from './store'
-import { createNav, navCrumbs, navOpen, navTo, sectionOf, leavesWizard, visibleSections, SECTION_LABELS, type StorageLocation, type StorageNav, type StorageSection } from '../../lib/storage-nav'
+import { createNav, navCrumbs, navOpen, navTo, sectionOf, leavesWizard, visibleSections, SECTION_LABELS, SECTIONS, type StorageLocation, type StorageNav, type StorageSection } from '../../lib/storage-nav'
+import { pendingStorageSection } from '../../lib/app-focus'
 
 const { t } = useI18n()
 
@@ -59,6 +60,13 @@ function focusOn(target: StorageSection | StorageLocation) {
   void open(typeof target === 'string' ? { kind: 'section', section: target } : target)
 }
 onMounted(() => { void loadZfs() })
+
+// A section asked for by the command palette.
+watch(pendingStorageSection, section => {
+  if (!section || !(SECTIONS as string[]).includes(section)) return
+  pendingStorageSection.value = null
+  focusOn(section as StorageSection)
+}, { immediate: true })
 
 // A free bay of Disks starts the Create volume wizard with its disks.
 function startCreate(_kind: string, devices: string[]) {

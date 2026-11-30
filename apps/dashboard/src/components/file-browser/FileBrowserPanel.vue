@@ -164,7 +164,7 @@ function onHeaderSort(field: SortField) {
   setSort(headerSort({ field: sortField.value, dir: sortDir.value }, field))
 }
 
-// ── filter (Cmd/Ctrl+K) ──────────────────────────────────────────────────────
+// ── filter (Cmd/Ctrl+F; Cmd/Ctrl+K is the command palette) ──────────────────────────────────────────────────────
 const showFilter  = ref(false)
 const filterQuery = ref('')
 const filterInput = ref<InstanceType<typeof Input> | null>(null)
@@ -279,7 +279,7 @@ function onGlobalKeydown(e: KeyboardEvent) {
       return
     }
   }
-  if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') {
     if (showShared.value) return
     const tag = (document.activeElement as HTMLElement | null)?.tagName?.toLowerCase()
     if (tag === 'textarea') return
@@ -1106,7 +1106,7 @@ watch(pendingFolder, path => {
 
               <!-- Has entries (or uploads in progress) -->
               <template v-else>
-                <!-- Filter bar (Cmd/Ctrl+K) -->
+                <!-- Filter bar (Cmd/Ctrl+F) -->
                 <div v-if="showFilter" class="sticky top-0 z-20 px-3 py-2 bg-base-100 border-b border-base-300 flex items-center gap-2">
                   <SearchIcon class="w-3.5 h-3.5 text-base-content/70 shrink-0" aria-hidden="true" />
                   <Input

@@ -26,6 +26,20 @@ storage admins also get Storage, and accounts allowed to use the assistant get
 the Assistant. Everything else is open to every account, with what each one
 may do inside.
 
+## Search
+
+**Ctrl+K** (**Cmd+K** on a Mac), or **/** when you are not typing in a field,
+opens the search from anywhere; the magnifier in the side bar, or in the bottom
+bar on a phone, does too. Type a few letters to find:
+
+- an app, a section of Settings or Storage, or a task such as **Share a
+  folder** or **Take a snapshot**, each shown only when your account may open it;
+- a file or a folder by name, in the Places you can read (from two letters,
+  a few results per Place). Opening one shows its folder in Files.
+
+The arrow keys move through the results and Enter opens one. In Files, the
+folder filter moved to **Ctrl+F**.
+
 ## Activity and notifications
 
 The bell at the top opens the **Activity** panel:
