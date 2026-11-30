@@ -4,7 +4,7 @@
 export const PLAN_OPS = [
   'format', 'part.init', 'part.create', 'part.delete',
   'pv.create', 'vg.create', 'lv.create', 'lv.remove', 'vg.remove',
-  'mount', 'umount', 'raid.create', 'raid.stop',
+  'mount', 'umount', 'mount.remote', 'mount.remote.remove', 'raid.create', 'raid.stop',
   'raid.fail', 'raid.remove', 'raid.add', 'import.assemble', 'import.activate',
   'zfs.import', 'zfs.watch', 'zfs.unwatch',
   'zfs.pool.create', 'zfs.pool.destroy', 'zfs.dataset.create', 'zfs.dataset.set', 'zfs.dataset.destroy',

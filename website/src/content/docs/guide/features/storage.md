@@ -25,6 +25,12 @@ disks -> partitions (optional) -> pools (optional) -> volumes -> filesystems -> 
   [ZFS](/home-server-interface/guide/features/storage-zfs/).
 - **Volumes**: every volume with its type, and the ZFS dataset settings.
 - **Mounts**: where each filesystem appears, and whether it comes back at boot.
+  **Mount a remote share** mounts an NFS export or an SMB share of another
+  machine in a folder of /mnt or /srv (admins only): read only if wanted, at
+  boot or on first access (unmounted after 10 minutes unused). Its fstab line
+  carries `_netdev,nofail`, so a server that is down never holds the boot; the
+  SMB password is in a root-only file under /etc/hsi/cifs, never in fstab. The
+  `nfs-common` or `cifs-utils` package must be installed.
 - **Snapshots**, on a server with ZFS.
 - **Maintenance**: what is in progress, then the scheduled SMART self-tests, RAID
   checks and ZFS scrubs. See [Maintenance](/home-server-interface/guide/features/maintenance/).

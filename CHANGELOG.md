@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Remote shares in Storage > Mounts: mount an NFS export or an SMB share of
+  another machine in a folder of /mnt or /srv, read only if wanted, at boot or
+  on first access (systemd automount), with a standard /etc/fstab line that
+  never holds the boot when the server is down; the SMB password is kept in a
+  root-only file, never in fstab. Admins only.
 - LVM snapshots in Storage > Snapshots, next to the ZFS ones: take one (a share
   of the volume's size from its volume group, with how full it is), browse it
   and restore a file or folder next to the original, roll the volume back,

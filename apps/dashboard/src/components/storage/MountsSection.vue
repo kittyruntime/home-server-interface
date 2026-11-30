@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RemoteMountsSection from './RemoteMountsSection.vue'
 import { useI18n } from 'vue-i18n'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Progress } from '@/components/ui/progress'
@@ -323,5 +324,8 @@ function openUmount(dev: BlockDev) { umountDlg.value?.open(dev) }
     <DeviceMountDialog ref="mountDlg" @done="refresh" />
     <DeviceUnmountDialog ref="umountDlg" @done="refresh" />
 
+    <div class="mt-10 border-t border-base-300 pt-6">
+      <RemoteMountsSection />
+    </div>
   </div>
 </template>

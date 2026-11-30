@@ -1162,7 +1162,7 @@ await testVolumeGuard()
 const sp = await import('../services/storage-plan')
 
 async function testStoragePlanAudit() {
-  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 60 && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
+  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 62 && sp.PLAN_OPS.includes('mount.remote.remove') && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
   const meta = sp.planAuditMeta('format',
     [{ kind: 'run', target: '/dev/sdb1', summary: 'Create ext4', command: ['mkfs.ext4', '-F', '/dev/sdb1'], destructive: true },
       { kind: 'update', target: '/etc/mdadm/mdadm.conf', summary: 'Add ARRAY', diff: '+ARRAY' }],
@@ -1184,6 +1184,7 @@ async function testAuditTargetForPlans() {
   assert.equal(trpcIndex.extractTarget({ op: 'format', input: { device: 'sdb1', fstype: 'ext4' }, fingerprint: 'x' }), 'sdb1')
   assert.equal(trpcIndex.extractTarget({ op: 'umount', input: { mountpoint: '/mnt/data' } }), '/mnt/data')
   assert.equal(trpcIndex.extractTarget({ path: '/a' }), '/a')
+  assert.equal(trpcIndex.extractTarget({ op: 'mount.remote', input: { kind: 'smb', mountPoint: '/mnt/s', username: 'u' } }), '/mnt/s', 'a remote share is audited by its folder, not its user')
 }
 
 await testAuditTargetForPlans()

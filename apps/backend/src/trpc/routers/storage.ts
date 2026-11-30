@@ -104,6 +104,19 @@ const PLAN_INPUTS = {
     fstype: z.enum(['ext4', 'xfs', 'btrfs', 'fat32']),
     label:  z.string().max(64).optional(),
   }),
+  // Remote shares (storage phase 2): NFS or SMB, in /mnt or /srv.
+  'mount.remote': z.object({
+    kind: z.enum(['nfs', 'smb']),
+    server: z.string().max(253).regex(/^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/),
+    share: z.string().min(1).max(201),
+    mountPoint: z.string().regex(/^\/(mnt|srv)\/[A-Za-z0-9._/-]{1,200}$/),
+    readOnly: z.boolean().optional(), automount: z.boolean().optional(),
+    username: z.string().regex(/^[A-Za-z0-9._@-]{1,64}$/).optional(), password: z.string().max(256).regex(/^[^\n\r\0]*$/).optional(),
+    domain: z.string().regex(/^[A-Za-z0-9._@-]{1,64}$/).optional(),
+  }).refine(r => (r.kind === 'nfs'
+    ? /^\/[A-Za-z0-9._+/-]{0,200}$/.test(r.share) && !r.share.split('/').includes('..')
+    : /^[A-Za-z0-9._$-]{1,80}$/.test(r.share) && !!r.username), 'invalid share: an absolute export path for NFS, a share name and a user for SMB'),
+  'mount.remote.remove': z.object({ mountPoint: z.string().regex(/^\/(mnt|srv)\/[A-Za-z0-9._/-]{1,200}$/) }),
   'mount': z.object({
     device:     z.string().regex(reDev),
     // Disallow whitespace and # to prevent fstab field injection
@@ -258,6 +271,9 @@ async function workerInput(ctx: Context & { user: { userId: string } }, op: Plan
   if (op.startsWith('backup.') && !ctx.user?.isAdmin)
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can change backups' })
   // Importing a pool mounts disks brought from elsewhere: admins only.
+  // A remote share stores a password for root: admins only.
+  if (op.startsWith('mount.remote') && !ctx.user?.isAdmin)
+    throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can mount a remote share' })
   // Snapshots of LVM volumes: browsing shows every user's file names, rolling
   // back loses data. Admins only, as for ZFS.
   if (op.startsWith('lvm.snapshot.') && !ctx.user?.isAdmin)
@@ -615,6 +631,7 @@ export const storageRouter = router({
     // Snapshots (lot 4): every snapshot with the scheduled rules, and a folder of
     // one (admins only: it shows the names of every user's files).
     snapshots: storageProcedure.query(async () => requestSync<{ snapshots: ZfsSnap[]; rules: ZfsSnapRule[] }>('root.zfs.snapshots', {}, 30_000)),
+    remoteMounts: storageProcedure.query(async () => requestSync<{ mounts: Array<{ kind: 'nfs' | 'smb'; server: string; share: string; mountPoint: string; readOnly: boolean; automount: boolean; mounted: boolean; username?: string }> }>('root.mount.remote.list', {}, 10_000)),
     lvmSnapshots: storageProcedure.query(async () => requestSync<{ snapshots: LvmSnap[]; rules: LvmSnapRule[] }>('root.lvm.snapshots', {}, 30_000)),
     lvmSnapshotLs: adminProcedure.input(z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/), path: zSnapPath }))
       .query(async ({ input }) => requestSync<{ entries: Array<{ name: string; kind: 'dir' | 'file' | 'link' | 'dataset' | 'other'; size: number; mtime: number }>; truncated: boolean }>('root.lvm.snapshot.ls', input, 60_000)),
