@@ -102,6 +102,16 @@ const PLAN_INPUTS = {
     fstype: z.enum(['ext4', 'xfs', 'btrfs', 'fat32']),
     label:  z.string().max(64).optional(),
   }),
+  // Remote shares (storage phase 2): NFS or SMB, in /mnt or /srv.
+  'mount.remote': z.object({
+    kind: z.enum(['nfs', 'smb']),
+    server: z.string().max(253).regex(/^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/),
+    share: z.string().min(1).max(201).regex(/^[A-Za-z0-9._+/$-]+$/),
+    mountPoint: z.string().regex(/^\/(mnt|srv)\/[^\s#]{1,200}$/),
+    readOnly: z.boolean().optional(), automount: z.boolean().optional(),
+    username: z.string().max(64).optional(), password: z.string().max(256).optional(), domain: z.string().max(64).optional(),
+  }),
+  'mount.remote.remove': z.object({ mountPoint: z.string().regex(/^\/(mnt|srv)\/[^\s#]{1,200}$/) }),
   'mount': z.object({
     device:     z.string().regex(reDev),
     // Disallow whitespace and # to prevent fstab field injection
@@ -250,6 +260,9 @@ async function workerInput(ctx: Context & { user: { userId: string } }, op: Plan
   if (op.startsWith('backup.') && !ctx.user?.isAdmin)
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can change backups' })
   // Importing a pool mounts disks brought from elsewhere: admins only.
+  // A remote share stores a password for root: admins only.
+  if (op.startsWith('mount.remote') && !ctx.user?.isAdmin)
+    throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can mount a remote share' })
   if (op.startsWith('zfs.') && !ctx.user?.isAdmin)
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can manage ZFS pools and datasets' })
   const parsed = PLAN_INPUTS[op].safeParse(raw)
@@ -603,6 +616,7 @@ export const storageRouter = router({
     // Snapshots (lot 4): every snapshot with the scheduled rules, and a folder of
     // one (admins only: it shows the names of every user's files).
     snapshots: storageProcedure.query(async () => requestSync<{ snapshots: ZfsSnap[]; rules: ZfsSnapRule[] }>('root.zfs.snapshots', {}, 30_000)),
+    remoteMounts: storageProcedure.query(async () => requestSync<{ mounts: Array<{ kind: 'nfs' | 'smb'; server: string; share: string; mountPoint: string; readOnly: boolean; automount: boolean; mounted: boolean; username?: string }> }>('root.mount.remote.list', {}, 10_000)),
     snapshotLs: adminProcedure.input(z.object({ snapshot: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})*@[A-Za-z0-9_.:-]{1,128}$/), path: zSnapPath }))
       .query(async ({ input }) => requestSync<{ entries: Array<{ name: string; kind: 'dir' | 'file' | 'link' | 'dataset' | 'other'; size: number; mtime: number }>; truncated: boolean }>('root.zfs.snapshot.ls', input, 30_000)),
   }),
