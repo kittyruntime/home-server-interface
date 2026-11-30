@@ -82,6 +82,10 @@ warn()    { echo -e "  ${YELLOW}!${NC}   $*"; }
 die()     { echo -e "\n  ${RED}✗ error:${NC} $*\n" >&2; exit 1; }
 step()    { echo -e "\n${BOLD}${CYAN}▶ $*${NC}"; }
 
+# Downloads retry on any error, an HTTP error included: GitHub's release
+# downloads fail now and then with a status curl does not see as transient.
+CURL_RETRY=(--retry 4 --retry-delay 3 --retry-all-errors)
+
 # install_restic: the backup engine (#15), from the official restic release at
 # a pinned version, checked against a pinned SHA-256. A failure is reported and
 # leaves versioned backups unavailable; the rest of HSI installs normally.
@@ -103,7 +107,7 @@ install_restic() {
   fi
   sum="RESTIC_SHA256_${arch}"; sum="${!sum}"
   tmp="$(mktemp -d)"
-  if ! curl -fsSL --retry 3 -o "$tmp/restic.bz2" "${RESTIC_URL_BASE}/v${RESTIC_VERSION}/restic_${RESTIC_VERSION}_linux_${arch}.bz2"; then
+  if ! curl -fsSL "${CURL_RETRY[@]}" -o "$tmp/restic.bz2" "${RESTIC_URL_BASE}/v${RESTIC_VERSION}/restic_${RESTIC_VERSION}_linux_${arch}.bz2"; then
     rm -rf "$tmp"; warn "Could not download restic ${RESTIC_VERSION}: versioned backups are unavailable until the installer runs again"; return 1
   fi
   if [[ "$(sha256sum "$tmp/restic.bz2" | cut -d' ' -f1)" != "$sum" ]]; then
@@ -229,10 +233,10 @@ stage_release() {
     [[ -f "$HSI_RELEASE_ARCHIVE" ]] || die "HSI_RELEASE_ARCHIVE is not a file: $HSI_RELEASE_ARCHIVE"
     cp -- "$HSI_RELEASE_ARCHIVE" "$TARBALL"
     info "Using the archive verified by the worker"
-  elif curl -fsSL "$url/SHA256SUMS" -o "$DL_DIR/SHA256SUMS" 2>/dev/null; then
-    curl -fsSL "$url/SHA256SUMS.sig" -o "$DL_DIR/SHA256SUMS.sig" \
+  elif curl -fsSL "${CURL_RETRY[@]}" "$url/SHA256SUMS" -o "$DL_DIR/SHA256SUMS" 2>/dev/null; then
+    curl -fsSL "${CURL_RETRY[@]}" "$url/SHA256SUMS.sig" -o "$DL_DIR/SHA256SUMS.sig" \
       || die "The release $VERSION has a SHA256SUMS but no SHA256SUMS.sig: refusing it."
-    curl -fsSL --progress-bar "$url/$name" -o "$TARBALL" || die "Download failed: $url/$name"
+    curl -fsSL "${CURL_RETRY[@]}" --progress-bar "$url/$name" -o "$TARBALL" || die "Download failed: $url/$name"
     if ! openssl_can_verify && [[ "$ALLOW_UNSIGNED" == "1" ]]; then
       warn "OpenSSL 3 is missing: installing $VERSION WITHOUT checking its signature (--allow-unsigned)."
       check_release_sums "$DL_DIR" "$name"
@@ -242,7 +246,7 @@ stage_release() {
     fi
   elif [[ "$ALLOW_UNSIGNED" == "1" ]]; then
     warn "The release $VERSION is not signed (no SHA256SUMS): installing it unverified (--allow-unsigned)."
-    curl -fsSL --progress-bar "$url/$name" -o "$TARBALL" || die "Download failed: $url/$name"
+    curl -fsSL "${CURL_RETRY[@]}" --progress-bar "$url/$name" -o "$TARBALL" || die "Download failed: $url/$name"
   else
     die "The release $VERSION has no SHA256SUMS (or it could not be downloaded), so it cannot be verified. Every release this installer accepts is signed: check the version and the network, then re-run (--allow-unsigned would take it unverified)."
   fi
@@ -1700,7 +1704,7 @@ else
   NATS_ARCH=$(release_arch) || die "No nats-server build for $(uname -m): HSI runs on amd64 and arm64."
   NATS_TMP=$(mktemp -d)
   NATS_DL="https://github.com/nats-io/nats-server/releases/download/${NATS_SERVER_VERSION}/nats-server-${NATS_SERVER_VERSION}-linux-${NATS_ARCH}.tar.gz"
-  curl -fsSL --progress-bar "$NATS_DL" -o "$NATS_TMP/nats.tar.gz" \
+  curl -fsSL "${CURL_RETRY[@]}" --progress-bar "$NATS_DL" -o "$NATS_TMP/nats.tar.gz" \
     || die "Failed to download nats-server"
   tar -xzf "$NATS_TMP/nats.tar.gz" -C "$NATS_TMP" --strip-components=1
   systemctl stop "${APP_NAME}-nats" 2>/dev/null || true
