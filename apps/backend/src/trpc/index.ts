@@ -30,11 +30,11 @@ export const publicProcedure = t.procedure
 
 // What an AI assistant, over MCP with an access token (#138) or in the built-in
 // chat, may never reach: making or revoking tokens, approving its own
-// requests, its own settings, the password, signing in and out, the first-run
-// setup.
+// requests, its own settings, the password, two-step verification, signing
+// in and out, the first-run setup.
 export function closedToApiTokens(path: string): boolean {
   return path.startsWith('apiToken.') || path.startsWith('agentAction.') || path.startsWith('assistant.') ||
-    path.startsWith('auth.') || path.startsWith('setup.') || path === 'user.changePassword'
+    path.startsWith('auth.') || path.startsWith('setup.') || path === 'user.changePassword' || path.startsWith('twoFactor.')
 }
 
 const isAuthed = t.middleware(({ ctx, path, type, next }) => {
@@ -118,7 +118,7 @@ export function auditTarget(rawInput: unknown, audit?: { target?: string }): str
   return audit?.target ?? extractTarget(rawInput)
 }
 
-const SENSITIVE_KEY = /pass(word|wd)?|secret|token|key|auth|credential/i
+const SENSITIVE_KEY = /pass(word|wd)?|secret|token|key|auth|credential|otp/i
 
 // A PEM private key block, of any type (RSA, EC, ENCRYPTED...), BEGIN to END, or to the end of the string when truncated.
 const PRIVATE_KEY_BLOCK = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g

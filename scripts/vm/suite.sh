@@ -506,6 +506,38 @@ account_feature() {
   echo "$id" > "$VM_DIR/vmuser.id"
 }
 
+# Two-step verification: vmuser turns it on with a code computed from the
+# secret, after which its password alone gives a ticket, not a session; a
+# wrong code is refused, a recovery code signs in once; an administrator
+# resets it and the password alone signs in again.
+twofactor_feature() {
+  local id setup secret codes ticket out
+  log "Two-step verification for vmuser"
+  id=$(cat "$VM_DIR/vmuser.id")
+  sign_token "$id" false /root/token-vmuser
+  setup=$(API_TOKEN=/root/token-vmuser api twoFactor.setup "{\"password\":\"$USER_PASSWORD\"}")
+  secret=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["secret"])' "$setup")
+  totp() { python3 -c 'import base64,hmac,hashlib,struct,sys,time
+k=base64.b32decode(sys.argv[1]+"="*(-len(sys.argv[1])%8)); c=int(time.time())//30+int(sys.argv[2])
+h=hmac.new(k,struct.pack(">Q",c),hashlib.sha1).digest(); o=h[-1]&15
+print("%06d"%((struct.unpack(">I",h[o:o+4])[0]&0x7fffffff)%1000000))' "$secret" "${1:-0}"; }
+  codes=$(API_TOKEN=/root/token-vmuser api twoFactor.confirm "{\"otp\":\"$(totp)\"}")
+  python3 -c 'import json,sys; assert len(json.loads(sys.argv[1])["recoveryCodes"])==10' "$codes" || fail "turning two-step verification on gave no recovery codes: $codes"
+  out=$(api auth.login "{\"username\":\"vmuser\",\"password\":\"$USER_PASSWORD\"}")
+  ticket=$(python3 -c 'import json,sys; r=json.loads(sys.argv[1]); assert r.get("twoFactor") and "token" not in r, r; print(r["ticket"])' "$out") \
+    || fail "the password alone signed vmuser in: $out"
+  api_error auth.loginCode "{\"ticket\":\"$ticket\",\"otp\":\"000000\"}" | grep -q 'Invalid code' || fail "a wrong code was accepted"
+  recovery=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["recoveryCodes"][0])' "$codes")
+  api auth.loginCode "{\"ticket\":\"$ticket\",\"otp\":\"$recovery\"}" | python3 -c 'import json,sys; assert json.load(sys.stdin)["token"]' \
+    || fail "the recovery code did not sign vmuser in"
+  ticket=$(api auth.login "{\"username\":\"vmuser\",\"password\":\"$USER_PASSWORD\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["ticket"])')
+  api_error auth.loginCode "{\"ticket\":\"$ticket\",\"otp\":\"$recovery\"}" | grep -q 'Invalid code' || fail "a recovery code worked twice"
+  api twoFactor.reset "{\"userId\":\"$id\"}" >/dev/null
+  api auth.login "{\"username\":\"vmuser\",\"password\":\"$USER_PASSWORD\"}" | python3 -c 'import json,sys; assert json.load(sys.stdin)["token"]' \
+    || fail "after the reset, the password alone does not sign vmuser in"
+  log "Two-step verification turned on, used, refused and reset"
+}
+
 # grant_vmuser: vmuser may read, write and delete in the mirror's Place, and
 # /root/token-vmuser signs it in.
 grant_vmuser() {
@@ -1216,6 +1248,7 @@ case "$scenario" in
     [[ $(vm_ssh 'stat -c "%G %a" /srv/vm-mirror/new-place') == "hsi-share 2775" ]] \
       || fail "the new Place's folder is $(vm_ssh 'stat -c "%U:%G %a" /srv/vm-mirror/new-place'), expected the share group, setgid and group-writable"
     account_feature
+    twofactor_feature
     files_feature
     smb_feature
     nfs_feature

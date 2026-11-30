@@ -36,12 +36,27 @@ export function useAuth() {
     })
   }
 
-  async function login(username: string, password: string) {
-    const res = await trpc.auth.login.mutate({ username, password })
-    token.value = res.token
+  function signedIn(username: string, newToken: string) {
+    token.value = newToken
     currentUsername.value = username
-    localStorage.setItem('token', res.token)
+    localStorage.setItem('token', newToken)
     localStorage.setItem('username', username)
+  }
+
+  /**
+   * The password. With two-step verification on, nothing is signed in yet:
+   * the ticket goes to loginCode with the code.
+   */
+  async function login(username: string, password: string): Promise<{ ticket: string } | null> {
+    const res = await trpc.auth.login.mutate({ username, password })
+    if ('ticket' in res) return { ticket: res.ticket }
+    signedIn(username, res.token)
+    return null
+  }
+
+  async function loginCode(username: string, ticket: string, otp: string) {
+    const res = await trpc.auth.loginCode.mutate({ ticket, otp })
+    signedIn(username, res.token)
   }
 
   function logout() {
@@ -68,6 +83,7 @@ export function useAuth() {
     mustChangePassword,
     hasCapability,
     login,
+    loginCode,
     logout,
     setToken,
   }
