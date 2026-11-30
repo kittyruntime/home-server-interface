@@ -767,6 +767,10 @@ type searchMsg struct {
 	Path          string `json:"path"`
 	AllowedRoot   string `json:"allowedRoot"`
 	Query         string `json:"query"`
+	// Limit (1 to 500, 500 when unset) and BudgetMs (the walk stops after it,
+	// with what it found) keep a search as you type short.
+	Limit    int `json:"limit"`
+	BudgetMs int `json:"budgetMs"`
 }
 
 type searchResult struct {
@@ -774,6 +778,46 @@ type searchResult struct {
 	Name  string `json:"name"`
 	IsDir bool   `json:"isDir"`
 	Size  int64  `json:"size"`
+}
+
+const maxSearchResults = 500
+
+// searchTree finds the names under root containing query (any case), hidden
+// ones left out, until limit results or the deadline.
+func searchTree(root, query string, limit int, deadline time.Time) []searchResult {
+	if limit <= 0 || limit > maxSearchResults {
+		limit = maxSearchResults
+	}
+	queryLower := strings.ToLower(query)
+	results := []searchResult{}
+	n := 0
+	_ = filepath.Walk(root, func(p string, info os.FileInfo, err error) error {
+		if err != nil {
+			return nil // skip unreadable entries
+		}
+		if n++; n%256 == 0 && !deadline.IsZero() && time.Now().After(deadline) {
+			return filepath.SkipAll
+		}
+		name := info.Name()
+		// skip hidden files/dirs
+		if strings.HasPrefix(name, ".") && p != root {
+			if info.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if p == root {
+			return nil // skip root itself
+		}
+		if strings.Contains(strings.ToLower(name), queryLower) {
+			results = append(results, searchResult{Path: p, Name: name, IsDir: info.IsDir(), Size: info.Size()})
+			if len(results) >= limit {
+				return filepath.SkipAll
+			}
+		}
+		return nil
+	})
+	return results
 }
 
 func handleSearch(nc *nats.Conn, msg *nats.Msg) {
@@ -790,46 +834,11 @@ func handleSearch(nc *nats.Conn, msg *nats.Msg) {
 		replyErr(nc, msg.Reply, fsErr)
 		return
 	}
-
-	queryLower := strings.ToLower(req.Query)
-	var results []searchResult
-	const maxResults = 500
-
-	walkErr := filepath.Walk(req.Path, func(p string, info os.FileInfo, err error) error {
-		if err != nil {
-			return nil // skip unreadable entries
-		}
-		name := info.Name()
-		// skip hidden files/dirs
-		if strings.HasPrefix(name, ".") && p != req.Path {
-			if info.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if p == req.Path {
-			return nil // skip root itself
-		}
-		if strings.Contains(strings.ToLower(name), queryLower) {
-			results = append(results, searchResult{
-				Path:  p,
-				Name:  name,
-				IsDir: info.IsDir(),
-				Size:  info.Size(),
-			})
-			if len(results) >= maxResults {
-				return filepath.SkipAll
-			}
-		}
-		return nil
-	})
-	if walkErr != nil && walkErr != filepath.SkipAll {
-		// non-fatal, return what we have
+	var deadline time.Time
+	if req.BudgetMs > 0 {
+		deadline = time.Now().Add(time.Duration(req.BudgetMs) * time.Millisecond)
 	}
-	if results == nil {
-		results = []searchResult{}
-	}
-	replyOk(nc, msg.Reply, results)
+	replyOk(nc, msg.Reply, searchTree(req.Path, req.Query, req.Limit, deadline))
 }
 
 // ── JetStream task handler ────────────────────────────────────────────────────

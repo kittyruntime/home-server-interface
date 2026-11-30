@@ -35,8 +35,10 @@ import { Toaster } from '@/components/ui/sonner'
 import { maintenance } from '../lib/maintenance'
 import Dock from '../components/desktop/Dock.vue'
 import Launchpad from '../components/desktop/Launchpad.vue'
+import CommandPalette from '../components/CommandPalette.vue'
+import { isTypingTarget, paletteShortcut } from '../lib/command-palette'
 import DesktopShell from '../components/desktop/DesktopShell.vue'
-import { BellIcon, EllipsisIcon, LayoutGridIcon, PlusIcon, TriangleAlertIcon } from '@lucide/vue'
+import { BellIcon, EllipsisIcon, LayoutGridIcon, PlusIcon, SearchIcon, TriangleAlertIcon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -262,9 +264,24 @@ async function handleLogout() {
 
 let updateTimer: ReturnType<typeof setInterval>
 
+// The command palette: Ctrl+K or Cmd+K anywhere (again to close), / when not
+// typing; not over another dialog.
+const paletteOpen = ref(false)
+function onPaletteKey(e: KeyboardEvent) {
+  if (maintenance.kind || !paletteShortcut(e, isTypingTarget(e.target))) return
+  if (paletteOpen.value) {
+    if (e.key !== '/') { e.preventDefault(); paletteOpen.value = false }
+    return
+  }
+  if (document.querySelector('dialog[open]')) return
+  e.preventDefault()
+  paletteOpen.value = true
+}
+
 onMounted(() => {
   raiseToasts()
   window.addEventListener('resize', updateIsMobile)
+  window.addEventListener('keydown', onPaletteKey, true)
   checkUpdateBadge()
   syncPreferences()
   void refreshAssistantStatus()
@@ -275,6 +292,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   window.removeEventListener('resize', updateIsMobile)
+  window.removeEventListener('keydown', onPaletteKey, true)
   clearInterval(updateTimer)
 })
 </script>
@@ -349,6 +367,23 @@ onUnmounted(() => {
             </div>
           </nav>
         </template>
+
+        <!-- Search: the command palette -->
+        <Tooltip v-if="!isMobile">
+          <TooltipTrigger as-child>
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              :aria-label="t('palette.button')"
+              aria-keyshortcuts="Control+K Meta+K /"
+              class="mb-1 rounded-xl text-base-content/70 hover:text-base-content [&_svg:not([class*=size-])]:size-5"
+              @click="paletteOpen = true"
+            >
+              <SearchIcon />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="right">{{ t('palette.button') }}</TooltipContent>
+        </Tooltip>
 
         <!-- Notifications bell -->
         <ActivityPopover v-if="!isMobile" side="right" :tooltip="t('ui.views.DashboardLayout.activity')" @open-page="openActivity">
@@ -477,6 +512,13 @@ onUnmounted(() => {
           </DropdownMenuContent>
         </DropdownMenu>
 
+        <!-- Search: the command palette -->
+        <Button v-if="isMobile" variant="ghost" :aria-label="t('palette.label')"
+          class="h-11 min-w-0 flex-1 rounded-xl text-base-content/70 hover:bg-transparent"
+          @click="paletteOpen = true">
+          <SearchIcon class="size-5" />
+        </Button>
+
         <!-- Notifications bell -->
         <!-- On a phone the bell opens the Activity page itself: a popover there
            would cover the whole screen anyway. -->
@@ -522,5 +564,6 @@ onUnmounted(() => {
     <PlanDialog />
     <JobLogsDialog v-if="isAdmin" />
     <Launchpad v-if="launchpadOpen" @close="launchpadOpen = false" />
+    <CommandPalette v-if="paletteOpen" :apps="allowedApps()" @close="paletteOpen = false" />
   </div>
 </template>

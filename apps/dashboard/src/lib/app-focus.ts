@@ -65,3 +65,13 @@ export const pendingApp = ref<AppRequest | null>(null)
 export function requestApp(app: string, section?: string): void {
   pendingApp.value = { app, section }
 }
+
+// The command palette asks for a section of Storage: the Storage panel opens
+// it when it mounts, or at once when it is open, and clears the request.
+
+export const pendingStorageSection = ref<string | null>(null)
+
+export function focusStorageSection(section: string): void {
+  pendingStorageSection.value = section
+  requestApp('storage')
+}
