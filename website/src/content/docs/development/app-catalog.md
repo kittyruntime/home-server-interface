@@ -16,16 +16,19 @@ within 12 hours (or at once with **Check for new apps** in the App Store). Its
 [CONTRIBUTING.md](https://github.com/kittyruntime/home-server-interface-apps/blob/main/CONTRIBUTING.md)
 is the guide for adding an app.
 
-HSI also ships a copy in `packages/app-catalog`, used when it is offline or has
-never reached the repository, and replaced by the online catalog only when that
-one is newer and its signature checks against the key HSI ships. An online
-catalog never goes back to an older version. An app that needs a newer HSI
-(`minHsiVersion`) or that this HSI cannot read is left out on its own.
+The catalog repository is the only source of the App Store: HSI ships no
+apps. It applies the published catalog only when its signature checks against
+the key HSI ships, and never goes back to an older version. Until it has
+fetched one (a server that has never reached GitHub), the store is empty;
+installing an app needs the network for its image anyway. The last catalog
+fetched is kept on disk, so a restart offline keeps it. An app that needs a
+newer HSI (`minHsiVersion`) or that this HSI cannot read is left out on its own.
 
-The manifest format belongs to HSI (`packages/app-catalog/src/manifest.ts`).
-After changing it, export it again with `pnpm --filter @app/app-catalog schema`
+The manifest format belongs to HSI (`packages/app-catalog/src/manifest.ts`),
+with the index parser and the signing key; that package holds no app. After
+changing the format, export it again with `pnpm --filter @app/app-catalog schema`
 and copy `schema/` to the catalog repository; `pnpm test` fails until the export
-is up to date. The rest of this page describes the format and the bundled copy.
+is up to date. The rest of this page describes the format.
 
 ## Rules
 
@@ -40,18 +43,9 @@ These are permanent; a pull request that breaks one is not merged.
 
 ## Files
 
-An app is two files, named after its `id`:
-
-- `packages/app-catalog/apps/<id>.json`: the manifest;
-- `packages/app-catalog/icons/<id>.svg`: its logo, square, with a `viewBox`
-  and no script.
-
-Then register it:
-
-- import the manifest in `packages/app-catalog/src/index.ts` and add it to
-  `RAW`;
-- add the logo to `ICONS` in `packages/app-catalog/src/icons.ts` (the inline
-  copy the dashboard renders; prefix any internal `id` with the app's id).
+In the catalog repository, an app is two files named after its `id`: its
+manifest in `apps/` and its logo in `icons/` (square, with a `viewBox` and no
+script). Its CONTRIBUTING.md has the details.
 
 ## Manifest
 
@@ -106,11 +100,7 @@ as `{{KEY}}`, so both sides share a generated password:
 
 ## Checks
 
-- `pnpm test` loads every manifest with its schema, and checks that each
-  `apps/<id>.json` is registered under its file name with an icon, and that
-  no icon is left without an app.
-- `scripts/check-catalog-images.sh` reads every pinned image (apps and
-  services) from its registry and checks it exists for `linux/amd64`. The
-  `App catalog` workflow runs it on pull requests that touch the catalog and
-  every week, so an image removed upstream is noticed.
-- Install the app from the store on a test server, open it, then remove it.
+The catalog repository checks every manifest against the schema and every
+pinned image (apps and services) against its registry on each pull request,
+then signs and publishes `catalog.json`. Before proposing an app, install it
+from the store on a test server, open it, then remove it.

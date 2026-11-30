@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The App Store's catalog comes only from the catalog repository
+  (home-server-interface-apps): HSI no longer ships a copy of the apps. Until a
+  server has fetched the signed catalog once, the store says so instead of
+  showing an old list; the last catalog fetched is kept for restarts offline.
+
 ## [1.98.0] - 2026-11-30
 
 ### Added
