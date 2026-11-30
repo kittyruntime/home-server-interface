@@ -527,7 +527,8 @@ backup_cloud_feature() {
   local repo input conf
   log "Cloud backup repository through rclone"
   vm_ssh 'test -x /usr/local/lib/hsi/rclone' || fail "the installer did not install rclone"
-  vm_ssh 'mkdir -p /root/webdav && (setsid /usr/local/lib/hsi/rclone serve webdav /root/webdav --addr 127.0.0.1:8090 >/root/webdav.log 2>&1 < /dev/null &)'
+  vm_ssh 'mkdir -p /root/webdav && systemd-run --quiet --unit=hsi-test-webdav /usr/local/lib/hsi/rclone serve webdav /root/webdav --addr 127.0.0.1:8090' \
+    || fail "could not start the WebDAV server"
   vm_until 30 "the WebDAV server did not start" 'curl -s -o /dev/null http://127.0.0.1:8090/'
   repo=$(python3 -c 'import uuid; print(uuid.uuid4())')
   input="{\"repository\":{\"id\":\"$repo\",\"name\":\"Cloud\",\"type\":\"rclone\",\"provider\":\"other\",\"path\":\"hsi\",\"check\":{\"every\":\"off\",\"hour\":4,\"weekday\":0,\"day\":1,\"subset\":\"5%\"}},\"secrets\":{\"password\":\"\",\"rcloneConfig\":\"[dav]\\ntype = webdav\\nurl = http://127.0.0.1:8090\\nbearer_token_command = id\\n\"}}"
@@ -542,7 +543,7 @@ backup_cloud_feature() {
     || fail "the status does not list the cloud repository"
   apply_plan backup.repository.remove "{\"id\":\"$repo\"}" >/dev/null
   vm_ssh "! test -e '$conf'" || fail "removing the repository left its rclone settings"
-  vm_ssh 'pkill -f "rclone serve webdav" || true'
+  vm_ssh 'systemctl stop hsi-test-webdav || true'
   log "Cloud repository made through rclone, then removed"
 }
 
