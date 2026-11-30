@@ -22,6 +22,13 @@ var cifsCredDir = "/etc/hsi/cifs"
 
 var remoteLookPath = exec.LookPath
 
+// hostEvalSymlinks resolves a path (tests swap it).
+var hostEvalSymlinks = filepath.EvalSymlinks
+
+// reRemoteMountPoint: no comma (mount options), no backslash (fstab's octal
+// escapes), no space: a plain path.
+var reRemoteMountPoint = regexp.MustCompile(`^/(mnt|srv)/[A-Za-z0-9._/-]{1,200}$`)
+
 var (
 	reRemoteServer = regexp.MustCompile(`^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$`)
 	reNfsExport    = regexp.MustCompile(`^/[A-Za-z0-9._+/-]{0,200}$`)
@@ -57,8 +64,10 @@ func systemdEscapePath(p string) string {
 	return b.String()
 }
 
+// credFileFor: one file per mount point, named as systemd names its unit
+// (unique: /mnt/a-b and /mnt/a/b differ).
 func credFileFor(mp string) string {
-	return filepath.Join(cifsCredDir, strings.ReplaceAll(strings.Trim(mp, "/"), "/", "-")+".cred")
+	return filepath.Join(cifsCredDir, systemdEscapePath(mp)+".cred")
 }
 
 // remoteMountPoint: a folder inside /mnt or /srv, not mounted, empty or absent.
@@ -67,8 +76,27 @@ func remoteMountPoint(raw string) (string, *fsError) {
 	if fe != nil {
 		return "", fe
 	}
-	if !(strings.HasPrefix(mp, "/mnt/") || strings.HasPrefix(mp, "/srv/")) {
-		return "", &fsError{Code: "ERR", Message: "mount a remote share in a folder inside /mnt or /srv"}
+	if !reRemoteMountPoint.MatchString(mp) {
+		return "", &fsError{Code: "ERR", Message: "mount a remote share in a folder inside /mnt or /srv, named with letters, digits, . _ - only"}
+	}
+	// No link on the way: mkdir and mount would follow it out of the data area.
+	for p := mp; p != "/"; p = filepath.Dir(p) {
+		if !hostExists(p) {
+			continue
+		}
+		if real, err := hostEvalSymlinks(p); err != nil || real != p {
+			return "", &fsError{Code: "ERR", Message: p + " is a link: choose a real folder"}
+		}
+		break
+	}
+	// A volume of HSI mounts there, offline now: its line is not replaced.
+	lines := splitConf(readFstab())
+	for i := 0; i+1 < len(lines); i++ {
+		if lines[i] == hsiMountMarker+mp {
+			if f := strings.Fields(lines[i+1]); len(f) >= 3 && f[2] != "nfs" && f[2] != "nfs4" && f[2] != "cifs" {
+				return "", &fsError{Code: "EBUSY", Message: "a volume of HSI mounts on " + mp + " (offline now): choose another folder"}
+			}
+		}
 	}
 	for _, l := range strings.Split(hostProcMounts(), "\n") {
 		if f := strings.Fields(l); len(f) >= 2 && f[1] == mp {
@@ -141,23 +169,30 @@ func planRemoteMount(raw json.RawMessage) (*opPlan, *fsError) {
 		}
 		opts = append(opts, "file_mode=0664", "dir_mode=0775", "iocharset=utf8")
 	}
-	opts = append(opts, "_netdev", "nofail", "x-systemd.mount-timeout=30")
+	// A remote server never brings setuid programs or device files here.
+	opts = append(opts, "nosuid", "nodev", "_netdev", "nofail", "x-systemd.mount-timeout=30")
 	if req.Automount {
 		opts = append(opts, "x-systemd.automount", "x-systemd.idle-timeout=600")
 	}
 	optStr := strings.Join(opts, ",")
 	entry := fmt.Sprintf("%s\t%s\t%s\t%s\t0\t0", source, mp, fstype, optStr)
 
+	madeFolder := !hostExists(mp)
 	steps := []planStep{cmdStep(mp, "Create the folder "+mp, []string{"mkdir", "-p", mp})}
+	// The previous credentials of this folder (a retry), put back if the try fails.
+	var before []byte
+	hadBefore := false
 	if cred != "" {
 		content := "username=" + req.Username + "\npassword=" + req.Password + "\n"
 		if req.Domain != "" {
 			content += "domain=" + req.Domain + "\n"
 		}
-		shown := strings.Replace(content, "password="+req.Password, "password=********", 1)
-		before, _ := os.ReadFile(cred)
+		if b, err := hostReadFile(cred); err == nil {
+			before, hadBefore = b, true
+		}
+		// No password in the diff, old or new: it goes to the audit log.
 		steps = append(steps, planStep{Kind: "create", Target: cred, Summary: "Save the SMB user and password for " + source + ", readable by root only",
-			Diff: unifiedDiff(cred, string(before), shown),
+			Diff: unifiedDiff(cred, maskPassword(string(before)), maskPassword(content)),
 			run: func() (string, error) {
 				if err := os.MkdirAll(cifsCredDir, 0o700); err != nil {
 					return "", err
@@ -165,8 +200,31 @@ func planRemoteMount(raw json.RawMessage) (*opPlan, *fsError) {
 				return "", writeFileAtomic(cred, []byte(content), 0o600)
 			}})
 	}
-	// Tried first: a server that cannot be reached leaves fstab untouched.
-	steps = append(steps, cmdStep(mp, "Mount "+source+" on "+mp+" to check it answers", []string{"mount", "-t", fstype, "-o", optStr, source, mp}))
+	// Tried first, once (retry=0 for NFS): a server that cannot be reached, or
+	// refuses, leaves fstab untouched, the folder and the credentials as they were.
+	tryOpts := optStr
+	if req.Kind == "nfs" {
+		tryOpts += ",retry=0"
+	}
+	tryArgv := []string{"mount", "-t", fstype, "-o", tryOpts, source, mp}
+	steps = append(steps, planStep{Kind: "run", Target: mp, Summary: "Mount " + source + " on " + mp + " to check it answers", Command: tryArgv,
+		run: func() (string, error) {
+			out, err := runArgv(tryArgv)
+			if err == nil {
+				return "", nil
+			}
+			if cred != "" {
+				if hadBefore {
+					_ = writeFileAtomic(cred, before, 0o600)
+				} else {
+					_ = os.Remove(cred)
+				}
+			}
+			if madeFolder {
+				_, _ = runArgv([]string{"rmdir", mp})
+			}
+			return "", cmdError{cmdErrMessage(out, err)}
+		}})
 	current := readFstab()
 	fs, err := fstabStep("Mount "+source+" on "+mp+" at every boot"+map[bool]string{true: ", on first access", false: ""}[req.Automount], current, func(conf string) (string, error) {
 		return upsertFstabEntry(conf, mp, source, entry)
@@ -217,7 +275,7 @@ func listRemoteMounts() []remoteMount {
 			if len(parts) == 2 {
 				r.Server, r.Share = parts[0], parts[1]
 			}
-			if b, err := os.ReadFile(credFileFor(f[1])); err == nil {
+			if b, err := hostReadFile(credFileFor(f[1])); err == nil {
 				for _, kv := range strings.Split(string(b), "\n") {
 					if v, ok := strings.CutPrefix(kv, "username="); ok {
 						r.Username = v
@@ -256,14 +314,24 @@ func planRemoteMountRemove(raw json.RawMessage) (*opPlan, *fsError) {
 		source = "//" + m.Server + "/" + m.Share
 	}
 	steps := []planStep{}
+	// Unmounted first (detached if busy, or a dead server, so nothing hangs),
+	// then the automount stopped.
+	if strings.Contains(hostProcMounts(), " "+mp+" ") {
+		steps = append(steps, planStep{Kind: "run", Target: mp, Summary: "Unmount " + mp + " (detached if it is busy)", Command: []string{"umount", mp},
+			run: func() (string, error) {
+				if _, err := runArgv([]string{"umount", mp}); err != nil {
+					if out, err := runArgv([]string{"umount", "-l", mp}); err != nil {
+						return "", cmdError{cmdErrMessage(out, err)}
+					}
+				}
+				return "", nil
+			}})
+	}
 	if m.Automount {
 		unit := systemdEscapePath(mp) + ".automount"
 		s := cmdStep(unit, "Stop mounting "+mp+" on access", []string{"systemctl", "stop", unit})
 		s.OnFailure = "warn"
 		steps = append(steps, s)
-	}
-	if strings.Contains(hostProcMounts(), " "+mp+" ") {
-		steps = append(steps, cmdStep(mp, "Unmount "+mp, []string{"umount", mp}))
 	}
 	current := readFstab()
 	fs, _ := fstabStep("Stop mounting "+source+" on "+mp, current, func(conf string) (string, error) {
@@ -290,4 +358,15 @@ func planRemoteMountRemove(raw json.RawMessage) (*opPlan, *fsError) {
 
 func handleRemoteMounts(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]any{"mounts": listRemoteMounts()})
+}
+
+// maskPassword hides the password line of an SMB credentials file.
+func maskPassword(content string) string {
+	lines := strings.Split(content, "\n")
+	for i, l := range lines {
+		if strings.HasPrefix(l, "password=") {
+			lines[i] = "password=********"
+		}
+	}
+	return strings.Join(lines, "\n")
 }

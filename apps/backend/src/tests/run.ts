@@ -1184,6 +1184,7 @@ async function testAuditTargetForPlans() {
   assert.equal(trpcIndex.extractTarget({ op: 'format', input: { device: 'sdb1', fstype: 'ext4' }, fingerprint: 'x' }), 'sdb1')
   assert.equal(trpcIndex.extractTarget({ op: 'umount', input: { mountpoint: '/mnt/data' } }), '/mnt/data')
   assert.equal(trpcIndex.extractTarget({ path: '/a' }), '/a')
+  assert.equal(trpcIndex.extractTarget({ op: 'mount.remote', input: { kind: 'smb', mountPoint: '/mnt/s', username: 'u' } }), '/mnt/s', 'a remote share is audited by its folder, not its user')
 }
 
 await testAuditTargetForPlans()

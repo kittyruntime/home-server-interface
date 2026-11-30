@@ -106,12 +106,15 @@ const PLAN_INPUTS = {
   'mount.remote': z.object({
     kind: z.enum(['nfs', 'smb']),
     server: z.string().max(253).regex(/^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/),
-    share: z.string().min(1).max(201).regex(/^[A-Za-z0-9._+/$-]+$/),
-    mountPoint: z.string().regex(/^\/(mnt|srv)\/[^\s#]{1,200}$/),
+    share: z.string().min(1).max(201),
+    mountPoint: z.string().regex(/^\/(mnt|srv)\/[A-Za-z0-9._/-]{1,200}$/),
     readOnly: z.boolean().optional(), automount: z.boolean().optional(),
-    username: z.string().max(64).optional(), password: z.string().max(256).optional(), domain: z.string().max(64).optional(),
-  }),
-  'mount.remote.remove': z.object({ mountPoint: z.string().regex(/^\/(mnt|srv)\/[^\s#]{1,200}$/) }),
+    username: z.string().regex(/^[A-Za-z0-9._@-]{1,64}$/).optional(), password: z.string().max(256).regex(/^[^\n\r\0]*$/).optional(),
+    domain: z.string().regex(/^[A-Za-z0-9._@-]{1,64}$/).optional(),
+  }).refine(r => (r.kind === 'nfs'
+    ? /^\/[A-Za-z0-9._+/-]{0,200}$/.test(r.share) && !r.share.split('/').includes('..')
+    : /^[A-Za-z0-9._$-]{1,80}$/.test(r.share) && !!r.username), 'invalid share: an absolute export path for NFS, a share name and a user for SMB'),
+  'mount.remote.remove': z.object({ mountPoint: z.string().regex(/^\/(mnt|srv)\/[A-Za-z0-9._/-]{1,200}$/) }),
   'mount': z.object({
     device:     z.string().regex(reDev),
     // Disallow whitespace and # to prevent fstab field injection

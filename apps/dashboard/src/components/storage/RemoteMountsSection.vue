@@ -29,7 +29,7 @@ function openForm() {
 const SERVER = /^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/
 const valid = computed(() => {
   const f = form.value
-  if (!f || !SERVER.test(f.server) || !/^\/(mnt|srv)\/[^\s#]+$/.test(f.mountPoint)) return false
+  if (!f || !SERVER.test(f.server) || !/^\/(mnt|srv)\/[A-Za-z0-9._/-]+$/.test(f.mountPoint)) return false
   return f.kind === 'nfs' ? /^\/[A-Za-z0-9._+/-]*$/.test(f.share) : /^[A-Za-z0-9._$-]+$/.test(f.share) && /^[A-Za-z0-9._@-]+$/.test(f.username)
 })
 const source = (m: { kind: string; server: string; share: string }) => (m.kind === 'nfs' ? `${m.server}:${m.share}` : `//${m.server}/${m.share}`)

@@ -54,10 +54,10 @@ func TestPlanRemoteMountNfsAutomount(t *testing.T) {
 			}
 		}
 	}
-	opts := "ro,_netdev,nofail,x-systemd.mount-timeout=30,x-systemd.automount,x-systemd.idle-timeout=600"
+	opts := "ro,nosuid,nodev,_netdev,nofail,x-systemd.mount-timeout=30,x-systemd.automount,x-systemd.idle-timeout=600"
 	want := []string{
 		"mkdir -p /mnt/nfs",
-		"mount -t nfs -o " + opts + " 192.168.1.20:/srv/export /mnt/nfs",
+		"mount -t nfs -o " + opts + ",retry=0 192.168.1.20:/srv/export /mnt/nfs",
 		"systemctl daemon-reload",
 		"umount /mnt/nfs",
 		"systemctl start mnt-nfs.automount",
@@ -104,7 +104,7 @@ func TestPlanRemoteMountSmbCredentials(t *testing.T) {
 		t.Errorf("credentials %q %v %v", b, err, st.Mode())
 	}
 	f, _ := os.ReadFile(fstab)
-	if !strings.Contains(string(f), "//nas2.lan/media\t/srv/nas2\tcifs\tcredentials="+cred+",gid=990,file_mode=0664,dir_mode=0775,iocharset=utf8,_netdev,nofail,x-systemd.mount-timeout=30\t0\t0") {
+	if !strings.Contains(string(f), "//nas2.lan/media\t/srv/nas2\tcifs\tcredentials="+cred+",gid=990,file_mode=0664,dir_mode=0775,iocharset=utf8,nosuid,nodev,_netdev,nofail,x-systemd.mount-timeout=30\t0\t0") {
 		t.Errorf("fstab:\n%s", f)
 	}
 }
@@ -158,7 +158,7 @@ func TestPlanRemoteMountRemove(t *testing.T) {
 			}
 		}
 	}
-	if strings.Join(*ran, ";") != "systemctl stop mnt-s.automount;umount /mnt/s;systemctl daemon-reload;rmdir /mnt/s" {
+	if strings.Join(*ran, ";") != "umount /mnt/s;systemctl stop mnt-s.automount;systemctl daemon-reload;rmdir /mnt/s" {
 		t.Errorf("ran %v", *ran)
 	}
 	if b, _ := os.ReadFile(fstab); strings.Contains(string(b), "/mnt/s") {
@@ -169,5 +169,77 @@ func TestPlanRemoteMountRemove(t *testing.T) {
 	}
 	if _, fe := planRemoteMountRemove([]byte(`{"mountPoint":"/srv/data"}`)); fe == nil {
 		t.Error("a mount that is not a remote one of HSI was removed")
+	}
+}
+
+func TestRemoteMountReviewFixes(t *testing.T) {
+	fstab, ran := remoteHost(t)
+	// A comma, a backslash or a space in the folder: refused (options, fstab escapes).
+	for _, mp := range []string{"/mnt/x,sec=none", `/mnt/a\040b`, "/mnt/a b"} {
+		if _, fe := planRemoteMount([]byte(`{"kind":"nfs","server":"h","share":"/x","mountPoint":"` + strings.ReplaceAll(mp, `\`, `\\`) + `"}`)); fe == nil {
+			t.Errorf("accepted the folder %q", mp)
+		}
+	}
+	// Two folders never share a credentials file.
+	if credFileFor("/mnt/a-b") == credFileFor("/mnt/a/b") {
+		t.Error("credentials files collide")
+	}
+	// A link on the way: refused.
+	prevE := hostEvalSymlinks
+	t.Cleanup(func() { hostEvalSymlinks = prevE })
+	hostExists = func(p string) bool { return p == "/srv/dl" || p == "/srv" }
+	hostEvalSymlinks = func(p string) (string, error) {
+		if p == "/srv/dl" {
+			return "/var/spool/cron/crontabs", nil
+		}
+		return p, nil
+	}
+	if _, fe := planRemoteMount([]byte(`{"kind":"nfs","server":"h","share":"/x","mountPoint":"/srv/dl"}`)); fe == nil {
+		t.Error("a folder that is a link was accepted")
+	}
+	hostExists = func(string) bool { return false }
+	// A volume of HSI mounts there (offline now): refused.
+	_ = os.WriteFile(fstab, []byte(hsiMountMarker+"/srv/backup\nUUID=abc\t/srv/backup\text4\tdefaults,nofail\t0\t2\n"), 0o644)
+	if _, fe := planRemoteMount([]byte(`{"kind":"nfs","server":"h","share":"/x","mountPoint":"/srv/backup"}`)); fe == nil {
+		t.Error("a volume's folder was taken")
+	}
+	// The old password never shows; a failed try puts the old file back.
+	cred := credFileFor("/mnt/s")
+	_ = os.MkdirAll(filepath.Dir(cred), 0o700)
+	_ = os.WriteFile(cred, []byte("username=u\npassword=oldsecret\n"), 0o600)
+	p, fe := planRemoteMount([]byte(`{"kind":"smb","server":"h","share":"s","mountPoint":"/mnt/s","username":"u","password":"new"}`))
+	if fe != nil {
+		t.Fatal(fe.Message)
+	}
+	for _, s := range p.Steps {
+		if strings.Contains(s.Diff, "oldsecret") || strings.Contains(s.Diff, "new\n") {
+			t.Errorf("a password shows in the diff:\n%s", s.Diff)
+		}
+	}
+	runArgv = func(argv []string) ([]byte, error) {
+		*ran = append(*ran, strings.Join(argv, " "))
+		if argv[0] == "mount" {
+			return []byte("mount error(13): Permission denied"), os.ErrPermission
+		}
+		return nil, nil
+	}
+	var failed error
+	for _, s := range p.Steps {
+		if _, err := s.run(); err != nil {
+			failed = err
+			break
+		}
+	}
+	if failed == nil {
+		t.Fatal("the failed try was not reported")
+	}
+	if b, _ := os.ReadFile(cred); string(b) != "username=u\npassword=oldsecret\n" {
+		t.Errorf("the credentials file was not put back: %q", b)
+	}
+	if !strings.Contains(strings.Join(*ran, ";"), "rmdir /mnt/s") {
+		t.Errorf("the folder made for it was left: %v", *ran)
+	}
+	if b, _ := os.ReadFile(fstab); strings.Contains(string(b), "/mnt/s") {
+		t.Error("fstab was written after a failed try")
 	}
 }
