@@ -355,7 +355,7 @@ func restoreFromSnapshotThen(mount, parentRel, src, name string, done func()) (s
 		err = unix.Fstat(tfd, &tst)
 		// The folder just made: ours, 0700 and empty. A folder swapped in
 		// meanwhile (even another root-owned one) is refused.
-		if err == nil && (int(tst.Uid) != restoreOwnerUID() || tst.Mode&0o7777 != 0o700 || !emptyDirFd(tfd)) {
+		if err == nil && (!tempFolderOurs(tst, restoreOwnerUID()) || !emptyDirFd(tfd)) {
 			err = errors.New("the temporary folder was replaced")
 		}
 	}
@@ -398,6 +398,14 @@ func restoreFromSnapshotThen(mount, parentRel, src, name string, done func()) (s
 	case <-time.After(restoreWait):
 		return "still copying: " + name + " appears next to the original once done", nil
 	}
+}
+
+// tempFolderOurs: the folder just made, ours and 0700. The setgid bit is
+// inherited from a Place's folder (2775) and allowed; setuid, sticky, other
+// permissions or another owner mean another folder.
+func tempFolderOurs(st unix.Stat_t, uid int) bool {
+	return st.Mode&unix.S_IFMT == unix.S_IFDIR && int(st.Uid) == uid &&
+		st.Mode&0o777 == 0o700 && st.Mode&(unix.S_ISUID|unix.S_ISVTX) == 0
 }
 
 // emptyDirFd: the folder open on fd holds nothing (only . and ..).
