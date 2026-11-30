@@ -63,6 +63,41 @@ type shareDef struct {
 	// when TimeMachineMaxGb > 0.
 	TimeMachine      bool `json:"timeMachine"`
 	TimeMachineMaxGb int  `json:"timeMachineMaxGb"`
+	// ShadowCopyMount: the ZFS mount point holding the share, whose HSI
+	// snapshots clients see as previous versions. Set by the worker.
+	ShadowCopyMount string `json:"-"`
+}
+
+// shadowCopyLines show the HSI snapshots of a ZFS dataset as previous
+// versions. Snapshot names are hsi-<every>-YYYYMMDD-HHMM[SS], in local time:
+// the prefix ends at "-20", the time format starts with it.
+var shadowCopyLines = []string{
+	"shadow:snapdir = .zfs/snapshot",
+	`shadow:snapprefix = ^hsi-\(hourly\|daily\|weekly\|monthly\|manual\)$`,
+	"shadow:delimiter = -20",
+	"shadow:format = -%Y%m%d-%H%M",
+	"shadow:localtime = yes",
+	"shadow:sort = desc",
+}
+
+// withShadowCopies marks the shares that live on a ZFS dataset, when Samba
+// has vfs_shadow_copy2.
+func withShadowCopies(shares []shareDef, mountinfo string, module bool, realpath func(string) (string, error)) []shareDef {
+	out := append([]shareDef(nil), shares...)
+	if !module {
+		return out
+	}
+	for i := range out {
+		real, err := realpath(out[i].Path)
+		if err != nil {
+			continue
+		}
+		mp, fstype, _ := mountEntryOf(mountinfo, real)
+		if fstype == "zfs" && filepath.IsAbs(mp) && !strings.ContainsAny(mp, "\n\r%") {
+			out[i].ShadowCopyMount = mp
+		}
+	}
+	return out
 }
 
 // smbLogPath receives smbd's log, including the authentication and share
@@ -277,6 +312,9 @@ func renderSmbConf(shares []shareDef, settings smbSettings) (string, error) {
 		if s.TimeMachine {
 			vfs = append(vfs, "catia", "fruit", "streams_xattr")
 		}
+		if s.ShadowCopyMount != "" {
+			vfs = append(vfs, "shadow_copy2")
+		}
 		if settings.Audit {
 			vfs = append(vfs, "full_audit")
 		}
@@ -285,6 +323,12 @@ func renderSmbConf(shares []shareDef, settings smbSettings) (string, error) {
 		}
 		if settings.Audit {
 			for _, l := range auditShareLines[1:] {
+				b.WriteString("   " + l + "\n")
+			}
+		}
+		if s.ShadowCopyMount != "" {
+			b.WriteString("   shadow:mountpoint = " + s.ShadowCopyMount + "\n")
+			for _, l := range shadowCopyLines {
 				b.WriteString("   " + l + "\n")
 			}
 		}

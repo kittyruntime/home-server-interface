@@ -1393,6 +1393,35 @@ case "$scenario" in
     vm_ssh 'systemctl start hsi-maintenance.service; zfs list -H -o name -t snapshot tank/media' > /tmp/hsi-snaps.txt || true
     grep -q '@hsi-hourly-' /tmp/hsi-snaps.txt || fail "the hourly maintenance took no scheduled snapshot: $(cat /tmp/hsi-snaps.txt)"
     grep -qF "$snap" /tmp/hsi-snaps.txt || fail "the scheduled pruning deleted the manual snapshot"
+    # Previous versions: the file manager, as the account of the caller (a
+    # Linux account, as every HSI account has), lists the version a snapshot
+    # holds once the file changed, restores it beside the current file, and
+    # lists the folder as the snapshot holds it.
+    vm_ssh 'id vmadmin >/dev/null 2>&1 || useradd -M -s /usr/sbin/nologin vmadmin; install -d -o vmadmin /srv/tank/media/mine && echo first > /srv/tank/media/mine/note.txt && chown vmadmin /srv/tank/media/mine/note.txt' \
+      || fail "could not prepare vmadmin's folder"
+    apply_plan zfs.snapshot.create '{"dataset":"tank/media"}' >/dev/null
+    vm_ssh 'echo second > /srv/tank/media/mine/note.txt'
+    versions=$(api_get fs.versions '{"path":"/srv/tank/media/mine/note.txt"}')
+    python3 -c 'import json,sys; v=json.loads(sys.argv[1])["versions"]; assert len(v)==1 and v[0]["engine"]=="zfs" and v[0]["kind"]=="file" and v[0]["size"]==6, v' "$versions" \
+      || fail "the file manager does not list the one previous version of note.txt: $versions"
+    snapv=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["versions"][0]["snapshot"])' "$versions")
+    restored=$(api fs.versionRestore "{\"path\":\"/srv/tank/media/mine/note.txt\",\"snapshot\":\"$snapv\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])')
+    [[ $(vm_ssh "cat '/srv/tank/media/mine/$restored' /srv/tank/media/mine/note.txt; stat -c %U '/srv/tank/media/mine/$restored'") == $'first\nsecond\nvmadmin' ]] \
+      || fail "the previous version was not restored beside note.txt as vmadmin's $restored"
+    api_get fs.versionLs "{\"path\":\"/srv/tank/media/mine\",\"snapshot\":\"$snapv\"}" | grep -q '"note.txt"' || fail "the folder version does not list note.txt"
+    # Over SMB, a guest share on the dataset shows the snapshots holding
+    # hello.txt (the manual ones and the hourly one) as previous versions.
+    vm_apt_install samba smbclient || fail "could not install Samba"
+    place=$(api place.create '{"name":"Media","path":"/srv/tank/media"}' | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("id") or d["place"]["id"])')
+    apply_plan share.create "{\"placeId\":\"$place\",\"smbName\":\"media\",\"guestOk\":true,\"readOnly\":true}" sharing >/dev/null
+    vm_ssh 'testparm -s /etc/nasui/samba/smb.conf 2>/dev/null' > "$VM_DIR/testparm-shadow.log"
+    for line in "vfs objects = shadow_copy2" "shadow:mountpoint = /srv/tank/media" "shadow:delimiter = -20"; do
+      grep -qF "$line" "$VM_DIR/testparm-shadow.log" || { cat "$VM_DIR/testparm-shadow.log"; fail "the share on tank/media misses: $line"; }
+    done
+    vm_ssh "smbclient //127.0.0.1/media -N -c 'allinfo hello.txt'" > "$VM_DIR/allinfo.log" 2>&1 || true
+    [[ $(grep -c '@GMT-' "$VM_DIR/allinfo.log") -ge 2 ]] || { cat "$VM_DIR/allinfo.log"; fail "SMB shows fewer than two previous versions of hello.txt (manual and hourly)"; }
+    log "Previous versions listed and restored in the file manager, and shown over SMB"
+    apply_plan zfs.snapshot.destroy "{\"snapshot\":\"$snapv\"}" >/dev/null
     apply_plan zfs.snapshot.destroy "{\"snapshot\":\"$snap\"}" >/dev/null
     vm_ssh "! zfs list -t snapshot '$snap' >/dev/null 2>&1" || fail "$snap was not deleted"
     log "Snapshots taken, browsed, restored, rolled back and scheduled through HSI"

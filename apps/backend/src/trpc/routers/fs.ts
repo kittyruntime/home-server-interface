@@ -217,6 +217,51 @@ export const fsRouter = router({
       }
     }),
 
+  // ── previous versions (sync): what the snapshots of the volume hold, read
+  // with the user's own rights; a restore is a copy beside the current file.
+  versions: protectedProcedure
+    .input(z.object({ path: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const p = normalize(input.path)
+      const allowedRoot = await checkPathPerm(ctx, p, 'canRead')
+      const linuxUser = await getLinuxUser(ctx)
+      try {
+        return await requestSync<{ versions: Array<{ snapshot: string; engine: 'zfs' | 'lvm'; created: number; kind: 'file' | 'dir'; size: number; mtime: number }> }>(
+          'root.fs.versions', { path: p, linuxUsername: linuxUser ?? '', allowedRoot: allowedRoot ?? '' }, 60_000)
+      } catch (e: any) {
+        throw mapWorkerError(e)
+      }
+    }),
+
+  versionLs: protectedProcedure
+    .input(z.object({ path: z.string(), snapshot: z.string().min(1).max(512) }))
+    .query(async ({ ctx, input }) => {
+      const p = normalize(input.path)
+      const allowedRoot = await checkPathPerm(ctx, p, 'canRead')
+      const linuxUser = await getLinuxUser(ctx)
+      try {
+        return await requestSync<{ entries: Array<{ name: string; kind: string; size: number; mtime: number }>; truncated: boolean }>(
+          'root.fs.versionLs', { path: p, snapshot: input.snapshot, linuxUsername: linuxUser ?? '', allowedRoot: allowedRoot ?? '' }, 60_000)
+      } catch (e: any) {
+        throw mapWorkerError(e)
+      }
+    }),
+
+  versionRestore: protectedProcedure
+    .input(z.object({ path: z.string(), snapshot: z.string().min(1).max(512) }))
+    .mutation(async ({ ctx, input }) => {
+      const p = normalize(input.path)
+      const allowedRoot = await checkPathPerm(ctx, dirname(p), 'canWrite')
+      await checkPathPerm(ctx, p, 'canRead')
+      const linuxUser = await getLinuxUser(ctx)
+      try {
+        return await requestSync<{ name: string }>(
+          'root.fs.versionRestore', { path: p, snapshot: input.snapshot, linuxUsername: linuxUser ?? '', allowedRoot: allowedRoot ?? '' }, 600_000)
+      } catch (e: any) {
+        throw mapWorkerError(e)
+      }
+    }),
+
   // ── createFileToken (sync): mint a short-lived, path-scoped token for the
   // /files/download URL (img/video/audio src, download links) ─────────────────
   createFileToken: protectedProcedure

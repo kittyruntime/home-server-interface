@@ -34,6 +34,7 @@ import FileListView from './FileListView.vue'
 import FileGridView from './FileGridView.vue'
 import FilePreviewModal from './preview/FilePreviewModal.vue'
 import FilePropertiesModal from './FilePropertiesModal.vue'
+import VersionsModal from './VersionsModal.vue'
 import DisplaySettings from './DisplaySettings.vue'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useFilePrefs } from '../../lib/file-prefs'
@@ -48,7 +49,7 @@ import TrashView from './TrashView.vue'
 import FolderStatusBar from './FolderStatusBar.vue'
 import { headerSort, sortEntries, visibleEntries, type SortField } from '../../lib/file-sort'
 import { isTouchClick } from '../../lib/touch'
-import { ArchiveIcon, BookmarkIcon, ClipboardCopyIcon, ClipboardPasteIcon, CopyIcon, DownloadIcon, EyeIcon, FilePlusIcon, FolderPlusIcon, InfoIcon, KeyRoundIcon, MenuIcon, PackageOpenIcon, PencilIcon, FolderInputIcon, RefreshCwIcon, ScissorsIcon, SearchIcon, Share2Icon, Trash2Icon, TriangleAlertIcon, UploadIcon, XIcon } from '@lucide/vue'
+import { ArchiveIcon, BookmarkIcon, HistoryIcon, ClipboardCopyIcon, ClipboardPasteIcon, CopyIcon, DownloadIcon, EyeIcon, FilePlusIcon, FolderPlusIcon, InfoIcon, KeyRoundIcon, MenuIcon, PackageOpenIcon, PencilIcon, FolderInputIcon, RefreshCwIcon, ScissorsIcon, SearchIcon, Share2Icon, Trash2Icon, TriangleAlertIcon, UploadIcon, XIcon } from '@lucide/vue'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from '@/components/ui/context-menu'
 
 const { t } = useI18n()
@@ -85,6 +86,8 @@ const creatingFile    = ref(false)
 const permDialogPath  = ref<string | null>(null)
 const shareTarget     = ref<{ path: string; name: string } | null>(null)
 const propertiesEntry = ref<Entry | null>(null)
+// The file or folder whose previous versions are shown.
+const versionsOf = ref<{ path: string; kind: 'file' | 'dir' } | null>(null)
 const propertiesPlace = ref<Place | null>(null)
 const activePlaceId   = ref<string | null>(null)
 const dragOver        = ref(false)
@@ -1216,6 +1219,7 @@ watch(pendingFolder, path => {
               <template v-if="selected.size === 1">
                 <ContextMenuSeparator />
                 <ContextMenuItem @select="openPermissions()"><KeyRoundIcon /> {{ t('ui.files.FileBrowserPanel.permissions') }}</ContextMenuItem>
+                <ContextMenuItem @select="versionsOf = { path: selectedEntries[0]!.path, kind: selectedEntries[0]!.type === 'dir' ? 'dir' : 'file' }"><HistoryIcon /> {{ t('files.versions.menu') }}</ContextMenuItem>
                 <ContextMenuItem @select="openProperties()"><InfoIcon /> {{ t('ui.files.FileBrowserPanel.properties') }}<ContextMenuShortcut>Alt+Enter</ContextMenuShortcut></ContextMenuItem>
               </template>
               <ContextMenuSeparator v-if="currentPath" />
@@ -1230,6 +1234,7 @@ watch(pendingFolder, path => {
                 <ClipboardPasteIcon class="text-current" />
                 {{ t('uip.files.FileBrowserPanel.paste', { p0: clipboard.mode === 'cut' ? '(move)' : '' }) }}<ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
               </ContextMenuItem>
+              <ContextMenuItem @select="versionsOf = { path: currentPath!, kind: 'dir' }"><HistoryIcon /> {{ t('files.versions.folderMenu') }}</ContextMenuItem>
               <ContextMenuSeparator />
               <ContextMenuItem @select="refresh()"><RefreshCwIcon /> {{ t('ui.files.FileBrowserPanel.refresh') }}</ContextMenuItem>
             </template>
@@ -1269,6 +1274,13 @@ watch(pendingFolder, path => {
     @close="renamingBookmark = null"
   />
 
+  <VersionsModal
+    v-if="versionsOf"
+    :path="versionsOf.path"
+    :kind="versionsOf.kind"
+    @close="versionsOf = null"
+    @restored="refresh()"
+  />
   <FilePropertiesModal
     v-if="propertiesEntry"
     :entry="propertiesEntry"

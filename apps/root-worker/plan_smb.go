@@ -146,7 +146,8 @@ func smbSyncSteps(req shareSyncReq, obs map[string]string) ([]planStep, *fsError
 	if !hostSmbdInstalled() {
 		return nil, &fsError{Code: "SMBD_MISSING", Message: "samba is not installed"}
 	}
-	conf, err := renderSmbConf(req.Shares, req.Settings)
+	shares := withShadowCopies(req.Shares, versionMountinfo(), smbModuleAvailable(smbBuildInfo(), "shadow_copy2", hostExists), filepath.EvalSymlinks)
+	conf, err := renderSmbConf(shares, req.Settings)
 	if err != nil {
 		return nil, &fsError{Code: "ERR", Message: err.Error()}
 	}
