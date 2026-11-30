@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Storage alerts: an LVM snapshot over 80 % full (critical over 95 %, and once
+  it is invalid), a maintenance run that failed (SMART self-test, RAID
+  consistency check, TRIM, a scrub that could not start), and a remote share
+  mounted at boot that is not mounted (checked from 10 minutes after boot).
+
 ## [1.98.0] - 2026-11-30
 
 ### Added
