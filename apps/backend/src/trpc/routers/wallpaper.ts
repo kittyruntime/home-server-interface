@@ -12,6 +12,10 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
 type WallpaperValue =
   | { kind: 'color'; value: string }
   | { kind: 'image'; ext: string }
+  // A gradient the dashboard draws, by its id.
+  | { kind: 'gradient'; id: string }
+
+const GRADIENT_ID = /^[a-z]{2,20}$/
 
 export const wallpaperRouter = router({
 
@@ -24,6 +28,7 @@ export const wallpaperRouter = router({
     const w = u?.wallpaper as WallpaperValue | null
     if (!w) return { kind: 'none' as const }
     if (w.kind === 'color') return { kind: 'color' as const, value: w.value }
+    if (w.kind === 'gradient') return { kind: 'gradient' as const, id: w.id }
     return { kind: 'image' as const }
   }),
 
@@ -41,6 +46,24 @@ export const wallpaperRouter = router({
       await ctx.prisma.user.update({
         where: { id: ctx.user.userId },
         data: { wallpaper: { kind: 'color', value: input.value } },
+      })
+      return { ok: true }
+    }),
+
+  // ── setGradient (sync) ────────────────────────────────────────────────────
+  setGradient: protectedProcedure
+    .input(z.object({ id: z.string().regex(GRADIENT_ID) }))
+    .mutation(async ({ ctx, input }) => {
+      const u = await ctx.prisma.user.findUnique({
+        where: { id: ctx.user.userId },
+        select: { wallpaper: true },
+      })
+      const prev = u?.wallpaper as WallpaperValue | null
+      if (prev?.kind === 'image') await deleteWallpaperFile(ctx.user.userId, prev.ext)
+
+      await ctx.prisma.user.update({
+        where: { id: ctx.user.userId },
+        data: { wallpaper: { kind: 'gradient', id: input.id } },
       })
       return { ok: true }
     }),

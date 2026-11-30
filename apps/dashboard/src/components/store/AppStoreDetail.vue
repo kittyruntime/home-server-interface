@@ -137,7 +137,7 @@ onMounted(() => (backButton.value?.$el as HTMLElement | undefined)?.focus())
 
     <section v-if="permissions.length" class="mt-8" aria-labelledby="perm-heading">
       <h3 id="perm-heading" class="text-lg font-semibold tracking-tight text-base-content">{{ t('ui.store.AppStoreDetail.permissions') }}</h3>
-      <ul class="mt-3 divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-100">
+      <ul class="frost mt-3 divide-y divide-base-300 overflow-hidden rounded-box">
         <li v-for="p in permissions" :key="`${p.kind}-${p.detail}`" class="flex items-start gap-3 px-4 py-3">
           <span class="grid size-8 shrink-0 place-items-center rounded-field bg-base-200 text-base-content/70">
             <component :is="PERMISSION_ICON[p.kind]" class="size-4" aria-hidden="true" />
@@ -156,7 +156,7 @@ onMounted(() => (backButton.value?.$el as HTMLElement | undefined)?.focus())
 
     <section v-if="links.length" class="mt-8" aria-labelledby="links-heading">
       <h3 id="links-heading" class="text-lg font-semibold tracking-tight text-base-content">{{ t('ui.store.AppStoreDetail.links') }}</h3>
-      <ul class="mt-3 divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-100">
+      <ul class="frost mt-3 divide-y divide-base-300 overflow-hidden rounded-box">
         <li v-for="l in links" :key="l.href">
           <a :href="l.href" target="_blank" rel="noopener noreferrer"
             class="flex items-center gap-3 px-4 py-3 text-sm text-base-content transition-colors hover:bg-base-200 focus-visible:bg-base-200 focus-visible:outline-none">

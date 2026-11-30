@@ -772,7 +772,9 @@ export default {
   },
   store: {
     catalog: {
-      bundled: 'Catalogue de cette version de HSI',
+      none: 'Pas encore de catalogue',
+      emptyTitle: 'L’App Store n’a pas encore d’applications',
+      emptyHint: 'HSI récupère le catalogue signé depuis le dépôt du catalogue au démarrage, puis toutes les 12 heures. Vérifiez que le serveur accède à github.com.',
       online: 'Catalogue mis à jour en ligne le {date}',
       checked: 'vérifié le {date}',
       check: 'Chercher de nouvelles apps',

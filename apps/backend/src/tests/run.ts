@@ -134,16 +134,16 @@ await testVolumeGuardInterval()
 async function testOnlineCatalog() {
   const { readFileSync } = await import('node:fs')
   const crypto = await import('node:crypto')
-  const { CATALOG, BUNDLED_CATALOG_VERSION } = await import('@app/app-catalog')
   const cs = await import('../services/catalog-source')
+  const demo = JSON.parse(readFileSync(new URL('./fixtures/catalog-app.json', import.meta.url), 'utf8'))
+  const { MIN_CATALOG_VERSION: V } = await import('@app/app-catalog')
   const key = crypto.createPrivateKey(readFileSync(new URL('./fixtures/catalog-dev.key', import.meta.url)))
   const index = (version: number, apps: unknown[], schema = 1) => Buffer.from(JSON.stringify({ schema, version, generatedAt: '2026-11-04T12:00:00Z', apps }))
   const sign = (body: Buffer) => crypto.sign(null, body, key).toString('base64')
   const devPub = crypto.createPublicKey(key).export({ type: 'spki', format: 'pem' }).toString()
   const opts = { key: devPub }
   const app = (over: Record<string, unknown> = {}) => {
-    const { icon, ...m } = CATALOG[0]!
-    return { ...m, id: 'demo', name: 'Demo', icon, ...over }
+    return { ...demo, ...over }
   }
 
   // The development key is never trusted outside tests; the shipped key is.
@@ -153,13 +153,16 @@ async function testOnlineCatalog() {
   process.env.HSI_ALLOW_DEV_CATALOG_KEY = '1'
   assert.equal(cs.onlineCatalogTrusted(devPub), true)
   // An index signed with the development key never passes the shipped key.
-  const devSigned = index(BUNDLED_CATALOG_VERSION + 1, [app()])
+  const devSigned = index(V + 1, [app()])
   assert.equal(cs.applyIndex(devSigned, sign(devSigned), 'v1.80.1'), 'the catalog signature does not match')
 
   cs.resetCatalogForTests()
-  const good = index(BUNDLED_CATALOG_VERSION + 1, [app(), app({ id: 'newer', minHsiVersion: '9.0.0' }), app({ id: 'broken', image: 'x:latest' }), app({ id: 'noicon', icon: '<script>' })])
+  const good = index(V + 1, [app(), app({ id: 'newer', minHsiVersion: '9.0.0' }), app({ id: 'broken', image: 'x:latest' }), app({ id: 'noicon', icon: '<script>' })])
+  // HSI ships no apps: none until a signed index applies.
+  assert.equal(cs.catalogState().source, 'none')
+  assert.deepEqual(cs.catalogApps(), [])
   assert.equal(cs.applyIndex(good, sign(Buffer.from('tampered')), 'v1.80.1', opts), 'the catalog signature does not match')
-  assert.equal(cs.catalogState().source, 'bundled')
+  assert.equal(cs.catalogState().source, 'none')
   assert.equal(cs.applyIndex(good, sign(good), 'v1.80.1', opts), null)
   const st = cs.catalogState()
   assert.equal(st.source, 'online')
@@ -167,15 +170,20 @@ async function testOnlineCatalog() {
   assert.deepEqual(st.skipped.map(x => x.id).sort(), ['broken', 'newer', 'noicon'])
 
   // An older index (a replay) never replaces the one in use.
-  const old = index(BUNDLED_CATALOG_VERSION + 1 - 5, [app({ id: 'old' })])
+  const old = index(V, [app({ id: 'old' })])
   assert.equal(cs.applyIndex(old, sign(old), 'v1.80.1', opts), null)
   assert.deepEqual(cs.catalogApps().map(a => a.id), ['demo'])
-  // An index older than the bundled catalog is not used either.
+  // With no catalog yet, a signed index applies from this release's floor
+  // up; an older one (a replay) never does.
   cs.resetCatalogForTests()
   assert.equal(cs.applyIndex(old, sign(old), 'v1.80.1', opts), null)
-  assert.equal(cs.catalogState().source, 'bundled')
+  assert.deepEqual(cs.catalogApps().map(a => a.id), ['old'])
+  cs.resetCatalogForTests()
+  const replay = index(V - 1, [app({ id: 'replayed' })])
+  assert.equal(cs.applyIndex(replay, sign(replay), 'v1.80.1', opts), 'the catalog is older than this HSI release accepts')
+  assert.deepEqual(cs.catalogApps(), [])
   // A newer index format is refused as a whole.
-  const future = index(BUNDLED_CATALOG_VERSION + 9, [app()], 2)
+  const future = index(V + 9, [app()], 2)
   assert.throws(() => cs.applyIndex(future, sign(future), 'v1.80.1', opts), /format 2/)
   cs.resetCatalogForTests()
   delete process.env.HSI_ALLOW_DEV_CATALOG_KEY
@@ -1559,8 +1567,11 @@ await testAppPlanBuilders()
   assert.equal(ap.maskedDiff('/x/compose.yaml', before, before), '', 'an unchanged file has no diff')
 
   assert.ok(!ap.maskSecrets('      APP_SALT: s3cr3t\n', ['APP_SALT']).includes('s3cr3t'), 'manifest secret keys are masked')
-  const { CATALOG } = await import('@app/app-catalog')
-  for (const mf of CATALOG) for (const e of mf.env) if (e.secret) {
+  const { readFileSync: readFixture } = await import('node:fs')
+  const { zAppManifest: zManifest } = await import('@app/app-catalog')
+  const { icon: _icon, ...fixture } = JSON.parse(readFixture(new URL('./fixtures/catalog-app.json', import.meta.url), 'utf8'))
+  const mf = zManifest.parse(fixture)
+  for (const e of mf.env) if (e.secret) {
     assert.ok(!ap.maskSecrets(`      ${e.key}: v4lue\n`, ap.manifestSecretKeys(mf)).includes('v4lue'), `${mf.id}: ${e.key} must be masked`)
   }
 }
@@ -2806,11 +2817,6 @@ await testSharePlans()
   assert.equal(zAppManifest.safeParse({ ...base, source: 'http://example.com' }).success, false, 'source links are HTTPS')
   assert.equal(zAppManifest.safeParse({ ...base, license: '<b>GPL</b>' }).success, false)
   assert.equal(zAppManifest.safeParse({ ...base, postInstall: Array(7).fill('step') }).success, false, 'a few first steps, not a manual')
-  // Every app in the store says what it is licensed under, where its code is,
-  // and what to do once it runs (#26).
-  for (const m of (await import('@app/app-catalog')).CATALOG) {
-    assert.ok(m.license && m.source && m.postInstall.length, `${m.id}: license, source and postInstall are filled`)
-  }
 
   // A failed update puts back the earlier rollback point, whatever step failed.
   const ap = await import('../services/app-plan')
@@ -3384,24 +3390,6 @@ await testTelemetryChannelOptOutAndPayload()
   assert.equal(await caller.read(), 'ok', 'queries stay open')
   m.resetMaintenance()
   assert.equal(await caller.change(), 'done')
-}
-// App Store catalog (#26): every manifest file is in the catalog under its
-// file name, with an icon, so an app added without registering it, or with
-// a stray icon, fails here instead of silently missing from the store.
-{
-  const { CATALOG } = await import('@app/app-catalog')
-  const { readdirSync } = await import('node:fs')
-  const dir = new URL('../../../../packages/app-catalog/', import.meta.url)
-  const files = readdirSync(new URL('apps/', dir)).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort()
-  const icons = readdirSync(new URL('icons/', dir)).filter(f => f.endsWith('.svg')).map(f => f.slice(0, -4)).sort()
-  const ids = CATALOG.map(m => m.id).sort()
-  assert.deepEqual(ids, files, 'every apps/<id>.json is registered in the catalog, under its file name')
-  assert.deepEqual(icons, ids, 'every app has icons/<id>.svg, and every icon an app')
-  for (const m of CATALOG) {
-    assert.ok(/^<svg[\s>]/.test(m.icon.trim()) && m.icon.includes('viewBox'), `${m.id}: the icon is an <svg> with a viewBox`)
-    assert.ok(!/<script|\son[a-z]+=/i.test(m.icon), `${m.id}: the icon carries no script`)
-  }
-  assert.equal(new Set(CATALOG.map(m => m.name.toLowerCase())).size, CATALOG.length, 'app names are unique')
 }
 // Access tokens and the MCP endpoint (#138): a token narrows its user's rights,
 // never reaches tokens, passwords or setup, and every action it makes is

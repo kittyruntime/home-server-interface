@@ -269,7 +269,7 @@ async function deleteUser() {
     <div v-if="isAdmin" class="space-y-3">
       <h4 class="text-2xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('ui.settings.UserDetailPanel.account') }}</h4>
 
-      <Card class="block gap-0 py-0 shadow-none divide-y divide-base-300">
+      <Card class="block gap-0 py-0 divide-y divide-base-300">
         <label class="flex items-center justify-between gap-4 px-4 py-3 cursor-pointer" :class="{ 'opacity-50 cursor-not-allowed': isSelf }">
           <div>
             <p class="text-sm text-base-content">{{ t('ui.settings.UserDetailPanel.admin') }}</p>
@@ -306,7 +306,7 @@ async function deleteUser() {
       <LoadingState v-if="identityLoading" variant="inline" class="text-xs" />
       <p v-else-if="identityError" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ identityError }}</p>
 
-      <Card v-else-if="identity" class="block gap-0 py-0 shadow-none divide-y divide-base-300">
+      <Card v-else-if="identity" class="block gap-0 py-0 divide-y divide-base-300">
         <!-- HSI identity -->
         <div class="flex items-center justify-between gap-4 px-4 py-3">
           <p class="text-sm text-base-content">{{ t('ui.settings.UserDetailPanel.hsiIdentity') }}</p>

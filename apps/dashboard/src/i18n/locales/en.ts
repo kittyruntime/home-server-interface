@@ -771,7 +771,9 @@ export default {
   },
   store: {
     catalog: {
-      bundled: 'Catalog of this HSI release',
+      none: 'No catalog yet',
+      emptyTitle: 'The App Store has no apps yet',
+      emptyHint: 'HSI fetches the signed catalog from the catalog repository at start, then every 12 hours. Check that the server reaches github.com.',
       online: 'Catalog updated online on {date}',
       checked: 'checked {date}',
       check: 'Check for new apps',

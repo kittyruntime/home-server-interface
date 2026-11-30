@@ -130,9 +130,9 @@ const KIND_CLASS: Record<string, string> = { manual: 'bg-base-200 text-base-cont
       <p class="mt-0.5 text-sm text-base-content/70">{{ t('ui.storage.ZfsSnap.subtitle') }}</p>
     </div>
     <LoadingState v-if="loading" variant="block" />
-    <Card v-else-if="!datasets.length" class="block gap-0 py-0 shadow-none px-4 py-8 text-center text-sm text-base-content/70">{{ t('ui.storage.LvmSnap.noTargets') }}</Card>
+    <Card v-else-if="!datasets.length" class="block gap-0 py-0 px-4 py-8 text-center text-sm text-base-content/70">{{ t('ui.storage.LvmSnap.noTargets') }}</Card>
     <template v-else>
-      <Card class="mb-4 block gap-0 py-0 shadow-none p-4">
+      <Card class="mb-4 block gap-0 py-0 p-4">
         <h3 class="text-sm font-semibold text-base-content">{{ t('ui.storage.ZfsSnap.rulesHeading') }}</h3>
         <p class="mt-0.5 text-xs text-base-content/70">{{ t('ui.storage.ZfsSnap.rulesHint') }}</p>
         <p v-if="!draft.length" class="mt-3 text-sm text-base-content/70">{{ t('ui.storage.ZfsSnap.noRules') }}</p>
@@ -163,7 +163,7 @@ const KIND_CLASS: Record<string, string> = { manual: 'bg-base-200 text-base-cont
         </div>
       </Card>
 
-      <Card v-for="g in groups" :key="g.dataset" class="mb-3 block gap-0 py-0 shadow-none">
+      <Card v-for="g in groups" :key="g.dataset" class="mb-3 block gap-0 py-0">
         <div class="flex flex-wrap items-center gap-3 p-4">
           <button type="button" class="flex min-w-0 flex-1 items-center gap-2 text-left" :aria-expanded="!!open[g.dataset]" @click="open[g.dataset] = !open[g.dataset]">
             <ChevronRightIcon class="size-4 shrink-0 text-base-content/60 transition-transform" :class="open[g.dataset] && 'rotate-90'" aria-hidden="true" />

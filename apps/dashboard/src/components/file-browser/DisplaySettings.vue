@@ -20,7 +20,7 @@ function toggleColumn(column: Column, on: boolean) {
 
 <template>
   <div class="space-y-6">
-    <Card class="gap-0 py-0 shadow-none">
+    <Card class="gap-0 py-0">
       <label class="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
         <span class="space-y-0.5">
           <span class="block text-sm font-medium">{{ t('files.display.showHidden') }}</span>

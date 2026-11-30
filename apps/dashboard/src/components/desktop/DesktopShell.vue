@@ -3,7 +3,6 @@ import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useDesktop } from '../../lib/desktop'
 import { shownWindows } from '../../lib/desktop-order'
-import { useWallpaper } from '../../lib/wallpaper'
 import { useBoards } from '../../lib/dashboard-boards'
 import DesktopWindow from './DesktopWindow.vue'
 import DesktopWidgets from './DesktopWidgets.vue'
@@ -16,7 +15,6 @@ import {
 const { t } = useI18n()
 
 const { windows, clampToViewport } = useDesktop()
-const { backgroundStyle } = useWallpaper()
 
 const rootRef = ref<HTMLDivElement | null>(null)
 const bounds = ref({ w: 0, h: 0 })
@@ -59,8 +57,7 @@ function isFocused(id: string): boolean {
     <ContextMenuTrigger as-child>
       <div
         ref="rootRef"
-        class="relative isolate w-full h-full overflow-hidden bg-base-100"
-        :style="backgroundStyle"
+        class="relative isolate w-full h-full overflow-hidden"
       >
         <DesktopWidgets />
 

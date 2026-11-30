@@ -98,7 +98,7 @@ onMounted(load)
     <LoadingState v-if="loading" />
     <ErrorState v-else-if="error" :message="error" :retry-label="t('ui.monitor.AlertsSection.retry')" @retry="load" />
 
-    <Card v-else class="block gap-0 py-0 shadow-none overflow-hidden">
+    <Card v-else class="block gap-0 py-0 overflow-hidden">
       <div class="px-4 py-3 border-b border-base-300 flex items-center justify-between gap-3">
         <span class="text-2xs font-semibold uppercase tracking-caps text-base-content/70">
           {{ t('uip.monitor.AlertsSection.active', { p0: filteredAlerts.length }) }}

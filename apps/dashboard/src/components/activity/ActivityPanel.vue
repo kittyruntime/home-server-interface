@@ -89,7 +89,7 @@ const runningCount = computed(() => activity.items.value.length)
       <div class="mx-auto max-w-3xl">
         <!-- Running -->
         <template v-if="tab === 'running'">
-          <div v-if="activity.items.value.length" class="overflow-hidden rounded-box border border-base-300 bg-base-100">
+          <div v-if="activity.items.value.length" class="frost overflow-hidden rounded-box">
             <ActivityTaskList :items="activity.items.value" />
           </div>
           <div v-else class="flex flex-col items-center gap-1.5 py-12 text-center text-base-content/70">
@@ -100,7 +100,7 @@ const runningCount = computed(() => activity.items.value.length)
         </template>
 
         <!-- Notifications -->
-        <div v-else-if="tab === 'notifications'" class="overflow-hidden rounded-box border border-base-300 bg-base-100">
+        <div v-else-if="tab === 'notifications'" class="frost overflow-hidden rounded-box">
           <NotificationMenu page />
         </div>
 
@@ -109,7 +109,7 @@ const runningCount = computed(() => activity.items.value.length)
           <LoadingState v-if="historyLoading && !historyLoaded" variant="block" />
           <p v-else-if="!history.length" class="py-12 text-center text-sm text-base-content/70">{{ t('activity.historyEmpty') }}</p>
           <template v-else>
-            <ul class="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-100">
+            <ul class="frost divide-y divide-base-300 overflow-hidden rounded-box">
               <li v-for="h in history" :key="h.id" class="flex items-start gap-3 px-4 py-2.5">
                 <CircleCheckIcon v-if="h.status === 'completed'" class="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
                 <CircleSlashIcon v-else-if="h.status === 'cancelled'" class="mt-0.5 size-4 shrink-0 text-base-content/70" aria-hidden="true" />

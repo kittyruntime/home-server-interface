@@ -185,7 +185,7 @@ onUnmounted(() => clearInterval(timer))
         </div>
       </Alert>
 
-      <Card v-for="i in status.interfaces" :key="i.device" class="block gap-0 py-0 shadow-none p-4">
+      <Card v-for="i in status.interfaces" :key="i.device" class="block gap-0 py-0 p-4">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">

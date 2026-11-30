@@ -80,7 +80,7 @@ function backToPassword() {
 </script>
 
 <template>
-  <div class="min-h-dvh flex items-center justify-center bg-base-200 px-4 py-10">
+  <div class="frost-field min-h-dvh flex items-center justify-center px-4 py-10">
     <div :class="['w-full max-w-sm login-card', mounted && 'is-in']">
       <div class="mb-8 flex flex-col items-center text-center">
         <HsiMark class="size-11" />
@@ -90,7 +90,7 @@ function backToPassword() {
 
       <form
         @submit.prevent="handleLogin"
-        class="rounded-box border border-base-300 bg-base-100 p-7"
+        class="frost rounded-box p-7"
       >
         <template v-if="ticket">
           <div class="mb-6">
