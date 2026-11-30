@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.99.0] - 2026-12-01
+
 ### Added
 
 - Previous versions in the file manager: a file's versions from the snapshots
@@ -2674,7 +2676,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.98.0...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.0...HEAD
+[1.99.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.98.0...v1.99.0
 [1.98.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.97.1...v1.98.0
 [1.97.1]: https://github.com/kittyruntime/home-server-interface/compare/v1.97.0...v1.97.1
 [1.97.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.96.0...v1.97.0
