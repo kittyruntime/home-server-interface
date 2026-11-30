@@ -82,6 +82,10 @@ warn()    { echo -e "  ${YELLOW}!${NC}   $*"; }
 die()     { echo -e "\n  ${RED}✗ error:${NC} $*\n" >&2; exit 1; }
 step()    { echo -e "\n${BOLD}${CYAN}▶ $*${NC}"; }
 
+# Downloads retry on any error, an HTTP error included: GitHub's release
+# downloads fail now and then with a status curl does not see as transient.
+CURL_RETRY=(--retry 4 --retry-delay 3 --retry-all-errors)
+
 # install_restic: the backup engine (#15), from the official restic release at
 # a pinned version, checked against a pinned SHA-256. A failure is reported and
 # leaves versioned backups unavailable; the rest of HSI installs normally.
@@ -103,7 +107,7 @@ install_restic() {
   fi
   sum="RESTIC_SHA256_${arch}"; sum="${!sum}"
   tmp="$(mktemp -d)"
-  if ! curl -fsSL --retry 3 -o "$tmp/restic.bz2" "${RESTIC_URL_BASE}/v${RESTIC_VERSION}/restic_${RESTIC_VERSION}_linux_${arch}.bz2"; then
+  if ! curl -fsSL "${CURL_RETRY[@]}" -o "$tmp/restic.bz2" "${RESTIC_URL_BASE}/v${RESTIC_VERSION}/restic_${RESTIC_VERSION}_linux_${arch}.bz2"; then
     rm -rf "$tmp"; warn "Could not download restic ${RESTIC_VERSION}: versioned backups are unavailable until the installer runs again"; return 1
   fi
   if [[ "$(sha256sum "$tmp/restic.bz2" | cut -d' ' -f1)" != "$sum" ]]; then
@@ -113,6 +117,48 @@ install_restic() {
   local owner=(); (( EUID == 0 )) && owner=(-o root -g root)
   if ! { bunzip2 -c "$tmp/restic.bz2" > "$tmp/restic" && install -D -m 0755 "${owner[@]}" "$tmp/restic" "$RESTIC_DEST"; }; then
     rm -rf "$tmp"; warn "Could not unpack or install restic ${RESTIC_VERSION}: versioned backups are unavailable"; return 1
+  fi
+  rm -rf "$tmp"
+}
+
+# install_rclone: lets restic reach cloud storage (Google Drive, Dropbox,
+# OneDrive, B2...), from the official rclone release at a pinned version,
+# checked against a pinned SHA-256. The release is a zip: unzip, or python3
+# when unzip is missing. A failure leaves cloud repositories unavailable.
+RCLONE_VERSION="1.76.0"
+RCLONE_SHA256_amd64="b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7"
+RCLONE_SHA256_arm64="ee169016675e23a69d77240565133ff7dbc9b33d16fa8f7053d4af39f1eaeb78"
+RCLONE_DEST="${RCLONE_DEST:-/usr/local/lib/hsi/rclone}"
+RCLONE_URL_BASE="${RCLONE_URL_BASE:-https://downloads.rclone.org}"
+
+install_rclone() {
+  local arch sum tmp name
+  case "$(uname -m)" in
+    x86_64) arch=amd64 ;;
+    aarch64|arm64) arch=arm64 ;;
+    *) warn "No rclone build for $(uname -m): cloud backup repositories are unavailable"; return 1 ;;
+  esac
+  if [[ -x "$RCLONE_DEST" ]] && "$RCLONE_DEST" version 2>/dev/null | head -1 | grep -qx "rclone v${RCLONE_VERSION}"; then
+    return 0
+  fi
+  sum="RCLONE_SHA256_${arch}"; sum="${!sum}"
+  name="rclone-v${RCLONE_VERSION}-linux-${arch}"
+  tmp="$(mktemp -d)"
+  if ! curl -fsSL --retry 3 -o "$tmp/rclone.zip" "${RCLONE_URL_BASE}/v${RCLONE_VERSION}/${name}.zip"; then
+    rm -rf "$tmp"; warn "Could not download rclone ${RCLONE_VERSION}: cloud backup repositories are unavailable until the installer runs again"; return 1
+  fi
+  if [[ "$(sha256sum "$tmp/rclone.zip" | cut -d' ' -f1)" != "$sum" ]]; then
+    rm -rf "$tmp"; warn "rclone ${RCLONE_VERSION} download does not match its checksum: not installed"; return 1
+  fi
+  if command -v unzip &>/dev/null; then
+    unzip -q -o "$tmp/rclone.zip" "${name}/rclone" -d "$tmp" 2>/dev/null
+  elif command -v python3 &>/dev/null; then
+    python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extract(sys.argv[2], sys.argv[3])' "$tmp/rclone.zip" "${name}/rclone" "$tmp" 2>/dev/null
+  fi
+  # Root-owned so the worker never runs a binary another user could replace.
+  local owner=(); (( EUID == 0 )) && owner=(-o root -g root)
+  if ! { [[ -f "$tmp/${name}/rclone" ]] && install -D -m 0755 "${owner[@]}" "$tmp/${name}/rclone" "$RCLONE_DEST"; }; then
+    rm -rf "$tmp"; warn "Could not unpack rclone ${RCLONE_VERSION} (unzip or python3 is needed): cloud backup repositories are unavailable"; return 1
   fi
   rm -rf "$tmp"
 }
@@ -229,10 +275,10 @@ stage_release() {
     [[ -f "$HSI_RELEASE_ARCHIVE" ]] || die "HSI_RELEASE_ARCHIVE is not a file: $HSI_RELEASE_ARCHIVE"
     cp -- "$HSI_RELEASE_ARCHIVE" "$TARBALL"
     info "Using the archive verified by the worker"
-  elif curl -fsSL "$url/SHA256SUMS" -o "$DL_DIR/SHA256SUMS" 2>/dev/null; then
-    curl -fsSL "$url/SHA256SUMS.sig" -o "$DL_DIR/SHA256SUMS.sig" \
+  elif curl -fsSL "${CURL_RETRY[@]}" "$url/SHA256SUMS" -o "$DL_DIR/SHA256SUMS" 2>/dev/null; then
+    curl -fsSL "${CURL_RETRY[@]}" "$url/SHA256SUMS.sig" -o "$DL_DIR/SHA256SUMS.sig" \
       || die "The release $VERSION has a SHA256SUMS but no SHA256SUMS.sig: refusing it."
-    curl -fsSL --progress-bar "$url/$name" -o "$TARBALL" || die "Download failed: $url/$name"
+    curl -fsSL "${CURL_RETRY[@]}" --progress-bar "$url/$name" -o "$TARBALL" || die "Download failed: $url/$name"
     if ! openssl_can_verify && [[ "$ALLOW_UNSIGNED" == "1" ]]; then
       warn "OpenSSL 3 is missing: installing $VERSION WITHOUT checking its signature (--allow-unsigned)."
       check_release_sums "$DL_DIR" "$name"
@@ -242,7 +288,7 @@ stage_release() {
     fi
   elif [[ "$ALLOW_UNSIGNED" == "1" ]]; then
     warn "The release $VERSION is not signed (no SHA256SUMS): installing it unverified (--allow-unsigned)."
-    curl -fsSL --progress-bar "$url/$name" -o "$TARBALL" || die "Download failed: $url/$name"
+    curl -fsSL "${CURL_RETRY[@]}" --progress-bar "$url/$name" -o "$TARBALL" || die "Download failed: $url/$name"
   else
     die "The release $VERSION has no SHA256SUMS (or it could not be downloaded), so it cannot be verified. Every release this installer accepts is signed: check the version and the network, then re-run (--allow-unsigned would take it unverified)."
   fi
@@ -1446,6 +1492,7 @@ if [[ "$FROM_SOURCE" -eq 1 ]]; then
   install -m 755 "$APP_DIR/apps/root-worker/${APP_NAME}-worker" "/usr/local/bin/${APP_NAME}-worker"
   success "Installed: /usr/local/bin/${APP_NAME}-worker"
   install_restic || true
+  install_rclone || true
 
   step "Building backend"
   run_as "$APP_USER" "cd '$APP_DIR' && pnpm --filter @app/backend build"
@@ -1511,6 +1558,7 @@ else
   ln -sfn "$INSTALL_DIR/current/bin/$RELEASE_WORKER_BIN" "$SYSTEM_WORKER"
   success "Linked: $SYSTEM_WORKER → $INSTALL_DIR/current/bin/$RELEASE_WORKER_BIN"
   install_restic || true
+  install_rclone || true
 
   PRISMA_BIN="$REL_DIR/node_modules/.bin/prisma"
   TSX_BIN="$REL_DIR/node_modules/.bin/tsx"
@@ -1700,7 +1748,7 @@ else
   NATS_ARCH=$(release_arch) || die "No nats-server build for $(uname -m): HSI runs on amd64 and arm64."
   NATS_TMP=$(mktemp -d)
   NATS_DL="https://github.com/nats-io/nats-server/releases/download/${NATS_SERVER_VERSION}/nats-server-${NATS_SERVER_VERSION}-linux-${NATS_ARCH}.tar.gz"
-  curl -fsSL --progress-bar "$NATS_DL" -o "$NATS_TMP/nats.tar.gz" \
+  curl -fsSL "${CURL_RETRY[@]}" --progress-bar "$NATS_DL" -o "$NATS_TMP/nats.tar.gz" \
     || die "Failed to download nats-server"
   tar -xzf "$NATS_TMP/nats.tar.gz" -C "$NATS_TMP" --strip-components=1
   systemctl stop "${APP_NAME}-nats" 2>/dev/null || true
@@ -1814,6 +1862,7 @@ HSI_BACKUP_SECRETS=$APP_CONF_DIR/backup
 HSI_BACKUP_STATE=/var/lib/${APP_NAME}/backup
 HSI_BACKUP_LOCKS=/run/${APP_NAME}/backup
 HSI_RESTIC=$RESTIC_DEST
+HSI_RCLONE=$RCLONE_DEST
 HSI_INSTALL_DIR=$APP_DIR
 HSI_UPDATE_STATE=$UPDATE_STATE
 HSI_WORKER_ENV=$WORKER_ENV

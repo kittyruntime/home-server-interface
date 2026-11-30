@@ -137,6 +137,11 @@ the space it alone holds (the data changed or deleted since).
   hold, first.
 - **Delete** removes a snapshot and frees what it alone held.
 
+Users find the versions of their own files in the file manager (**Previous
+versions**), and an SMB share on a dataset shows the HSI snapshots of that
+dataset as previous versions to its clients (Samba's `vfs_shadow_copy2`, when
+the module is installed). A snapshot named by another tool does not show there.
+
 ## Growing a pool
 
 A pool's page has a **Grow the pool** section:
