@@ -89,12 +89,20 @@ var versionSources = func(mp, fstype, source string) []versionSource {
 
 // versionTarget resolves p (which may no longer exist) to its volume.
 func versionTarget(p, allowedRoot string) (rel string, srcs []versionSource, fe *fsError) {
-	if fe := validateScoped(p, allowedRoot); fe != nil {
-		return "", nil, fe
+	if err := validatePath(p); err != nil {
+		return "", nil, &fsError{Code: "ERR", Message: err.Error()}
 	}
+	// Resolved once: the containment check and the snapshot lookup use the
+	// same path, so a link swapped in between cannot point elsewhere.
 	real, err := resolveExisting(p)
 	if err != nil {
 		return "", nil, mapOsErr(err)
+	}
+	if allowedRoot != "" {
+		root, err := filepath.EvalSymlinks(allowedRoot)
+		if err != nil || (real != root && !strings.HasPrefix(real, root+"/")) {
+			return "", nil, &fsError{Code: "EACCES", Message: "path escapes the allowed root"}
+		}
 	}
 	mp, fstype, source := mountEntryOf(versionMountinfo(), real)
 	if mp == "" {
