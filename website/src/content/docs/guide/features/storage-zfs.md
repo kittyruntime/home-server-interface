@@ -106,6 +106,17 @@ review the plan (the new disk is erased), and ZFS rebuilds the data onto it
 every 5 seconds. Once the cause of read, write or checksum errors is fixed,
 **Clear errors** resets their counts.
 
+## Zvols
+
+Storage > Volumes lists the pool's **zvols**: block devices at
+`/dev/zvol/<pool>/<name>`, for virtual machines or iSCSI, that something else
+formats. **New zvol** creates one inside a dataset, sparse (it takes only what is
+written) or with its whole size reserved. **Grow** makes it larger; HSI never
+shrinks one, as that would cut what lies beyond. **Delete** is refused while it
+is mounted, used as swap, held by another device or open by a program (a running
+virtual machine), or while it has snapshots. Deleting a pool is refused likewise
+while one of its zvols is in use, and the review names the zvols that go with it.
+
 ## Snapshots
 
 Storage > Snapshots lists the snapshots of each dataset, with when it was taken and
