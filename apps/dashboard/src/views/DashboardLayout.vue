@@ -71,7 +71,9 @@ async function checkUpdateBadge() {
   } catch { /* non-critical */ }
 }
 
-// Desktop mode on a wide screen: the wallpaper and the frosted bar.
+// Desktop mode on a wide screen: windows over the wallpaper. In both layouts
+// the wallpaper (or the ambient field) spans the screen and the bars are
+// frosted over it; the classic layout veils it behind the content.
 const onDesktop = computed(() => desktopMode.value && !isMobile.value)
 const { backgroundStyle: wallpaperStyle, current: wallpaper } = useWallpaper()
 const hasWallpaper = computed(() => wallpaper.value.kind !== 'none')
@@ -307,15 +309,16 @@ onUnmounted(() => {
   <!-- Single root wrapper: required so the route <Transition> in App.vue can
        animate this view and its style fallthrough (--ui-dur) merges here. -->
   <div>
-    <!-- In desktop mode the wallpaper spans the whole screen, the dock's bar
-         included: the windows and the bar are frosted over it. -->
+    <!-- The wallpaper spans the whole screen in both layouts: the bars are
+         frosted over it; desktop windows float on it, the classic layout's
+         content sits on a veil of it. -->
     <div
-      :class="['flex h-[100dvh] w-full max-w-full flex-col overflow-hidden sm:flex-row', onDesktop ? (hasWallpaper ? 'bg-base-100' : 'frost-field') : 'bg-base-100']"
-      :style="onDesktop ? wallpaperStyle : undefined"
+      :class="['flex h-[100dvh] w-full max-w-full flex-col overflow-hidden sm:flex-row', hasWallpaper ? 'bg-base-100' : 'frost-field']"
+      :style="wallpaperStyle"
     >
 
       <!-- Sidebar: 64px (desktop only) -->
-      <aside :class="['rail hidden sm:flex flex-col items-center w-16 text-base-content py-4 flex-shrink-0', onDesktop ? 'frost frost-bar' : 'bg-base-100 border-r border-base-300']">
+      <aside class="rail frost frost-bar hidden sm:flex flex-col items-center w-16 text-base-content py-4 flex-shrink-0">
 
         <template v-if="desktopMode && !isMobile">
           <Dock class="flex-1" @open-launchpad="launchpadOpen = true" />
@@ -431,7 +434,7 @@ onUnmounted(() => {
       </aside>
 
       <!-- Main area -->
-      <main :class="['flex min-w-0 flex-1 flex-col overflow-hidden', !onDesktop && 'frost-field']">
+      <main :class="['flex min-w-0 flex-1 flex-col overflow-hidden', !onDesktop && hasWallpaper && 'frost-veil']">
         <!-- Forced password change: this account was created with its password still
            at the value it was seeded with. Not dismissible: the server refuses
            every other mutation until it's changed (see blockIfMustChangePassword
@@ -449,7 +452,7 @@ onUnmounted(() => {
         <DesktopShell v-if="desktopMode && !isMobile" />
         <template v-else>
           <!-- Top bar (hidden for files: FileToolbar acts as the header) -->
-          <header v-if="activeApp !== 'files'" class="h-11 flex items-center justify-between px-4 sm:px-6 border-b flex-shrink-0 bg-base-200">
+          <header v-if="activeApp !== 'files'" class="h-11 flex items-center justify-between px-4 sm:px-6 border-b border-base-content/10 flex-shrink-0">
             <span class="eyebrow">{{ activeAppLabel }}</span>
             <Button
               v-if="activeApp === 'apps' && isAdmin"
@@ -488,7 +491,7 @@ onUnmounted(() => {
       </main>
 
       <!-- Mobile bottom nav -->
-      <nav class="flex sm:hidden w-full flex-shrink-0 items-center h-14 overflow-hidden bg-base-100 border-t border-base-300 px-1 pb-[env(safe-area-inset-bottom)]">
+      <nav class="frost frost-bar frost-edge-top flex sm:hidden w-full flex-shrink-0 items-center h-14 overflow-hidden px-1 pb-[env(safe-area-inset-bottom)]">
 
         <!-- App nav (order mirrors the sidebar; not draggable on mobile) -->
         <div v-for="item in mobilePrimaryItems" :key="item.id" class="relative flex min-w-0 flex-1 justify-center">

@@ -808,8 +808,8 @@ html, body, #app {
    resolves where it is declared, so a pane in a dark area takes the dark
    theme's base, and light-dark() reads that area's color-scheme. */
 :where([data-slot="card"], .frost, .frost-field) {
-  --frost-tint: color-mix(in oklab, var(--color-base-100) 68%, transparent);
-  --frost-blur: blur(22px) saturate(1.7);
+  --frost-tint: color-mix(in oklab, var(--color-base-100) 62%, transparent);
+  --frost-blur: blur(24px) saturate(1.7);
   --frost-rim: color-mix(in oklab, var(--color-base-content) 9%, transparent);
   --frost-light: light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.10));
   --frost-sheen: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.05));
@@ -840,7 +840,7 @@ html, body, #app {
   :is([data-slot="card"], .frost) :is([data-slot="card"], .frost):not(.frost-top) {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    background-color: color-mix(in oklab, var(--color-base-100) 55%, transparent);
+    background-color: color-mix(in oklab, var(--color-base-100) 50%, transparent);
     box-shadow: inset 0 1px 0 0 var(--frost-light);
   }
 
@@ -860,16 +860,37 @@ html, body, #app {
 /* Variants of the pane. A strong pane carries text over a wallpaper (an
    active window, a dialog); a bar is a pane along an edge, without corners
    or drop shadow; a menu floats above the content. */
-.frost.frost-strong { --frost-tint: color-mix(in oklab, var(--color-base-100) 86%, transparent); }
-.frost.frost-soft { --frost-tint: color-mix(in oklab, var(--color-base-100) 76%, transparent); }
+.frost.frost-strong { --frost-tint: color-mix(in oklab, var(--color-base-100) 80%, transparent); }
+.frost.frost-soft { --frost-tint: color-mix(in oklab, var(--color-base-100) 70%, transparent); }
 .frost.frost-bar {
-  --frost-tint: color-mix(in oklab, var(--color-base-100) 62%, transparent);
+  --frost-tint: color-mix(in oklab, var(--color-base-100) 56%, transparent);
   border-width: 0;
-  box-shadow: inset -1px 0 0 0 var(--frost-rim);
+  /* The lit edge faces the content: the right side by default. */
+  box-shadow: var(--frost-edge, inset -1px 0 0 0 var(--frost-rim));
   background-image: none;
 }
+.frost.frost-bar.frost-edge-top { --frost-edge: inset 0 1px 0 0 var(--frost-rim); }
+
+/* The content area over a wallpaper: the wallpaper softened to a quiet,
+   blurred backdrop, so text that is not on a pane stays readable. */
+.frost-veil {
+  position: relative;
+  isolation: isolate;
+}
+/* On a layer behind the content, not on the element itself: an element
+   with a backdrop-filter bounds what the panes inside it can blur. */
+.frost-veil::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: color-mix(in oklab, var(--color-base-100) 48%, transparent);
+  -webkit-backdrop-filter: blur(52px) saturate(1.4);
+  backdrop-filter: blur(52px) saturate(1.4);
+}
 .frost.frost-menu {
-  --frost-tint: color-mix(in oklab, var(--color-base-100) 80%, transparent);
+  --frost-tint: color-mix(in oklab, var(--color-base-100) 74%, transparent);
   --frost-shadow:
     0 2px 4px light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.3)),
     0 18px 40px -16px light-dark(rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.65));
@@ -877,15 +898,15 @@ html, body, #app {
 
 /* A screen of frosted glass over everything (the launchpad). */
 .frost-screen {
-  background-color: color-mix(in oklab, var(--color-base-100) 55%, transparent);
-  -webkit-backdrop-filter: blur(36px) saturate(1.6);
-  backdrop-filter: blur(36px) saturate(1.6);
+  background-color: color-mix(in oklab, var(--color-base-100) 50%, transparent);
+  -webkit-backdrop-filter: blur(40px) saturate(1.6);
+  backdrop-filter: blur(40px) saturate(1.6);
 }
 
 /* Behind a dialog, the page blurs as it dims. */
 dialog.modal:not(.frost-screen) {
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
 }
 
 
@@ -908,7 +929,8 @@ dialog.modal:not(.frost-screen) {
   .frost-field {
     background-image: none;
   }
-  .frost-screen {
+  .frost-screen,
+  .frost-veil::before {
     background-color: var(--color-base-100);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
