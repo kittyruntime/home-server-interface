@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The frosted surfaces are quieter: more opaque (between 72 % and 92 %), with
   a lighter blur, sheen and shadow, and a smaller gap between the panes, the
-  bars, the windows and the veil, so the wallpaper only tints them.
+  bars, the windows and the veil, so the wallpaper only tints them. Menus and
+  popovers are a touch more transparent (85 %).
 
 ## [1.99.1] - 2026-12-01
 
