@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The file name search (in Files and in the search palette) walks each Place
+  with the user's own Linux rights: a folder the account cannot read shows no
+  name, even inside a Place it may read.
+
 ## [1.99.0] - 2026-12-01
 
 ### Added

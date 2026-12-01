@@ -838,7 +838,17 @@ func handleSearch(nc *nats.Conn, msg *nats.Msg) {
 	if req.BudgetMs > 0 {
 		deadline = time.Now().Add(time.Duration(req.BudgetMs) * time.Millisecond)
 	}
-	replyOk(nc, msg.Reply, searchTree(req.Path, req.Query, req.Limit, deadline))
+	// Walked as the user: a folder its Linux account cannot read is skipped,
+	// so no name in it shows, even inside a Place it may read.
+	var results []searchResult
+	if err := withUser(req.LinuxUsername, func() error {
+		results = searchTree(req.Path, req.Query, req.Limit, deadline)
+		return nil
+	}); err != nil {
+		replyErr(nc, msg.Reply, mapOsErr(err))
+		return
+	}
+	replyOk(nc, msg.Reply, results)
 }
 
 // ── JetStream task handler ────────────────────────────────────────────────────
