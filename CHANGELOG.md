@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Inside an app, the solid surfaces of its own layout (the Places column of
+  Files, toolbars, table headers, status bars, side navigation) take the same
+  light frost as the panes, so none stands out as a solid slab over the
+  wallpaper; sticky headers blur what scrolls under them. Form fields stay
+  solid.
+
 ## [1.99.2] - 2026-12-01
 
 ### Changed
