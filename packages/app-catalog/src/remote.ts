@@ -1,4 +1,5 @@
 import { zAppManifest, type AppManifest } from './manifest'
+import { zAppWidgets, type AppWidget } from './widgets'
 
 // The catalog index published by the public catalog repository (#26): one
 // JSON file listing every app with its icon, signed apart. HSI verifies the
@@ -20,6 +21,8 @@ export interface CatalogIndex {
   version: number
   generatedAt: string
   apps: AppManifest[]
+  /** Ready-made widgets of the listed apps, by app id. */
+  widgets: Record<string, AppWidget[]>
   /** Apps left out, with why (shown to administrators). */
   skipped: { id: string; reason: string }[]
 }
@@ -72,5 +75,13 @@ export function parseCatalogIndex(text: string, hsiVersion: string): CatalogInde
     seen.add(parsed.data.id)
     apps.push({ ...parsed.data, icon })
   }
-  return { version: d.version as number, generatedAt: d.generatedAt, apps, skipped }
+  // Widgets of the apps kept; an app's invalid list is dropped on its own.
+  const widgets: Record<string, AppWidget[]> = {}
+  const rawWidgets = d.widgets && typeof d.widgets === 'object' && !Array.isArray(d.widgets) ? d.widgets as Record<string, unknown> : {}
+  for (const id of seen) {
+    if (!Object.hasOwn(rawWidgets, id)) continue
+    const parsed = zAppWidgets.safeParse(rawWidgets[id])
+    if (parsed.success && parsed.data.length) widgets[id] = parsed.data
+  }
+  return { version: d.version as number, generatedAt: d.generatedAt, apps, widgets, skipped }
 }
