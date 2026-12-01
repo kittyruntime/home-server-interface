@@ -514,7 +514,7 @@ export default {
     turnOff: 'Désactiver',
     test: 'Envoyer un test',
     testSent: 'Test envoyé à {n} appareil(s)',
-    hint: 'Ce qu’affiche la cloche, envoyé chiffré par le service push de ce navigateur (Google, Mozilla, Apple ou Microsoft). À activer sur chaque appareil ; se déconnecter d’un appareil ou changer de mot de passe les coupe.',
+    hint: 'Ce qu’affiche la cloche, envoyé chiffré par le service push de ce navigateur. À activer sur chaque appareil ; se déconnecter d’un appareil ou changer de mot de passe les coupe.',
   },
   twoFactor: {
     title: 'Validation en deux étapes',

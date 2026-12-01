@@ -23,7 +23,7 @@ export function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
 
 /** A short name for this device, from the browser's own description. */
 export function deviceLabel(ua: string): string {
-  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : ''
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Win(64|32|NT)/.test(ua) ? 'PC' : /Linux/.test(ua) ? 'Linux' : ''
   const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser'
   return os ? `${browser} on ${os}` : browser
 }
