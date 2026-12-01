@@ -1243,6 +1243,8 @@ func main() {
 		"root.sys.blockdevices":          handleBlockDevices,
 		"root.sys.lvm.info":              handleLvmInfo,
 		"root.sys.smart":                 handleSmartInfo,
+		"root.zfs.userspace":             handleZfsUserspace,
+		"root.fs.quota":                  handleFsQuota,
 		"root.sys.tools":                 handleHostTools,
 		"root.sys.maintenance.get":       handleMaintenanceGet,
 		"root.sys.maintenance.set":       handleMaintenanceSet,

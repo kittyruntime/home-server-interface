@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Quotas per account on a ZFS dataset (Storage > Volumes, a dataset's
+  Quotas): what each account uses there and the most it may (ZFS
+  userquota), enforced by ZFS whether files come through Files, SMB or SFTP.
+  Files shows the account's quota under the listing in place of the free
+  space. A dataset's own quota is set as before, in its settings.
+
 ## [1.99.4] - 2026-12-01
 
 ### Changed
