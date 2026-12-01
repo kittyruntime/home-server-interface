@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Quotas per account on a ZFS dataset (Storage > Volumes, a dataset's
+  Quotas): what each account uses there and the most it may (ZFS
+  userquota), enforced by ZFS whether files come through Files, SMB or SFTP.
+  Files shows the account's quota under the listing in place of the free
+  space. A dataset's own quota is set as before, in its settings.
+
 - Disk standby: on a hard disk's page in Storage, choose after how long it
   spins down when idle (hdparm -S), with its state (spinning or in standby,
   read without waking it). Kept in a udev rule by serial number, so it applies
