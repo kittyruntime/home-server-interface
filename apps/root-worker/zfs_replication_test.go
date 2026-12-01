@@ -119,6 +119,9 @@ func (f *fakeZfs) output(argv []string) (string, error) {
 		return ds + "\n", nil
 	case argv[1] == "snapshot":
 		ds, s, _ := strings.Cut(argv[len(argv)-1], "@")
+		if contains(f.snaps[ds], s) {
+			return "", errors.New("cannot create snapshot '" + ds + "@" + s + "': dataset already exists")
+		}
 		f.snaps[ds] = append(f.snaps[ds], s)
 	case argv[1] == "destroy":
 		ds, s, _ := strings.Cut(argv[len(argv)-1], "@")
@@ -198,6 +201,27 @@ func TestReplicateFullThenIncremental(t *testing.T) {
 	}
 	if len(f.snaps["backup/media"]) != 3 {
 		t.Fatalf("the target keeps %d copies, want 3", len(f.snaps["backup/media"]))
+	}
+}
+
+// Two runs in the same second (Run now twice, a run right after the timer's)
+// never take the same snapshot name.
+func TestReplicateTwiceInTheSameSecond(t *testing.T) {
+	f := &fakeZfs{snaps: map[string][]string{}, exists: map[string]bool{"tank/media": true}}
+	withFakeZfs(t, f)
+	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	replNow = func() time.Time { return at }
+	r := replTestRule()
+	first, err := replicate(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := replicate(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first == second || len(f.snaps["backup/media"]) != 2 {
+		t.Fatalf("first %s, second %s, target %v", first, second, f.snaps["backup/media"])
 	}
 }
 
