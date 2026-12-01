@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Push notifications: in My profile, turn them on for each device; it then
+  gets what the bell shows (alerts, and your own task results) even with HSI
+  closed, through the browser's push service, encrypted. A tap opens the
+  Activity page. Needs HTTPS with a trusted certificate; on an iPhone or iPad,
+  HSI added to the home screen (the dashboard is now installable).
+
 ## [1.99.4] - 2026-12-01
 
 ### Changed

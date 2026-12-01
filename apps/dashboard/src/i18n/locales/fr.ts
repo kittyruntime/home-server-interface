@@ -497,6 +497,21 @@ export default {
       maintenance: 'scrub trim smart vérification',
     },
   },
+  push: {
+    title: 'Notifications sur cet appareil',
+    state: {
+      on: 'Activées : cet appareil reçoit les alertes et les résultats de vos tâches, même HSI fermé.',
+      off: 'Désactivées sur cet appareil.',
+      denied: 'Bloquées par le navigateur : autorisez les notifications pour ce site dans ses réglages.',
+      insecure: 'Nécessite le HTTPS avec un certificat reconnu par ce navigateur (Réglages, Accès sécurisé).',
+      unsupported: 'Ce navigateur ne peut pas recevoir de notifications push. Sur iPhone ou iPad, ajoutez d’abord HSI à l’écran d’accueil.',
+    },
+    turnOn: 'Activer',
+    turnOff: 'Désactiver',
+    test: 'Envoyer un test',
+    testSent: 'Test envoyé à {n} appareil(s)',
+    hint: 'Ce qu’affiche la cloche, envoyé chiffré par le service push de ce navigateur (Google, Mozilla, Apple ou Microsoft). À activer sur chaque appareil.',
+  },
   twoFactor: {
     title: 'Validation en deux étapes',
     off: 'Désactivée : votre mot de passe suffit pour vous connecter.',

@@ -496,6 +496,21 @@ export default {
       maintenance: 'scrub trim smart check',
     },
   },
+  push: {
+    title: 'Notifications on this device',
+    state: {
+      on: 'On: this device gets the alerts and your task results, even with HSI closed.',
+      off: 'Off on this device.',
+      denied: 'Blocked by the browser: allow notifications for this site in its settings.',
+      insecure: 'Needs HTTPS with a certificate this browser trusts (Settings, Secure access).',
+      unsupported: 'This browser cannot receive push notifications. On an iPhone or iPad, add HSI to the home screen first.',
+    },
+    turnOn: 'Turn on',
+    turnOff: 'Turn off',
+    test: 'Send a test',
+    testSent: 'Test sent to {n} device(s)',
+    hint: 'What the bell shows, sent through the push service of this browser (Google, Mozilla, Apple or Microsoft), encrypted. Turn it on on each device.',
+  },
   twoFactor: {
     title: 'Two-step verification',
     off: 'Off: your password alone signs you in.',

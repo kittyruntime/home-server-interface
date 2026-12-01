@@ -29,6 +29,7 @@ model User {
   dashboardBoards DashboardBoard[]
   dashboardWalls  DashboardWall[]
   twoFactor       UserTwoFactor?
+  pushSubscriptions PushSubscription[]
 }
 
 model UserCapability {
