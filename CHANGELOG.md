@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - cross-spawn 7.1.2 in the release runtime (prisma's tooling). The advisory
-  only concerns Windows; HSI runs on Linux.
+  does not affect HSI, which runs on Linux.
 
 ## [1.99.4] - 2026-12-01
 
