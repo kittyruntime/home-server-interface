@@ -221,6 +221,8 @@ export async function recordInApp(data: {
   severity: string; source: string; target: string; message: string; eventType: string; userId?: string; link?: string | null
 }): Promise<void> {
   await prisma.notification.create({ data })
+  // The devices that turned push on get it too, never holding the caller.
+  void import('./web-push').then(m => m.pushNotification(data)).catch(e => log.warn({ err: (e as Error).message }, 'push: delivery failed'))
   // Prune: keep the 200 most recent rows of this scope.
   const scope = pruneScope(data.userId)
   const keep = await prisma.notification.findMany({ where: scope, orderBy: { createdAt: 'desc' }, take: 200, select: { createdAt: true } })

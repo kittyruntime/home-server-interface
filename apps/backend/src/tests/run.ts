@@ -540,6 +540,27 @@ async function testDiffAlerts() {
 
 await testDiffAlerts()
 
+const wp = await import('../services/web-push')
+
+function testWebPush() {
+  // Only the browsers' push services: the server never posts to another host.
+  for (const ok of ['https://fcm.googleapis.com/fcm/send/abc', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/QK', 'https://wns2-par02p.notify.windows.com/w/?token=x']) {
+    assert.equal(wp.pushEndpointAllowed(ok), true, ok)
+  }
+  for (const bad of ['http://fcm.googleapis.com/x', 'https://192.168.1.1/x', 'https://evil.example/fcm.googleapis.com', 'https://fcm.googleapis.com.evil.example/x', 'https://localhost/x', 'not a url', 'https://user@fcm.googleapis.com/x']) {
+    assert.equal(wp.pushEndpointAllowed(bad), false, bad)
+  }
+  // What the phone shows: a short title by kind, the message, where a tap leads.
+  assert.deepEqual(wp.pushPayload({ severity: 'critical', source: 'storage.raid', target: 'md0', message: '1/2 devices active', eventType: 'alert.raised' }),
+    { title: 'Critical alert: md0', body: '1/2 devices active', url: '/?app=activity', tag: 'storage.raid:md0' })
+  assert.equal(wp.pushPayload({ severity: 'warning', source: 's', target: 't', message: 'm', eventType: 'alert.cleared' }).title, 'Resolved: t')
+  assert.deepEqual(wp.pushPayload({ severity: 'info', source: 'fs.copy', target: 'photos', message: '', eventType: 'task.completed', link: '/srv/photos' }),
+    { title: 'Finished: photos', body: 'fs.copy', url: '/?app=activity', tag: 'fs.copy:photos' })
+  assert.equal(wp.pushPayload({ severity: 'warning', source: 'fs.copy', target: 'x', message: 'disk full', eventType: 'task.failed' }).title, 'Failed: x')
+  assert.ok(wp.pushPayload({ severity: 'warning', source: 's', target: 't', message: 'x'.repeat(2000), eventType: 'alert.raised' }).body.length <= 300)
+}
+testWebPush()
+
 const { rankFound } = await import('../services/search-rank')
 
 function testRankFound() {

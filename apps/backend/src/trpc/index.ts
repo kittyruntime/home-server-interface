@@ -34,7 +34,7 @@ export const publicProcedure = t.procedure
 // in and out, the first-run setup.
 export function closedToApiTokens(path: string): boolean {
   return path.startsWith('apiToken.') || path.startsWith('agentAction.') || path.startsWith('assistant.') ||
-    path.startsWith('auth.') || path.startsWith('setup.') || path === 'user.changePassword' || path.startsWith('twoFactor.')
+    path.startsWith('auth.') || path.startsWith('setup.') || path === 'user.changePassword' || path.startsWith('twoFactor.') || path.startsWith('push.')
 }
 
 const isAuthed = t.middleware(({ ctx, path, type, next }) => {
