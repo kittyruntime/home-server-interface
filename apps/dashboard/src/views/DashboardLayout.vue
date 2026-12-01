@@ -10,6 +10,7 @@ import { pendingApp, pendingAppFocus, pendingFolder, pendingPlaceAccess, pending
 import { useSystemNotifications } from '../lib/systemNotifications'
 import { useNotifications } from '../lib/notifications'
 import { trpc } from '../lib/trpc'
+import { disablePush } from '../lib/push'
 import DashboardPanel from '../components/dashboard/DashboardPanel.vue'
 import SidebarNavIcon from '../components/desktop/SidebarNavIcon.vue'
 import { useSidebarNav, orderedIds, reorder, persistOrder, setOrder, resetOrder } from '../lib/sidebar-nav'
@@ -262,6 +263,8 @@ function goToProfile() {
 }
 
 async function handleLogout() {
+  // This device stops getting this account's notifications.
+  await disablePush().catch(() => {})
   // Revoke the token server side; a failure must not keep the user signed in.
   await trpc.auth.logout.mutate().catch(() => {})
   logout()

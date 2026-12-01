@@ -190,6 +190,25 @@ async function testOnlineCatalog() {
 }
 await testOnlineCatalog()
 
+async function testCatalogWidgets() {
+  const { readFileSync } = await import('node:fs')
+  const { parseCatalogIndex } = await import('@app/app-catalog')
+  const demo = JSON.parse(readFileSync(new URL('./fixtures/catalog-app.json', import.meta.url), 'utf8'))
+  const widget = { id: 'sessions', name: 'Demo: sessions', hint: 'Make an API key.', path: '/api/sessions', header: { name: 'X-Api-Key' }, intervalSec: 60,
+    widget: { display: 'number', value: 'count($1)', format: 'number' }, translations: { fr: { name: 'Demo : sessions', hint: 'Cr\u00e9ez une cl\u00e9.' } } }
+  const index = (widgets: unknown) => JSON.stringify({ schema: 1, version: 202612010000, generatedAt: '2026-12-01T00:00:00Z', apps: [demo], widgets })
+  // Kept for an app of the catalog; an unknown app's and an invalid list are dropped, the app stays.
+  let parsed = parseCatalogIndex(index({ demo: [widget], ghost: [widget] }), 'v1.99.0')
+  assert.deepEqual(Object.keys(parsed.widgets), ['demo'])
+  assert.equal(parsed.widgets.demo![0]!.translations!.fr!.name, 'Demo : sessions')
+  parsed = parseCatalogIndex(index({ demo: [{ ...widget, path: 'no-slash' }] }), 'v1.99.0')
+  assert.deepEqual(parsed.widgets, {})
+  assert.equal(parsed.apps.length, 1)
+  // An index without widgets (every one before them) still reads.
+  assert.deepEqual(parseCatalogIndex(index(undefined), 'v1.99.0').widgets, {})
+}
+await testCatalogWidgets()
+
 async function testCurrentAuthorizationWinsOverJwtClaims() {
   const token = signToken('user-1', true, true, ['storage'], false)
   const user = await authenticateSession(`Bearer ${token}`, async () => ({
@@ -521,6 +540,27 @@ async function testDiffAlerts() {
 
 await testDiffAlerts()
 
+const wp = await import('../services/web-push')
+
+function testWebPush() {
+  // Only the browsers' push services: the server never posts to another host.
+  for (const ok of ['https://fcm.googleapis.com/fcm/send/abc', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/QK', 'https://wns2-par02p.notify.windows.com/w/?token=x']) {
+    assert.equal(wp.pushEndpointAllowed(ok), true, ok)
+  }
+  for (const bad of ['http://fcm.googleapis.com/x', 'https://192.168.1.1/x', 'https://evil.example/fcm.googleapis.com', 'https://fcm.googleapis.com.evil.example/x', 'https://localhost/x', 'not a url', 'https://user@fcm.googleapis.com/x']) {
+    assert.equal(wp.pushEndpointAllowed(bad), false, bad)
+  }
+  // What the phone shows: a short title by kind, the message, where a tap leads.
+  assert.deepEqual(wp.pushPayload({ severity: 'critical', source: 'storage.raid', target: 'md0', message: '1/2 devices active', eventType: 'alert.raised' }),
+    { title: 'Critical alert: md0', body: '1/2 devices active', url: '/?app=activity', tag: 'storage.raid:md0' })
+  assert.equal(wp.pushPayload({ severity: 'warning', source: 's', target: 't', message: 'm', eventType: 'alert.cleared' }).title, 'Resolved: t')
+  assert.deepEqual(wp.pushPayload({ severity: 'info', source: 'fs.copy', target: 'photos', message: '', eventType: 'task.completed', link: '/srv/photos' }),
+    { title: 'Finished: photos', body: 'fs.copy', url: '/?app=activity', tag: 'fs.copy:photos' })
+  assert.equal(wp.pushPayload({ severity: 'warning', source: 'fs.copy', target: 'x', message: 'disk full', eventType: 'task.failed' }).title, 'Failed: x')
+  assert.ok(wp.pushPayload({ severity: 'warning', source: 's', target: 't', message: 'x'.repeat(2000), eventType: 'alert.raised' }).body.length <= 300)
+}
+testWebPush()
+
 const { rankFound } = await import('../services/search-rank')
 
 function testRankFound() {
@@ -636,7 +676,8 @@ async function testTwoFactor() {
   delete process.env.HSI_SECRETS_KEY
 }
 await testTwoFactor()
-const { lvmSnapshotAlerts, maintenanceAlerts, remoteMountAlerts } = await import('../services/storage-alerts')
+const storageAlertsModule = await import('../services/storage-alerts')
+const { lvmSnapshotAlerts, maintenanceAlerts, remoteMountAlerts } = storageAlertsModule
 
 function testLvmSnapshotAlerts() {
   const snap = (name: string, usedPct: number, invalid = false) => ({ name, origin: 'vg/data', usedPct, invalid, merging: false })
@@ -679,6 +720,22 @@ function testRemoteMountAlerts() {
   assert.match(out.found[0]!.message, /nas2:\/export is not mounted on \/mnt\/a/)
 }
 testRemoteMountAlerts()
+
+function testReplicationAlerts() {
+  const { replicationAlerts } = storageAlertsModule
+  const rule = (id: string, enabled = true) => ({ id, source: 'tank/media', every: 'daily', enabled, target: { dataset: 'backup/media', host: 'nas2' } })
+  const now = Date.parse('2026-12-10T00:00:00Z')
+  const out = replicationAlerts([rule('a'), rule('b'), rule('c'), rule('d', false), rule('e')], {
+    a: { status: 'error', message: 'connection refused', lastRun: '2026-12-09T23:00:00Z' },
+    b: { status: 'ok', lastRun: '2026-12-09T01:00:00Z', lastSuccess: '2026-12-09T01:00:00Z' },
+    c: { status: 'ok', lastRun: '2026-12-09T01:00:00Z', lastSuccess: '2026-12-01T01:00:00Z' },
+    d: { status: 'error', message: 'x' },
+  }, now)
+  assert.equal(out.authoritative, true)
+  assert.deepEqual(out.found.map(f => f.target), ['replication:a', 'replication:c'])
+  assert.match(out.found[0]!.message, /tank\/media to backup\/media on nas2 failed: connection refused/)
+}
+testReplicationAlerts()
 
 const { readJobLogs } = await import('../services/jobLogs')
 
@@ -1329,7 +1386,7 @@ await testVolumeGuard()
 const sp = await import('../services/storage-plan')
 
 async function testStoragePlanAudit() {
-  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 65 && sp.PLAN_OPS.includes('zfs.key.load') && sp.PLAN_OPS.includes('mount.remote.remove') && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
+  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 69 && sp.PLAN_OPS.includes('zfs.key.load') && sp.PLAN_OPS.includes('zfs.userquota') && sp.PLAN_OPS.includes('disk.spindown') && sp.PLAN_OPS.includes('zfs.replication.save') && sp.PLAN_OPS.includes('mount.remote.remove') && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
   const meta = sp.planAuditMeta('format',
     [{ kind: 'run', target: '/dev/sdb1', summary: 'Create ext4', command: ['mkfs.ext4', '-F', '/dev/sdb1'], destructive: true },
       { kind: 'update', target: '/etc/mdadm/mdadm.conf', summary: 'Add ARRAY', diff: '+ARRAY' }],

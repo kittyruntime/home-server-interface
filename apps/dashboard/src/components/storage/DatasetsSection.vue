@@ -4,6 +4,7 @@ import { useToast } from '../../lib/toast'
 import { applyPlanned } from '../../lib/plan'
 import DatasetDialog from './DatasetDialog.vue'
 import UnlockDialog from './UnlockDialog.vue'
+import UserQuotaDialog from './UserQuotaDialog.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
 import { Card } from '@/components/ui/card'
@@ -39,6 +40,7 @@ const usedBy = (d: ZfsDataset) => {
   return [...v.usedBy.places.map(p => p.name), ...v.usedBy.apps].join(', ')
 }
 const rows = computed(() => [...(zfs.value?.datasets ?? [])].sort((a, b) => a.name.localeCompare(b.name)))
+const quotas = ref<string | null>(null)
 const editing = ref<ZfsDataset | null>(null)
 const toast = useToast()
 
@@ -135,6 +137,7 @@ const isVolume = (d: ZfsDataset) => d.mountPoint.startsWith('/') && (d.canMount 
                 <Button v-else variant="ghost" size="xs" @click="lock(d)">{{ t('storage.crypt.lock') }}</Button>
                 <Button v-if="d.keyKept" variant="ghost" size="xs" @click="forgetKey(d)">{{ t('storage.crypt.forget') }}</Button>
               </template>
+              <Button v-if="isVolume(d)" variant="ghost" size="xs" @click="quotas = d.name">{{ t('storage.userQuota.button') }}</Button>
               <Button variant="ghost" size="xs" @click="editing = d">{{ t('ui.storage.ZfsDataset.edit') }}</Button>
               <Button v-if="d.name.includes('/')" variant="ghost" size="xs" class="text-error" @click="destroy(d)">{{ t('ui.storage.ZfsDataset.delete') }}</Button>
               <!-- A pool's root dataset goes with the pool: the empty slot keeps Edit in line. -->
@@ -145,6 +148,7 @@ const isVolume = (d: ZfsDataset) => d.mountPoint.startsWith('/') && (d.canMount 
       </table>
     </Card>
     <UnlockDialog v-if="unlocking" :name="unlocking.name" :kept="!!unlocking.keyKept" @close="unlocking = null" @done="unlocking = null; void loadZfs()" />
+    <UserQuotaDialog v-if="quotas" :dataset="quotas" @close="quotas = null" />
     <DatasetDialog v-if="editing" mode="edit" :dataset="editing" @close="editing = null" @done="editing = null; void loadZfs()" />
   </div>
 </template>

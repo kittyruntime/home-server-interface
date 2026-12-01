@@ -9,7 +9,7 @@ export function fromLvm(s: LvmSnap): Snap {
   return { name: s.name, dataset: s.origin, short: s.short, created: s.created, used: Math.round((s.size * s.usedPct) / 100), refer: 0,
     type: 'lvm', usedPct: s.usedPct, invalid: s.invalid, merging: !!s.merging }
 }
-export type SnapKind = 'manual' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'other'
+export type SnapKind = 'manual' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'repl' | 'other'
 
 /** Each dataset with its snapshots, newest first, and the space they hold. */
 export function byDataset(snaps: Snap[], datasets: string[]) {
@@ -22,6 +22,8 @@ export function byDataset(snaps: Snap[], datasets: string[]) {
 /** Who took a snapshot: HSI by hand, an HSI schedule, or something else. */
 export function snapKind(short: string): SnapKind {
   // ZFS: hsi-<kind>-...; LVM: <volume>-hsi-<kind>-...
+  // A replication's base: hsi-repl-<rule>-...
+  if (/^hsi-repl-[0-9a-f]{8}-[0-9]/.test(short)) return 'repl'
   const m = /(?:^|-)hsi-(manual|hourly|daily|weekly|monthly)-[0-9]/.exec(short)
   return m ? (m[1] as SnapKind) : 'other'
 }
