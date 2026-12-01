@@ -46,6 +46,16 @@ export default {
     },
   },
   storage: {
+    userQuota: {
+      button: 'Quotas',
+      title: 'Quotas sur {dataset}',
+      hint: 'Le maximum que chaque compte peut utiliser sur ce dataset (userquota ZFS). Les fichiers comptent pour le compte qui les possède. Vide : sans limite.',
+      uses: 'utilise {used}',
+      none: 'aucun',
+      limitFor: 'Quota de {user}, en Gio',
+      apply: 'Appliquer',
+      planTitle: 'Quota de {user} sur {dataset}',
+    },
     standby: {
       title: 'Mise en veille',
       after: 'Mettre en veille après',
@@ -942,6 +952,8 @@ export default {
       items: '{count} élément(s)',
       selected: '{count} sélectionné(s)',
       free: '{free} libres sur {total}',
+      quota: 'Votre quota : {used} sur {limit}',
+      quotaHint: 'Le maximum que votre compte peut utiliser sur ce volume, fixé par un administrateur.',
       used: '{pct} % du disque utilisés',
       volume: 'Sur le disque monté sur {mount}',
       onDisk: 'sur',

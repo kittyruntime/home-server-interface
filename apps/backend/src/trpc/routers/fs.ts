@@ -263,6 +263,22 @@ export const fsRouter = router({
       }
     }),
 
+  // ── quota (sync): the quota that applies to the user in a folder of a ZFS
+  // dataset: the dataset's own, and the account's (userquota@).
+  quota: protectedProcedure
+    .input(z.object({ path: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const p = normalize(input.path)
+      const allowedRoot = await checkPathPerm(ctx, p, 'canRead')
+      const linuxUser = await getLinuxUser(ctx)
+      try {
+        return await requestSync<{ zfs: boolean; dataset?: string; userUsed?: number; userQuota?: number }>(
+          'root.fs.quota', { path: p, linuxUsername: linuxUser ?? '', allowedRoot: allowedRoot ?? '' }, 10_000)
+      } catch (e: any) {
+        throw mapWorkerError(e)
+      }
+    }),
+
   // ── createFileToken (sync): mint a short-lived, path-scoped token for the
   // /files/download URL (img/video/audio src, download links) ─────────────────
   createFileToken: protectedProcedure

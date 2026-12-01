@@ -142,6 +142,15 @@ versions**), and an SMB share on a dataset shows the HSI snapshots of that
 dataset as previous versions to its clients (Samba's `vfs_shadow_copy2`, when
 the module is installed). A snapshot named by another tool does not show there.
 
+## Quotas per account
+
+A dataset's **Quotas** (Storage > Volumes) lists the accounts with what each
+uses on it, and sets the most each may use (`zfs set userquota@<user>`).
+Files count for the account that owns them, whether they came through Files,
+SMB or SFTP, and ZFS refuses a write past the limit. In Files, a folder on that
+dataset shows the account's quota under the listing. The dataset's own quota
+(for everyone together) is set in its settings.
+
 ## Replication
 
 Storage > Snapshots has a **Replication** card: a rule copies a dataset, on a

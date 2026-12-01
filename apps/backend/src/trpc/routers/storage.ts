@@ -206,6 +206,8 @@ const PLAN_INPUTS = {
   'lvm.snapshot.destroy': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/) }),
   'lvm.snapshot.rollback': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/) }),
   'lvm.snapshot.restore': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/), path: zSnapPath.refine(p => p !== '', 'pick a file or a folder') }),
+  // An account's own quota on a dataset, in bytes (0: none).
+  'zfs.userquota': z.object({ dataset: z.string().max(255), user: z.string().regex(/^[a-z_][a-z0-9_-]{0,31}$/), bytes: z.number().int().min(0) }),
   // Standby delay of a hard disk, by serial, in minutes (0: never).
   'disk.spindown': z.object({ serial: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/), minutes: z.union([z.literal(0), z.literal(10), z.literal(20), z.literal(30), z.literal(60), z.literal(120), z.literal(180), z.literal(240), z.literal(300)]) }),
   // A copy of a dataset to another pool here, or to a ZFS server over SSH.
@@ -653,6 +655,9 @@ export const storageRouter = router({
     // one (admins only: it shows the names of every user's files).
     snapshots: storageProcedure.query(async () => requestSync<{ snapshots: ZfsSnap[]; rules: ZfsSnapRule[] }>('root.zfs.snapshots', {}, 30_000)),
     remoteMounts: storageProcedure.query(async () => requestSync<{ mounts: Array<{ kind: 'nfs' | 'smb'; server: string; share: string; mountPoint: string; readOnly: boolean; automount: boolean; mounted: boolean; username?: string }> }>('root.mount.remote.list', {}, 10_000)),
+    // Each account's usage and quota on a dataset.
+    userspace: storageProcedure.input(z.object({ dataset: z.string().max(255) })).query(async ({ input }) =>
+      requestSync<{ users: Array<{ user: string; used: number; quota: number }> }>('root.zfs.userspace', { dataset: input.dataset }, 15_000)),
     // The replications and the outcome of their last run.
     replication: storageProcedure.query(async () => requestSync<{ rules: ZfsReplRule[]; state: Record<string, ZfsReplState> }>('root.zfs.replication.list', {}, 15_000)),
     // Runs a replication now, in the background.

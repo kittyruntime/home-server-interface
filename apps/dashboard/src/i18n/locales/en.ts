@@ -45,6 +45,16 @@ export default {
     },
   },
   storage: {
+    userQuota: {
+      button: 'Quotas',
+      title: 'Quotas on {dataset}',
+      hint: 'The most each account may use on this dataset (ZFS userquota). Files count for the account that owns them. Empty: no limit.',
+      uses: 'uses {used}',
+      none: 'none',
+      limitFor: 'Quota of {user}, in GiB',
+      apply: 'Apply',
+      planTitle: 'Quota of {user} on {dataset}',
+    },
     standby: {
       title: 'Standby',
       after: 'Spin down after',
@@ -941,6 +951,8 @@ export default {
       items: '{count} item(s)',
       selected: '{count} selected',
       free: '{free} free of {total}',
+      quota: 'Your quota: {used} of {limit}',
+      quotaHint: 'The most your account may use on this volume, set by an administrator.',
       used: '{pct}% of the disk used',
       volume: 'On the disk mounted at {mount}',
       onDisk: 'on',

@@ -1527,6 +1527,20 @@ case "$scenario" in
     [[ $(vm_ssh "cat '/srv/tank/media/mine/$restored' /srv/tank/media/mine/note.txt; stat -c %U '/srv/tank/media/mine/$restored'") == $'first\nsecond\nvmadmin' ]] \
       || fail "the previous version was not restored beside note.txt as vmadmin's $restored"
     api_get fs.versionLs "{\"path\":\"/srv/tank/media/mine\",\"snapshot\":\"$snapv\"}" | grep -q '"note.txt"' || fail "the folder version does not list note.txt"
+    # A quota for vmadmin on tank/media: listed, read back by the file
+    # manager, enforced by ZFS (writing stops well before 50 MiB), then removed.
+    # ZFS counts an account's space when a transaction group is written:
+    # zpool sync after each file, so the next write sees the count.
+    apply_plan zfs.userquota '{"dataset":"tank/media","user":"vmadmin","bytes":2097152}' >/dev/null
+    api_get storage.zfs.userspace '{"dataset":"tank/media"}' | python3 -c 'import json,sys; u=[x for x in json.load(sys.stdin)["users"] if x["user"]=="vmadmin"]; assert u and u[0]["quota"]==2097152, u' \
+      || fail "the quota of vmadmin is not listed"
+    api_get fs.quota '{"path":"/srv/tank/media/mine"}' | python3 -c 'import json,sys; q=json.load(sys.stdin); assert q["zfs"] and q["userQuota"]==2097152, q' \
+      || fail "the file manager does not read the quota"
+    vm_ssh 'for i in $(seq 1 50); do runuser -u vmadmin -- dd if=/dev/urandom of=/srv/tank/media/mine/fill-$i bs=1M count=1 status=none conv=fsync 2>/dev/null || exit 0; zpool sync tank; done; exit 1' \
+      || fail "ZFS did not stop vmadmin at its quota"
+    apply_plan zfs.userquota '{"dataset":"tank/media","user":"vmadmin","bytes":0}' >/dev/null
+    vm_ssh 'rm -f /srv/tank/media/mine/fill-* && [ "$(zfs get -H -p -o value userquota@vmadmin tank/media)" = 0 ]' || fail "the quota was not removed"
+    log "A user quota set, read, enforced and removed"
     # Over SMB, a guest share on the dataset shows the snapshots holding
     # hello.txt (the manual ones and the hourly one) as previous versions.
     vm_apt_install samba smbclient || fail "could not install Samba"
