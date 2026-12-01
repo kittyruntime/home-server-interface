@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The wallpaper shows in the classic layout too: it spans the screen, the side
+  bar and the phone's bottom bar are frosted over it, and the content sits on
+  a soft blurred veil of it. It is set in Settings > Appearance as well as from
+  the desktop's menu.
+- The frosted surfaces are a little more transparent and blurred.
+
 ### Fixed
 
 - The file name search (in Files and in the search palette) walks each Place

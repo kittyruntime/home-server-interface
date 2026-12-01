@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Card } from '@/components/ui/card'
 import { CheckIcon } from '@lucide/vue'
 import { ACCENT_COLORS, ACCENT_NAMES, THEMES, type AccentChoice, type Appearance, type Density } from '../lib/appearance'
 import ThemePreview from './ThemePreview.vue'
 import { useAppearance } from '../lib/theme'
+import { useWallpaper } from '../lib/wallpaper'
+import WallpaperPicker from './desktop/WallpaperPicker.vue'
+import { Button } from '@/components/ui/button'
 
 const { t } = useI18n()
 const { appearance, setAppearance, resetAppearance } = useAppearance()
@@ -30,6 +33,10 @@ const RADII: { value: Appearance['radius']; key: string }[] = [
   { value: 3, key: 'round' },
   { value: 4, key: 'pill' },
 ]
+
+// The wallpaper, in both layouts (the desktop's context menu changes it too).
+const { backgroundStyle: wallpaperStyle, current: wallpaper } = useWallpaper()
+const pickingWallpaper = ref(false)
 </script>
 
 <template>
@@ -107,6 +114,20 @@ const RADII: { value: Appearance['radius']; key: string }[] = [
         </div>
       </Card>
     </div>
+
+    <!-- ── Wallpaper ── -->
+    <div class="space-y-2">
+      <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('appearance.wallpaper') }}</h4>
+      <Card class="gap-0 py-0 px-4 py-3 flex flex-row flex-wrap items-center gap-4">
+        <span
+          :class="['block h-14 w-24 shrink-0 rounded-field border border-base-300 bg-cover bg-center', wallpaper.kind === 'none' && 'frost-field']"
+          :style="wallpaperStyle" aria-hidden="true"
+        />
+        <p class="min-w-0 flex-1 text-sm text-base-content/70">{{ t('appearance.wallpaperHint') }}</p>
+        <Button variant="outline" size="sm" @click="pickingWallpaper = true">{{ t('appearance.changeWallpaper') }}</Button>
+      </Card>
+    </div>
+    <WallpaperPicker v-if="pickingWallpaper" @close="pickingWallpaper = false" />
 
     <button type="button" class="btn btn-ghost btn-sm" @click="resetAppearance">{{ t('appearance.reset') }}</button>
   </div>

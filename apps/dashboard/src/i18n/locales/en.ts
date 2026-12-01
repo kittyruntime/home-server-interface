@@ -759,6 +759,9 @@ export default {
     radii: { theme: 'Theme', square: 'Square', slight: 'Slight', round: 'Round', pill: 'Pill' },
     density: 'Density',
     densities: { compact: 'Compact', default: 'Default', roomy: 'Roomy' },
+    wallpaper: 'Wallpaper',
+    wallpaperHint: 'Behind the apps in both layouts: the bars are frosted over it, and the content sits on a veil of it.',
+    changeWallpaper: 'Change wallpaper',
     reset: 'Reset appearance',
   },
   profile: {
