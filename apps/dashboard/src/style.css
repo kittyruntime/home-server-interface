@@ -896,6 +896,22 @@ html, body, #app {
     0 18px 40px -16px light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.55));
 }
 
+/* Inside the content of an app (the classic layout's main area, a desktop
+   window), the solid base surfaces of its own layout (side navigation,
+   toolbars, table headers, status bars, lists) take the same light frost, so
+   no slab stands out against the panes. Form fields stay solid. */
+.frost-context .bg-base-100:not(input, textarea, select, .input, .select, .textarea, .kbd, .checkbox, .toggle, .radio) {
+  background-color: color-mix(in oklab, var(--color-base-100) 72%, transparent);
+}
+.frost-context .bg-base-200:not(input, textarea, select, .input, .select, .textarea, .kbd, .checkbox, .toggle, .radio) {
+  background-color: color-mix(in oklab, var(--color-base-200) 72%, transparent);
+}
+/* A sticky bar over a scrolling list blurs what passes under it. */
+.frost-context :is(.sticky, thead):is(.bg-base-100, .bg-base-200) {
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
 /* A screen of frosted glass over everything (the launchpad). */
 .frost-screen {
   background-color: color-mix(in oklab, var(--color-base-100) 72%, transparent);
@@ -928,6 +944,12 @@ dialog.modal:not(.frost-screen) {
   }
   .frost-field {
     background-image: none;
+  }
+  .frost-context .bg-base-100 { background-color: var(--color-base-100); }
+  .frost-context .bg-base-200 { background-color: var(--color-base-200); }
+  .frost-context :is(.sticky, thead):is(.bg-base-100, .bg-base-200) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   .frost-screen,
   .frost-veil::before {
