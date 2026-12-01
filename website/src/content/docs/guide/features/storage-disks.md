@@ -27,3 +27,18 @@ identity, SMART details, self-tests and its label.
 Below the disks, **Partitions & formatting** lists only the disks nothing uses,
 so nothing in use can be erased from there. See
 [LVM volumes](/home-server-interface/guide/features/storage-lvm/).
+
+## Standby
+
+A hard disk's page has a **Standby** setting: after how long the disk spins
+down when nothing reads or writes it (10 or 20 minutes, half an hour up to
+five hours, or never). A disk in standby is quieter, cooler and uses less
+power; the next access wakes it, which takes a few seconds. The page shows
+whether the disk spins now, read without waking it.
+
+HSI sets the delay with `hdparm -S` and keeps it in
+`/etc/udev/rules.d/69-hsi-spindown.rules`, one line per disk by serial number,
+so it applies again at boot and when the disk is plugged in. The system disk
+and SSDs are left alone. Some USB enclosures ignore the delay. A disk that
+wakes often (a service reading it every few minutes) gains nothing: set it
+to never.

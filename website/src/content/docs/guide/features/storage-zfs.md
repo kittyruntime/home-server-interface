@@ -151,6 +151,30 @@ SMB or SFTP, and ZFS refuses a write past the limit. In Files, a folder on that
 dataset shows the account's quota under the listing. The dataset's own quota
 (for everyone together) is set in its settings.
 
+## Replication
+
+Storage > Snapshots has a **Replication** card: a rule copies a dataset, on a
+schedule (every hour, day or week), to another dataset, either on a pool of
+this server (a USB disk, a second pool) or on another ZFS server over SSH.
+
+- Each run takes a snapshot `hsi-repl-<rule>-<date>` and sends it with
+  `zfs send`: in full the first time, then only what changed since the last
+  copy both sides share. The copy is received with `zfs receive -u`, never
+  mounted. An encrypted dataset is sent raw and stays encrypted with its key.
+- The target keeps the latest copies you choose; the source keeps only its
+  latest, the base of the next run.
+- A target that already exists and shares no copy with the source is refused,
+  never overwritten: rename or delete it to start over. A copy that was changed
+  on the target is set back to the source at the next run.
+- Over SSH, the key lives on this server (its public half in the other
+  server's `authorized_keys`), the server must already be in
+  `/root/.ssh/known_hosts`, and its user must be able to run `zfs receive`
+  (root, or a delegation with `zfs allow`). The connection is checked when you
+  save the rule.
+- **Run now** starts a copy at once. A failed copy, or one that has not
+  succeeded for three periods, raises an alert. Removing a rule keeps the
+  copies made.
+
 ## Growing a pool
 
 A pool's page has a **Grow the pool** section:

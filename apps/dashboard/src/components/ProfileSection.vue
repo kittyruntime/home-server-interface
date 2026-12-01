@@ -3,6 +3,7 @@ import UserAvatar from './UserAvatar.vue'
 import { Card } from '@/components/ui/card'
 import AppearanceSection from './AppearanceSection.vue'
 import TwoFactorCard from './TwoFactorCard.vue'
+import PushCard from './PushCard.vue'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { CheckIcon, ChevronDownIcon } from '@lucide/vue'
@@ -228,6 +229,9 @@ onMounted(async () => {
 
       <!-- ── Two-step verification ── -->
       <TwoFactorCard />
+
+      <!-- ── Push notifications on this device ── -->
+      <PushCard />
 
       <!-- ── Language ── -->
       <div class="space-y-2">
