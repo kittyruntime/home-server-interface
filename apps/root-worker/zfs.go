@@ -68,6 +68,12 @@ type zfsDataset struct {
 	Quota       int64   `json:"quota"`
 	Mounted     bool    `json:"mounted"`
 	Ratio       float64 `json:"ratio"`
+	// Native encryption: the dataset whose key unlocks this one, whether that
+	// key is loaded (available, unavailable), and whether HSI keeps it here.
+	Encrypted      bool   `json:"encrypted"`
+	EncryptionRoot string `json:"encryptionRoot,omitempty"`
+	KeyStatus      string `json:"keyStatus,omitempty"`
+	KeyKept        bool   `json:"keyKept"`
 }
 
 // zfsImportable is a pool found on the disks by zpool import, not imported.
@@ -395,7 +401,8 @@ func parseZpoolImport(out string) []zfsImportable {
 }
 
 // parseZfsList reads `zfs list -Hp -t filesystem -o
-// name,used,available,quota,mountpoint,mounted,compression,compressratio,canmount`.
+// name,used,available,quota,mountpoint,mounted,compression,compressratio,canmount,
+// encryption,keystatus,encryptionroot,keylocation`.
 func parseZfsList(out string) []zfsDataset {
 	var ds []zfsDataset
 	for _, line := range strings.Split(out, "\n") {
@@ -412,8 +419,13 @@ func parseZfsList(out string) []zfsDataset {
 			Name: f[0], Pool: strings.SplitN(f[0], "/", 2)[0], Used: atoi64(f[1]), Avail: atoi64(f[2]), Quota: quota,
 			MountPoint: f[4], Mounted: f[5] == "yes", Compression: f[6], Ratio: ratio, CanMount: "on",
 		})
+		d := &ds[len(ds)-1]
 		if len(f) > 8 {
-			ds[len(ds)-1].CanMount = strings.TrimSpace(f[8])
+			d.CanMount = strings.TrimSpace(f[8])
+		}
+		if len(f) > 12 && f[9] != "off" && f[9] != "-" {
+			d.Encrypted, d.KeyStatus, d.EncryptionRoot = true, f[10], f[11]
+			d.KeyKept = strings.TrimSpace(f[12]) == "file://"+zfsKeyPath(d.EncryptionRoot)
 		}
 	}
 	return ds
@@ -567,7 +579,7 @@ func zfsSnapshot() zfsInfo {
 			}
 		}
 	}
-	if out, err := hostOutput("zfs", "list", "-Hp", "-t", "filesystem", "-o", "name,used,available,quota,mountpoint,mounted,compression,compressratio,canmount"); err == nil {
+	if out, err := hostOutput("zfs", "list", "-Hp", "-t", "filesystem", "-o", "name,used,available,quota,mountpoint,mounted,compression,compressratio,canmount,encryption,keystatus,encryptionroot,keylocation"); err == nil {
 		info.Datasets = parseZfsList(string(out))
 	}
 	if info.Datasets == nil {

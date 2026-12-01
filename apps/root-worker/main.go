@@ -1172,6 +1172,8 @@ func main() {
 	// NATS that no longer starts keeps the worker, and this recovery, from running:
 	// `sudo hsi-worker update rollback` is then the way back.
 	recoverInterrupted()
+	// Encrypted datasets whose key HSI keeps: unlocked and mounted at startup.
+	go loadKeptZfsKeys()
 	// LVM snapshots a stopped worker left mounted for a browse or a copy.
 	cleanupLvmSnapMounts()
 
