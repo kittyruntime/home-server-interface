@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { trpc } from './trpc'
 import { gradientCss } from './wallpaper-gradients'
+import { fittedSize } from './wallpaper-size'
 
 const BASE_URL = import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/trpc$/, '') : ''
 
@@ -68,6 +69,7 @@ export function useWallpaper() {
   }
 
   async function setImage(file: File) {
+    file = await downscaleWallpaper(file)
     const bytes = new Uint8Array(await file.arrayBuffer())
     let binary = ''
     for (let i = 0; i < bytes.length; i += 8192) {
@@ -86,4 +88,29 @@ export function useWallpaper() {
   const current = computed(() => state.value)
 
   return { backgroundStyle, current, setColor, setGradient, setImage, clear }
+}
+
+/**
+ * A large photo, resized to MAX_WALLPAPER_SIDE and re-encoded as WebP before
+ * it is sent: decoding and painting it behind the whole interface is then
+ * cheap. A small image, or one the browser cannot redraw, is kept as is.
+ */
+async function downscaleWallpaper(file: File): Promise<File> {
+  try {
+    const bitmap = await createImageBitmap(file)
+    const { w, h } = fittedSize(bitmap.width, bitmap.height)
+    if (w === bitmap.width && h === bitmap.height && file.size < 1_500_000) {
+      bitmap.close()
+      return file
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, w, h)
+    bitmap.close()
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/webp', 0.85))
+    return blob && blob.size < file.size ? new File([blob], 'wallpaper.webp', { type: 'image/webp' }) : file
+  } catch {
+    return file
+  }
 }

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Faster interface: the frosted cards no longer blur what is behind them (at
+  their opacity it barely showed, and it was redone for every card on every
+  scroll); only the bars, windows, menus and dialogs blur, and the classic
+  layout's veil only over an image wallpaper. The ambient background no longer
+  repaints on scroll, sticky headers no longer blur, and a large wallpaper
+  image is resized (2560 px, WebP) in the browser before it is sent.
+
 ## [1.99.3] - 2026-12-01
 
 ### Changed
