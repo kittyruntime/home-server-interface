@@ -826,8 +826,9 @@ html, body, #app {
     background-color: var(--frost-tint);
     /* The sheen: light caught along the top of the pane, fading downwards. */
     background-image: linear-gradient(180deg, var(--frost-sheen), transparent 38%);
-    -webkit-backdrop-filter: var(--frost-blur);
-    backdrop-filter: var(--frost-blur);
+    /* No backdrop blur on a pane: at this opacity it barely shows, and the
+       browser would redo it for every card on every scroll. Only the few
+       large surfaces blur (.frost-blur, below). */
     border: 1px solid var(--frost-rim);
     box-shadow:
       inset 0 1px 0 0 var(--frost-light),
@@ -838,21 +839,20 @@ html, body, #app {
   /* A pane inside a pane is not frosted again: one blur is clearer than two.
      A dialog or a menu (.frost-top) stays a full pane wherever it opens. */
   :is([data-slot="card"], .frost) :is([data-slot="card"], .frost):not(.frost-top) {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
     background-color: color-mix(in oklab, var(--color-base-100) 72%, transparent);
     box-shadow: inset 0 1px 0 0 var(--frost-light);
   }
 
   /* The field behind the panes: a faint wash of the theme's own colors, so
-     the panes have something to refract. Fixed to the app, not the scroll. */
+     the panes have something to refract. It never scrolls (it is the
+     background of the layout's root), without background-attachment: fixed,
+     which repaints the whole area on every scroll. */
   .frost-field {
     background-color: var(--color-base-200);
     background-image:
       radial-gradient(60rem 40rem at 0% 0%, color-mix(in oklab, var(--color-primary) 12%, transparent), transparent 70%),
       radial-gradient(50rem 36rem at 100% 100%, color-mix(in oklab, var(--color-secondary) 10%, transparent), transparent 70%),
       radial-gradient(40rem 30rem at 85% 10%, color-mix(in oklab, var(--color-accent) 7%, transparent), transparent 70%);
-    background-attachment: fixed;
   }
 }
 
@@ -860,6 +860,12 @@ html, body, #app {
 /* Variants of the pane. A strong pane carries text over a wallpaper (an
    active window, a dialog); a bar is a pane along an edge, without corners
    or drop shadow; a menu floats above the content. */
+/* The surfaces that blur what is behind them: the bars, the windows, the
+   menus and the dialogs. Few and large, so the cost stays low. */
+.frost:is(.frost-bar, .frost-strong, .frost-soft, .frost-menu) {
+  -webkit-backdrop-filter: var(--frost-blur);
+  backdrop-filter: var(--frost-blur);
+}
 .frost.frost-strong { --frost-tint: color-mix(in oklab, var(--color-base-100) 92%, transparent); }
 .frost.frost-soft { --frost-tint: color-mix(in oklab, var(--color-base-100) 88%, transparent); }
 .frost.frost-bar {
@@ -886,6 +892,9 @@ html, body, #app {
   z-index: -1;
   pointer-events: none;
   background-color: color-mix(in oklab, var(--color-base-100) 80%, transparent);
+}
+/* Only an image needs the blur: a color or a gradient is already smooth. */
+.frost-veil.frost-veil-image::before {
   -webkit-backdrop-filter: blur(40px) saturate(1.2);
   backdrop-filter: blur(40px) saturate(1.2);
 }
@@ -906,10 +915,13 @@ html, body, #app {
 .frost-context .bg-base-200:not(input, textarea, select, .input, .select, .textarea, .kbd, .checkbox, .toggle, .radio) {
   background-color: color-mix(in oklab, var(--color-base-200) 72%, transparent);
 }
-/* A sticky bar over a scrolling list blurs what passes under it. */
-.frost-context :is(.sticky, thead):is(.bg-base-100, .bg-base-200) {
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+/* A sticky bar over a scrolling list stays near solid: what passes under it
+   is not blurred (a blur there is redone on every scroll). */
+.frost-context :is(.sticky, thead).bg-base-100 {
+  background-color: color-mix(in oklab, var(--color-base-100) 92%, transparent);
+}
+.frost-context :is(.sticky, thead).bg-base-200 {
+  background-color: color-mix(in oklab, var(--color-base-200) 92%, transparent);
 }
 
 /* A screen of frosted glass over everything (the launchpad). */
@@ -936,6 +948,7 @@ dialog.modal:not(.frost-screen) {
 @media (prefers-reduced-transparency: reduce) {
   [data-slot="card"],
   .frost,
+  .frost:is(.frost-bar, .frost-strong, .frost-soft, .frost-menu),
   :is([data-slot="card"], .frost) :is([data-slot="card"], .frost) {
     background-color: var(--color-base-100);
     background-image: none;
@@ -945,14 +958,13 @@ dialog.modal:not(.frost-screen) {
   .frost-field {
     background-image: none;
   }
-  .frost-context .bg-base-100 { background-color: var(--color-base-100); }
-  .frost-context .bg-base-200 { background-color: var(--color-base-200); }
-  .frost-context :is(.sticky, thead):is(.bg-base-100, .bg-base-200) {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
+  .frost-context .bg-base-100,
+  .frost-context :is(.sticky, thead).bg-base-100 { background-color: var(--color-base-100); }
+  .frost-context .bg-base-200,
+  .frost-context :is(.sticky, thead).bg-base-200 { background-color: var(--color-base-200); }
   .frost-screen,
-  .frost-veil::before {
+  .frost-veil::before,
+  .frost-veil.frost-veil-image::before {
     background-color: var(--color-base-100);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
