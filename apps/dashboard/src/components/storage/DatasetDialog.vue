@@ -21,16 +21,26 @@ const parent = ref(props.parents?.[0] ?? '')
 const leaf = ref('')
 const quotaGB = ref<number | ''>(props.dataset?.quota ? Math.round(props.dataset.quota / GB) : '')
 const compression = ref<string>(props.mode === 'create' ? 'inherit' : (props.dataset?.compression ?? 'lz4'))
+// Encryption, at creation only: a passphrase typed twice, its key kept here or not.
+const encrypt = ref(false)
+const passphrase = ref('')
+const confirm = ref('')
+const keepKey = ref(false)
+const passError = computed(() => !encrypt.value ? ''
+  : passphrase.value.length > 0 && passphrase.value.length < 8 ? t('storage.crypt.tooShort')
+  : confirm.value && confirm.value !== passphrase.value ? t('storage.crypt.mismatch') : '')
 
 const fullName = computed(() => props.mode === 'create' ? `${parent.value}/${leaf.value}` : props.dataset!.name)
 const leafError = computed(() => leaf.value && (!/^[A-Za-z0-9_.:-]{1,64}$/.test(leaf.value) || leaf.value === '.' || leaf.value === '..') ? t('ui.storage.ZfsDataset.badName') : '')
-const ready = computed(() => props.mode === 'edit' || (!!parent.value && !!leaf.value && !leafError.value))
+const ready = computed(() => props.mode === 'edit' || (!!parent.value && !!leaf.value && !leafError.value
+  && (!encrypt.value || (passphrase.value.length >= 8 && confirm.value === passphrase.value))))
 const quota = computed(() => (quotaGB.value === '' || quotaGB.value <= 0 ? 0 : Math.round(Number(quotaGB.value) * GB)))
 
 async function submit() {
   try {
     if (props.mode === 'create') {
-      await applyPlanned('zfs.dataset.create', { name: fullName.value, quota: quota.value, compression: compression.value }, {
+      const crypt = encrypt.value ? { passphrase: passphrase.value, keepKey: keepKey.value } : {}
+      await applyPlanned('zfs.dataset.create', { name: fullName.value, quota: quota.value, compression: compression.value, ...crypt }, {
         title: t('ui.storage.ZfsDataset.createTitle', { name: fullName.value }), actionLabel: t('ui.storage.ZfsDataset.create'),
       })
       toast.success(t('ui.storage.ZfsDataset.created', { name: fullName.value }))
@@ -84,6 +94,29 @@ async function submit() {
           <NativeSelectOption value="off">{{ t('ui.storage.ZfsCreate.off') }}</NativeSelectOption>
         </NativeSelect>
       </label>
+      <div v-if="mode === 'create'" class="space-y-3 rounded-field border border-base-300 p-3">
+        <label class="flex items-center gap-2 text-sm font-medium">
+          <input v-model="encrypt" type="checkbox" class="checkbox checkbox-sm">
+          {{ t('storage.crypt.encrypt') }}
+        </label>
+        <template v-if="encrypt">
+          <p class="text-xs text-base-content/70">{{ t('storage.crypt.encryptHint') }}</p>
+          <label class="block">
+            <span class="text-sm font-medium">{{ t('storage.crypt.passphrase') }}</span>
+            <Input v-model="passphrase" type="password" autocomplete="new-password" maxlength="512" class="mt-1" />
+          </label>
+          <label class="block">
+            <span class="text-sm font-medium">{{ t('storage.crypt.confirm') }}</span>
+            <Input v-model="confirm" type="password" autocomplete="new-password" maxlength="512" class="mt-1" :aria-invalid="!!passError" />
+            <span v-if="passError" class="mt-1 block text-xs text-error">{{ passError }}</span>
+          </label>
+          <label class="flex items-start gap-2 text-sm">
+            <input v-model="keepKey" type="checkbox" class="checkbox checkbox-sm mt-0.5">
+            <span>{{ t('storage.crypt.keep') }}<span class="mt-0.5 block text-xs text-base-content/70">{{ t('storage.crypt.keepHint') }}</span></span>
+          </label>
+          <p class="text-xs text-warning">{{ t('storage.crypt.lost') }}</p>
+        </template>
+      </div>
       <div class="flex gap-2 pt-1">
         <Button variant="outline" class="flex-1 justify-center" @click="emit('close')">{{ t('ui.storage.PhysicalDisksSection.cancel') }}</Button>
         <Button class="flex-1 justify-center" :disabled="!ready" @click="submit">{{ t('ui.storage.ZfsCreate.review') }}</Button>

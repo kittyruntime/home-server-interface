@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Encrypted ZFS datasets: a new dataset can be encrypted with a passphrase
+  (aes-256-gcm). After a start it stays locked until the passphrase is typed in
+  Storage > Volumes, or HSI unlocks it by itself when its key is kept on the
+  server (a root-only file). Lock, unlock and forget the kept key from the
+  dataset list; the passphrase never reaches the audit log or the plan shown.
+
 - Quotas per account on a ZFS dataset (Storage > Volumes, a dataset's
   Quotas): what each account uses there and the most it may (ZFS
   userquota), enforced by ZFS whether files come through Files, SMB or SFTP.
