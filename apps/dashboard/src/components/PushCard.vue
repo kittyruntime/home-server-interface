@@ -16,12 +16,34 @@ const state = ref<PushState | null>(null)
 const busy = ref(false)
 const error = ref('')
 
-onMounted(async () => { state.value = await pushState().catch(() => 'unsupported' as const) })
+type Device = { id: string; label: string | null; createdAt: string | Date; endpoint: string }
+const devices = ref<Device[]>([])
+const here = ref<string | null>(null)
+
+async function loadDevices() {
+  try { devices.value = await trpc.push.devices.query() } catch { devices.value = [] }
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration('/')
+    here.value = (await reg?.pushManager.getSubscription())?.endpoint ?? null
+  } catch { here.value = null }
+}
+
+onMounted(async () => {
+  state.value = await pushState().catch(() => 'unsupported' as const)
+  await loadDevices()
+})
+
+async function remove(d: Device) {
+  if (d.endpoint === here.value) await run(disablePush)
+  else await trpc.push.removeDevice.mutate({ id: d.id }).catch(e => { error.value = e instanceof Error ? e.message : String(e) })
+  await loadDevices()
+}
 
 async function run(fn: () => Promise<PushState>) {
   busy.value = true
   error.value = ''
   try { state.value = await fn() } catch (e) { error.value = e instanceof Error ? e.message : String(e) } finally { busy.value = false }
+  await loadDevices()
 }
 
 async function test() {
@@ -45,6 +67,12 @@ async function test() {
         </template>
         <Button v-else-if="state === 'off'" size="sm" :disabled="busy" @click="run(enablePush)">{{ t('push.turnOn') }}</Button>
       </div>
+      <ul v-if="devices.length" class="divide-y divide-base-300 rounded-field border border-base-300 text-sm">
+        <li v-for="d in devices" :key="d.id" class="flex items-center gap-3 px-3 py-2">
+          <span class="min-w-0 flex-1 truncate">{{ d.label || t('push.device') }}<span v-if="d.endpoint === here" class="ml-2 text-xs text-base-content/60">{{ t('push.thisDevice') }}</span></span>
+          <Button variant="ghost" size="xs" :disabled="busy" :aria-label="t('push.remove', { name: d.label || t('push.device') })" @click="remove(d)">{{ t('push.removeShort') }}</Button>
+        </li>
+      </ul>
       <p class="text-2xs text-base-content/70">{{ t('push.hint') }}</p>
       <p v-if="error" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ error }}</p>
     </Card>

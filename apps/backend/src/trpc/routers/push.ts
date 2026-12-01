@@ -12,6 +12,14 @@ export const pushRouter = router({
   devices: protectedProcedure.query(({ ctx }) =>
     ctx.prisma.pushSubscription.findMany({ where: { userId: ctx.user.userId }, select: { id: true, label: true, createdAt: true, endpoint: true }, orderBy: { createdAt: 'asc' } })),
 
+  // Stops notifications on one of one's devices, from any of them.
+  removeDevice: protectedProcedure
+    .input(z.object({ id: z.string().max(64) }))
+    .mutation(async ({ ctx, input }) => {
+      await ctx.prisma.pushSubscription.deleteMany({ where: { id: input.id, userId: ctx.user.userId } })
+      return { ok: true }
+    }),
+
   subscribe: protectedProcedure
     .input(z.object({
       endpoint: z.string().max(2048),
@@ -21,7 +29,13 @@ export const pushRouter = router({
     .mutation(async ({ ctx, input }) => {
       if (!pushEndpointAllowed(input.endpoint)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'This push service is not supported.' })
       if (!await vapidKeys()) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'HSI_SECRETS_KEY is missing from the backend configuration: run the installer again.' })
-      // An endpoint belongs to one device: a new sign-in on it takes it over.
+      // An endpoint belongs to one device. Another account signing in on that
+      // device takes it over only with the same keys, which only that browser
+      // holds: knowing an endpoint is not enough to redirect its notifications.
+      const existing = await ctx.prisma.pushSubscription.findUnique({ where: { endpoint: input.endpoint } })
+      if (existing && existing.userId !== ctx.user.userId && (existing.p256dh !== input.keys.p256dh || existing.auth !== input.keys.auth)) {
+        throw new TRPCError({ code: 'CONFLICT', message: 'This push endpoint belongs to another device.' })
+      }
       await ctx.prisma.pushSubscription.upsert({
         where: { endpoint: input.endpoint },
         create: { userId: ctx.user.userId, endpoint: input.endpoint, p256dh: input.keys.p256dh, auth: input.keys.auth, label: input.label ?? null },

@@ -77,6 +77,8 @@ export async function changePassword(
   // Wall displays sign in with their own links: a new password, often meant to
   // shut out whoever knew the old one, stops them too.
   await prisma.dashboardWall.deleteMany({ where: { ownerId: userId } })
+  // Push notifications too: each device turns them on again once signed in.
+  await prisma.pushSubscription.deleteMany({ where: { userId } })
   return result
 }
 

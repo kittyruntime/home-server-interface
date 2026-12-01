@@ -497,6 +497,10 @@ export default {
     },
   },
   push: {
+    device: 'A device',
+    thisDevice: 'this device',
+    remove: 'Stop notifications on {name}',
+    removeShort: 'Remove',
     title: 'Notifications on this device',
     state: {
       on: 'On: this device gets the alerts and your task results, even with HSI closed.',
@@ -509,7 +513,7 @@ export default {
     turnOff: 'Turn off',
     test: 'Send a test',
     testSent: 'Test sent to {n} device(s)',
-    hint: 'What the bell shows, sent through the push service of this browser (Google, Mozilla, Apple or Microsoft), encrypted. Turn it on on each device.',
+    hint: 'What the bell shows, sent through the push service of this browser (Google, Mozilla, Apple or Microsoft), encrypted. Turn it on on each device; signing out of a device or changing your password stops it.',
   },
   twoFactor: {
     title: 'Two-step verification',

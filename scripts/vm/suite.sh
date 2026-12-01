@@ -552,6 +552,9 @@ push_feature() {
     || fail "an endpoint outside the push services was accepted"
   api push.subscribe "{\"endpoint\":\"$ep\",\"keys\":{\"p256dh\":\"$p256\",\"auth\":\"$auth\"},\"label\":\"VM\"}" >/dev/null
   api_query push.devices | grep -q "$ep" || fail "the subscribed device is not listed"
+  # Another account cannot take the endpoint over without the device's keys.
+  API_TOKEN=/root/token-vmuser api_error push.subscribe "{\"endpoint\":\"$ep\",\"keys\":{\"p256dh\":\"B$p256\",\"auth\":\"$auth\"}}" | grep -q 'another device' \
+    || fail "another account took the push endpoint over"
   api push.unsubscribe "{\"endpoint\":\"$ep\"}" >/dev/null
   api_query push.devices | grep -q "$ep" && fail "the device is still listed after unsubscribing"
   log "Push: key, subscription, refusal and removal"

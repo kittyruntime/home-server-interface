@@ -498,6 +498,10 @@ export default {
     },
   },
   push: {
+    device: 'Un appareil',
+    thisDevice: 'cet appareil',
+    remove: 'Arrêter les notifications sur {name}',
+    removeShort: 'Retirer',
     title: 'Notifications sur cet appareil',
     state: {
       on: 'Activées : cet appareil reçoit les alertes et les résultats de vos tâches, même HSI fermé.',
@@ -510,7 +514,7 @@ export default {
     turnOff: 'Désactiver',
     test: 'Envoyer un test',
     testSent: 'Test envoyé à {n} appareil(s)',
-    hint: 'Ce qu’affiche la cloche, envoyé chiffré par le service push de ce navigateur (Google, Mozilla, Apple ou Microsoft). À activer sur chaque appareil.',
+    hint: 'Ce qu’affiche la cloche, envoyé chiffré par le service push de ce navigateur (Google, Mozilla, Apple ou Microsoft). À activer sur chaque appareil ; se déconnecter d’un appareil ou changer de mot de passe les coupe.',
   },
   twoFactor: {
     title: 'Validation en deux étapes',
