@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -299,7 +300,12 @@ func replicate(r replRule) (string, error) {
 			return "", fmt.Errorf("%s already exists and shares no copy with %s: HSI does not overwrite it. Rename or delete it to start over", r.Target.Dataset, r.Source)
 		}
 	}
+	// Two runs in the same second get -2, -3...: copies are ordered by
+	// createtxg, never by name.
 	cur := prefix + replNow().UTC().Format("20060102-150405")
+	for i, stem := 2, cur; slices.Contains(source, cur); i++ {
+		cur = fmt.Sprintf("%s-%d", stem, i)
+	}
 	snap := []string{"zfs", "snapshot"}
 	if r.Recursive {
 		snap = append(snap, "-r")
