@@ -209,7 +209,7 @@ function onMaximizeClick() {
       </div>
     </div>
 
-    <div ref="bodyEl" class="relative flex-1 overflow-hidden">
+    <div ref="bodyEl" class="frost-context relative flex-1 overflow-hidden">
       <FileBrowserPanel v-if="win.appId === 'files'" class="h-full" :desktopWindow="true" />
       <AppsPanel v-else-if="win.appId === 'apps'" ref="appsPanelRef" class="h-full" />
       <SettingsPanel v-else-if="win.appId === 'settings'" ref="settingsPanelRef" class="h-full" :focusSection="win.focusSection ?? null" />

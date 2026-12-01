@@ -434,7 +434,7 @@ onUnmounted(() => {
       </aside>
 
       <!-- Main area -->
-      <main :class="['flex min-w-0 flex-1 flex-col overflow-hidden', !onDesktop && hasWallpaper && 'frost-veil']">
+      <main :class="['flex min-w-0 flex-1 flex-col overflow-hidden', !onDesktop && 'frost-context', !onDesktop && hasWallpaper && 'frost-veil']">
         <!-- Forced password change: this account was created with its password still
            at the value it was seeded with. Not dismissible: the server refuses
            every other mutation until it's changed (see blockIfMustChangePassword
