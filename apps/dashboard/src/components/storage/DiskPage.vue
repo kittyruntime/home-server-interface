@@ -9,6 +9,7 @@ import ObjectPage, { type ObjectTab } from './ObjectPage.vue'
 import ActivityList from './ActivityList.vue'
 import DiskCard from './DiskCard.vue'
 import DiskLabel from './DiskLabel.vue'
+import DiskStandby from './DiskStandby.vue'
 import DeviceFormatWizard from './dialogs/DeviceFormatWizard.vue'
 import DeviceMountDialog from './dialogs/DeviceMountDialog.vue'
 import DeviceUnmountDialog from './dialogs/DeviceUnmountDialog.vue'
@@ -155,6 +156,8 @@ function manageInDevices() { emit('navigate', 'disks') }
             </Button>
           </Card>
         </div>
+
+        <DiskStandby :name="disk.name" />
 
         <div>
           <h3 class="eyebrow mb-2">{{ t('ui.storage.DiskPage.volumesOnThisDisk') }}</h3>

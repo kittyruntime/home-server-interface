@@ -46,6 +46,18 @@ export default {
     },
   },
   storage: {
+    standby: {
+      title: 'Mise en veille',
+      after: 'Mettre en veille après',
+      never: 'Jamais',
+      minutes: '{n} min',
+      hours: '{n} h',
+      state: { active: 'En rotation', standby: 'En veille', unknown: 'État inconnu' },
+      hint: 'Un disque dur inactif s’arrête après ce délai : moins de bruit, de chaleur et de consommation. Il se réveille au prochain accès, qui attend alors quelques secondes. Réglage gardé dans une règle udev, appliqué à nouveau au démarrage.',
+      noHdparm: 'hdparm n’est pas installé : sudo apt install hdparm',
+      planTitle: 'Délai de mise en veille de {disk}',
+      apply: 'Appliquer',
+    },
     nav: { overview: 'Vue d’ensemble', disks: 'Disques', pools: 'Pools', volumes: 'Volumes', mounts: 'Montages', snapshots: 'Snapshots', maintenance: 'Maintenance' },
     importPools: 'Importer',
     createVolume: 'Créer un volume',

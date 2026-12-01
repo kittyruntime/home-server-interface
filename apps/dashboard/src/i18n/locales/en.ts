@@ -45,6 +45,18 @@ export default {
     },
   },
   storage: {
+    standby: {
+      title: 'Standby',
+      after: 'Spin down after',
+      never: 'Never',
+      minutes: '{n} min',
+      hours: '{n} h',
+      state: { active: 'Spinning', standby: 'In standby', unknown: 'State unknown' },
+      hint: 'An idle hard disk spins down after this delay: quieter, cooler and cheaper. It wakes on the next access, which then waits a few seconds. Kept in a udev rule, so it applies again at boot.',
+      noHdparm: 'hdparm is not installed: sudo apt install hdparm',
+      planTitle: 'Standby delay of {disk}',
+      apply: 'Apply',
+    },
     nav: { overview: 'Overview', disks: 'Disks', pools: 'Pools', volumes: 'Volumes', mounts: 'Mounts', snapshots: 'Snapshots', maintenance: 'Maintenance' },
     importPools: 'Import',
     createVolume: 'Create volume',

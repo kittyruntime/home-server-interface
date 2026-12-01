@@ -1243,6 +1243,7 @@ func main() {
 		"root.sys.blockdevices":          handleBlockDevices,
 		"root.sys.lvm.info":              handleLvmInfo,
 		"root.sys.smart":                 handleSmartInfo,
+		"root.sys.diskPower":             handleDiskPower,
 		"root.zfs.replication.list":      handleZfsReplicationList,
 		"root.zfs.replication.run":       handleZfsReplicationRun,
 		"root.sys.tools":                 handleHostTools,
