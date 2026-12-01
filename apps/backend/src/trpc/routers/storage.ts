@@ -201,6 +201,8 @@ const PLAN_INPUTS = {
   'lvm.snapshot.destroy': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/) }),
   'lvm.snapshot.rollback': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/) }),
   'lvm.snapshot.restore': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/), path: zSnapPath.refine(p => p !== '', 'pick a file or a folder') }),
+  // Standby delay of a hard disk, by serial, in minutes (0: never).
+  'disk.spindown': z.object({ serial: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/), minutes: z.union([z.literal(0), z.literal(10), z.literal(20), z.literal(30), z.literal(60), z.literal(120), z.literal(180), z.literal(240), z.literal(300)]) }),
   'lvm.snapshot.rules': z.object({ rules: z.array(z.object({ lv: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/), every: z.enum(['hourly', 'daily', 'weekly', 'monthly']), keep: z.number().int().min(1).max(1000), sizePct: z.number().int().min(1).max(100) })).max(200) }),
   // ZFS volumes (zvols): block devices; grown, never shrunk.
   'zfs.zvol.create': z.object({ name: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})+$/), size: z.number().int().positive().max(2 ** 53), sparse: z.boolean().optional() }),
@@ -650,6 +652,8 @@ export const storageRouter = router({
     }>('root.sys.tools', {}, 5_000)
   }),
 
+  // Each whole disk: its standby delay and whether it spins now (never woken to tell).
+  diskPower: storageProcedure.query(async () => requestSync<{ disks: Array<{ name: string; serial: string; rotational: boolean; system: boolean; minutes: number; state: 'active' | 'standby' | 'unknown' }>; hdparm: boolean; choices: number[] }>('root.sys.diskPower', {}, 30_000)),
   smartInfo: storageProcedure
     .input(z.object({
       device: z.string().regex(/^[a-z][a-z0-9]+$/), // bare name only: sda, nvme0n1

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Disk standby: on a hard disk's page in Storage, choose after how long it
+  spins down when idle (hdparm -S), with its state (spinning or in standby,
+  read without waking it). Kept in a udev rule by serial number, so it applies
+  again at boot and when the disk is plugged in. The system disk and SSDs are
+  left alone.
+
 ## [1.99.4] - 2026-12-01
 
 ### Changed
