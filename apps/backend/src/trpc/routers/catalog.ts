@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import { TRPCError } from '@trpc/server'
 import { router, protectedProcedure, adminProcedure } from '../index'
 import { resolveSettingRefs } from '@app/app-catalog'
-import { catalogApps, catalogState, refreshCatalog } from '../../services/catalog-source'
+import { catalogApps, catalogState, catalogWidgets, refreshCatalog } from '../../services/catalog-source'
 import { readCurrentVersion } from './update'
 import { portDomainUrl, generateComposeYaml, withSidecars, type AppInput } from '@app/compose'
 import { publishJob, requestSync } from '../../nats'
@@ -25,6 +25,9 @@ const zInstallVolume = z.object({
 })
 
 export const catalogRouter = router({
+  // Ready-made dashboard widgets for the apps' own APIs, from the catalog.
+  widgets: protectedProcedure.query(() => catalogWidgets()),
+
   // Where the App Store's apps come from (#26): this release's catalog or the
   // newer signed one of the public catalog repository.
   source: protectedProcedure.query(({ ctx }) => {

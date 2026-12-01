@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import {
   CATALOG_SIGNING_PUBLIC_KEY, CATALOG_URL, DEV_CATALOG_KEY_FINGERPRINT, MIN_CATALOG_VERSION,
-  parseCatalogIndex, type AppManifest,
+  parseCatalogIndex, type AppManifest, type AppWidget,
 } from '@app/app-catalog'
 import { log } from '../utils/log'
 
@@ -20,6 +20,8 @@ const REFRESH_EVERY_MS = 12 * 60 * 60 * 1000
 
 export interface CatalogState {
   apps: AppManifest[]
+  /** Ready-made dashboard widgets of the apps, by app id. */
+  widgets: Record<string, AppWidget[]>
   source: 'none' | 'online'
   version: number
   generatedAt: string | null
@@ -30,7 +32,7 @@ export interface CatalogState {
 }
 
 const EMPTY: CatalogState = {
-  apps: [], source: 'none', version: MIN_CATALOG_VERSION,
+  apps: [], widgets: {}, source: 'none', version: MIN_CATALOG_VERSION,
   generatedAt: null, checkedAt: null, error: null, skipped: [],
 }
 
@@ -41,8 +43,21 @@ export function catalogApps(): AppManifest[] {
   return state.apps
 }
 
-export function catalogState(): Omit<CatalogState, 'apps'> & { apps: number } {
-  return { ...state, apps: state.apps.length }
+export function catalogState(): Omit<CatalogState, 'apps' | 'widgets'> & { apps: number } {
+  const { widgets: _widgets, ...rest } = state
+  return { ...rest, apps: state.apps.length }
+}
+
+/** The ready-made widgets of the catalog's apps, with the port of the API. */
+export function catalogWidgets(): Array<AppWidget & { appId: string; appName: string; port: number }> {
+  const out: Array<AppWidget & { appId: string; appName: string; port: number }> = []
+  for (const app of state.apps) {
+    for (const w of state.widgets[app.id] ?? []) {
+      const port = w.port ?? app.webUiPort ?? app.ports[0]?.container
+      if (port) out.push({ ...w, appId: app.id, appName: app.name, port })
+    }
+  }
+  return out
 }
 
 function fingerprint(pem: string): string {
@@ -74,7 +89,7 @@ export function applyIndex(body: Buffer, signatureB64: string, hsiVersion: strin
   if (index.version === state.version && state.source === 'online') return null
   if (index.apps.length === 0) return 'the catalog lists no app this HSI can install'
   state = {
-    apps: index.apps, source: 'online', version: index.version, generatedAt: index.generatedAt,
+    apps: index.apps, widgets: index.widgets, source: 'online', version: index.version, generatedAt: index.generatedAt,
     checkedAt: state.checkedAt, error: null, skipped: index.skipped,
   }
   return null
@@ -114,7 +129,7 @@ export async function loadCachedCatalog(hsiVersion: string): Promise<void> {
 }
 
 /** Fetches the index online and applies it when it is newer. */
-export async function refreshCatalog(hsiVersion: string, url = CATALOG_URL): Promise<Omit<CatalogState, 'apps'> & { apps: number }> {
+export async function refreshCatalog(hsiVersion: string, url = CATALOG_URL): Promise<ReturnType<typeof catalogState>> {
   const checkedAt = new Date().toISOString()
   if (!onlineCatalogTrusted()) {
     state = { ...state, checkedAt, error: 'online catalog updates are off: this HSI has no catalog signing key yet' }
