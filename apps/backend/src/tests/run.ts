@@ -636,7 +636,8 @@ async function testTwoFactor() {
   delete process.env.HSI_SECRETS_KEY
 }
 await testTwoFactor()
-const { lvmSnapshotAlerts, maintenanceAlerts, remoteMountAlerts } = await import('../services/storage-alerts')
+const storageAlertsModule = await import('../services/storage-alerts')
+const { lvmSnapshotAlerts, maintenanceAlerts, remoteMountAlerts } = storageAlertsModule
 
 function testLvmSnapshotAlerts() {
   const snap = (name: string, usedPct: number, invalid = false) => ({ name, origin: 'vg/data', usedPct, invalid, merging: false })
@@ -679,6 +680,22 @@ function testRemoteMountAlerts() {
   assert.match(out.found[0]!.message, /nas2:\/export is not mounted on \/mnt\/a/)
 }
 testRemoteMountAlerts()
+
+function testReplicationAlerts() {
+  const { replicationAlerts } = storageAlertsModule
+  const rule = (id: string, enabled = true) => ({ id, source: 'tank/media', every: 'daily', enabled, target: { dataset: 'backup/media', host: 'nas2' } })
+  const now = Date.parse('2026-12-10T00:00:00Z')
+  const out = replicationAlerts([rule('a'), rule('b'), rule('c'), rule('d', false), rule('e')], {
+    a: { status: 'error', message: 'connection refused', lastRun: '2026-12-09T23:00:00Z' },
+    b: { status: 'ok', lastRun: '2026-12-09T01:00:00Z', lastSuccess: '2026-12-09T01:00:00Z' },
+    c: { status: 'ok', lastRun: '2026-12-09T01:00:00Z', lastSuccess: '2026-12-01T01:00:00Z' },
+    d: { status: 'error', message: 'x' },
+  }, now)
+  assert.equal(out.authoritative, true)
+  assert.deepEqual(out.found.map(f => f.target), ['replication:a', 'replication:c'])
+  assert.match(out.found[0]!.message, /tank\/media to backup\/media on nas2 failed: connection refused/)
+}
+testReplicationAlerts()
 
 const { readJobLogs } = await import('../services/jobLogs')
 
@@ -1329,7 +1346,7 @@ await testVolumeGuard()
 const sp = await import('../services/storage-plan')
 
 async function testStoragePlanAudit() {
-  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 62 && sp.PLAN_OPS.includes('mount.remote.remove') && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
+  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 64 && sp.PLAN_OPS.includes('zfs.replication.save') && sp.PLAN_OPS.includes('mount.remote.remove') && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
   const meta = sp.planAuditMeta('format',
     [{ kind: 'run', target: '/dev/sdb1', summary: 'Create ext4', command: ['mkfs.ext4', '-F', '/dev/sdb1'], destructive: true },
       { kind: 'update', target: '/etc/mdadm/mdadm.conf', summary: 'Add ARRAY', diff: '+ARRAY' }],

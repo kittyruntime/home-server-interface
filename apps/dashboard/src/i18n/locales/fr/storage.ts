@@ -293,7 +293,7 @@ export default {
     rulesTitle: 'Enregistrer les snapshots planifiés',
     rulesSaved: 'Snapshots planifiés enregistrés',
     everyOpt: { hourly: 'Toutes les heures', daily: 'Tous les jours', weekly: 'Toutes les semaines', monthly: 'Tous les mois' },
-    kind: { manual: 'À la main', hourly: 'Horaire', daily: 'Quotidien', weekly: 'Hebdo', monthly: 'Mensuel', other: 'Autre' },
+    kind: { manual: 'À la main', hourly: 'Horaire', daily: 'Quotidien', weekly: 'Hebdo', monthly: 'Mensuel', repl: 'Réplication', other: 'Autre' },
     count: 'aucun snapshot | 1 snapshot | {n} snapshots',
     holding: '{size} retenus',
     take: 'Prendre un snapshot',

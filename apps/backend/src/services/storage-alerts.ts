@@ -58,6 +58,34 @@ export function maintenanceAlerts(tasks: TaskResults): Outcome {
   return { found, checked, authoritative: true }
 }
 
+const PERIOD_MS: Record<string, number> = { hourly: 3_600_000, daily: 86_400_000, weekly: 7 * 86_400_000 }
+
+/**
+ * A replication whose last run failed, or that has not succeeded for three of
+ * its periods (a server down, a disk gone).
+ */
+export function replicationAlerts(
+  rules: Array<{ id: string; source: string; every: string; enabled: boolean; target: { dataset: string; host?: string } }>,
+  state: Record<string, { status?: string; message?: string; lastSuccess?: string; lastRun?: string }>,
+  now = Date.now(),
+): Outcome {
+  const found: Finding[] = []
+  const checked: string[] = []
+  for (const r of rules) {
+    const target = `replication:${r.id}`
+    checked.push(target)
+    if (!r.enabled) continue
+    const s = state[r.id] ?? {}
+    const where = r.target.host ? `${r.target.dataset} on ${r.target.host}` : r.target.dataset
+    if (s.status === 'error') {
+      found.push({ target, severity: 'warning', message: `The replication of ${r.source} to ${where} failed: ${s.message ?? 'unknown error'}` })
+    } else if (s.lastRun && (!s.lastSuccess || now - Date.parse(s.lastSuccess) > 3 * (PERIOD_MS[r.every] ?? PERIOD_MS.daily!))) {
+      found.push({ target, severity: 'warning', message: `The replication of ${r.source} to ${where} has not succeeded for three periods` })
+    }
+  }
+  return { found, checked, authoritative: true }
+}
+
 /**
  * A remote share mounted at boot that is not mounted: its server was
  * unreachable or refused it. One mounted on first access is only mounted
