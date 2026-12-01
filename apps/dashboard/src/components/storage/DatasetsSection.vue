@@ -3,6 +3,7 @@ import TypeBadge from './TypeBadge.vue'
 import { useToast } from '../../lib/toast'
 import { applyPlanned } from '../../lib/plan'
 import DatasetDialog from './DatasetDialog.vue'
+import UnlockDialog from './UnlockDialog.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
 import { Card } from '@/components/ui/card'
@@ -40,6 +41,33 @@ const usedBy = (d: ZfsDataset) => {
 const rows = computed(() => [...(zfs.value?.datasets ?? [])].sort((a, b) => a.name.localeCompare(b.name)))
 const editing = ref<ZfsDataset | null>(null)
 const toast = useToast()
+
+const unlocking = ref<ZfsDataset | null>(null)
+// An encryption root: the dataset whose passphrase unlocks it and its children.
+const cryptRoot = (d: ZfsDataset) => !!d.encrypted && d.encryptionRoot === d.name
+
+async function lock(d: ZfsDataset) {
+  try {
+    await applyPlanned('zfs.key.unload', { name: d.name }, {
+      title: t('storage.crypt.lockTitle', { name: d.name }), actionLabel: t('storage.crypt.lock'), notice: t('storage.crypt.lockNotice'),
+    })
+    toast.success(t('storage.crypt.locked', { name: d.name }))
+    await loadZfs()
+  } catch (e: any) {
+    if (e?.message !== '') toast.error(e?.message ?? t('ui.storage.Zfs.failed'))
+  }
+}
+
+async function forgetKey(d: ZfsDataset) {
+  try {
+    await applyPlanned('zfs.key.forget', { name: d.name }, {
+      title: t('storage.crypt.forgetTitle', { name: d.name }), actionLabel: t('storage.crypt.forget'), notice: t('storage.crypt.forgetNotice'),
+    })
+    await loadZfs()
+  } catch (e: any) {
+    if (e?.message !== '') toast.error(e?.message ?? t('ui.storage.Zfs.failed'))
+  }
+}
 
 async function destroy(d: ZfsDataset) {
   try {
@@ -84,6 +112,11 @@ const isVolume = (d: ZfsDataset) => d.mountPoint.startsWith('/') && (d.canMount 
             <td class="font-mono">
               <Button v-if="volumeOf(d)" variant="link" class="h-auto p-0 font-mono text-base-content" @click="emit('navigate', { kind: 'volume', id: volumeOf(d)!.id })">{{ d.name }}</Button>
               <span v-else>{{ d.name }}</span>
+              <span v-if="d.encrypted" class="ml-1.5 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 align-middle font-sans text-2xs font-semibold"
+                :class="d.keyStatus === 'available' ? 'bg-base-200 text-base-content/80' : 'bg-warning/15 text-base-content'"
+                :title="d.keyKept ? t('storage.crypt.keptHint') : undefined">
+                {{ d.keyStatus === 'available' ? t('storage.crypt.badgeOpen') : t('storage.crypt.badgeLocked') }}<template v-if="d.keyKept && cryptRoot(d)"> · {{ t('storage.crypt.badgeKept') }}</template>
+              </span>
               <!-- Narrow: the folder under the name, the other columns hidden. -->
               <span class="mt-0.5 block text-2xs text-base-content/70 @2xl/content:hidden">{{ d.mountPoint }}</span>
             </td>
@@ -97,6 +130,11 @@ const isVolume = (d: ZfsDataset) => d.mountPoint.startsWith('/') && (d.canMount 
             <td class="hidden @2xl/content:table-cell whitespace-nowrap text-right tabular-nums">{{ d.ratio.toFixed(2) }}×</td>
             <td class="hidden @2xl/content:table-cell max-w-48 truncate text-xs text-base-content/80">{{ usedBy(d) || '-' }}</td>
             <td class="whitespace-nowrap text-right">
+              <template v-if="cryptRoot(d)">
+                <Button v-if="d.keyStatus !== 'available' || !d.mounted" variant="ghost" size="xs" @click="unlocking = d">{{ t('storage.crypt.unlock') }}</Button>
+                <Button v-else variant="ghost" size="xs" @click="lock(d)">{{ t('storage.crypt.lock') }}</Button>
+                <Button v-if="d.keyKept" variant="ghost" size="xs" @click="forgetKey(d)">{{ t('storage.crypt.forget') }}</Button>
+              </template>
               <Button variant="ghost" size="xs" @click="editing = d">{{ t('ui.storage.ZfsDataset.edit') }}</Button>
               <Button v-if="d.name.includes('/')" variant="ghost" size="xs" class="text-error" @click="destroy(d)">{{ t('ui.storage.ZfsDataset.delete') }}</Button>
               <!-- A pool's root dataset goes with the pool: the empty slot keeps Edit in line. -->
@@ -106,6 +144,7 @@ const isVolume = (d: ZfsDataset) => d.mountPoint.startsWith('/') && (d.canMount 
         </tbody>
       </table>
     </Card>
+    <UnlockDialog v-if="unlocking" :name="unlocking.name" :kept="!!unlocking.keyKept" @close="unlocking = null" @done="unlocking = null; void loadZfs()" />
     <DatasetDialog v-if="editing" mode="edit" :dataset="editing" @close="editing = null" @done="editing = null; void loadZfs()" />
   </div>
 </template>

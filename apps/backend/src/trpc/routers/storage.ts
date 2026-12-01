@@ -100,6 +100,10 @@ export type LvmSnapRule = { lv: string; every: 'hourly' | 'daily' | 'weekly' | '
 export type ZfsSnapRule = { dataset: string; every: 'hourly' | 'daily' | 'weekly' | 'monthly'; keep: number }
 const zSnapPath = z.string().max(4096).refine(p => !p.startsWith('/') && !p.includes('\0') && !p.split('/').includes('..'), 'invalid path')
 
+// ZFS native encryption: 8 to 512 characters on one line.
+const zPassphrase = z.string().min(8).max(512).regex(/^[^\n\r\0]*$/)
+const zDatasetName = z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})+$/)
+
 const PLAN_INPUTS = {
   'format': z.object({
     // Bare name (sda1, md0) or relative LVM path (ubuntu-vg/ubuntu-lv)
@@ -180,7 +184,13 @@ const PLAN_INPUTS = {
     name: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})+$/),
     quota: z.number().int().min(0).optional(),
     compression: z.enum(['inherit', 'lz4', 'zstd', 'off']).optional(),
+    // Encrypted when set (redacted from the audit log by name).
+    passphrase: zPassphrase.optional(),
+    keepKey: z.boolean().optional(),
   }),
+  'zfs.key.load': z.object({ name: zDatasetName, passphrase: zPassphrase, keep: z.boolean().default(false) }),
+  'zfs.key.unload': z.object({ name: zDatasetName }),
+  'zfs.key.forget': z.object({ name: zDatasetName }),
   'zfs.dataset.set': z.object({
     name: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})*$/),
     quota: z.number().int().min(0),

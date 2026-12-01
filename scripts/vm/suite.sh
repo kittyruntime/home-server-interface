@@ -1499,6 +1499,35 @@ case "$scenario" in
     apply_plan zfs.snapshot.destroy "{\"snapshot\":\"$snap\"}" >/dev/null
     vm_ssh "! zfs list -t snapshot '$snap' >/dev/null 2>&1" || fail "$snap was not deleted"
     log "Snapshots taken, browsed, restored, rolled back and scheduled through HSI"
+    # Encryption: tank/secret created with a passphrase, locked (unmounted,
+    # key unloaded), a wrong passphrase refused, unlocked with its key kept,
+    # unlocked by the worker after a restart, its key forgotten, deleted.
+    apply_plan zfs.dataset.create '{"name":"tank/secret","passphrase":"vm secret phrase"}' >/dev/null
+    [[ $(vm_ssh 'zfs get -H -o value encryption,keystatus,mounted tank/secret | tr "\n" " "') == "aes-256-gcm available yes " ]] \
+      || fail "tank/secret is not encrypted and mounted"
+    vm_ssh 'echo hidden > /srv/tank/secret/note.txt'
+    apply_plan zfs.key.unload '{"name":"tank/secret"}' >/dev/null
+    [[ $(vm_ssh 'zfs get -H -o value keystatus,mounted tank/secret | tr "\n" " "') == "unavailable no " ]] || fail "tank/secret was not locked"
+    plan=$(api storage.plan '{"op":"zfs.key.load","input":{"name":"tank/secret","passphrase":"not the phrase"}}')
+    fp=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["fingerprint"])' "$plan")
+    wrong=$(api storage.execute "{\"op\":\"zfs.key.load\",\"input\":{\"name\":\"tank/secret\",\"passphrase\":\"not the phrase\"},\"fingerprint\":\"$fp\"}")
+    python3 -c 'import json,sys; assert not json.loads(sys.argv[1])["ok"]' "$wrong" || fail "a wrong passphrase unlocked tank/secret"
+    apply_plan zfs.key.load '{"name":"tank/secret","passphrase":"vm secret phrase","keep":true}' >/dev/null
+    [[ $(vm_ssh 'cat /srv/tank/secret/note.txt') == hidden ]] || fail "tank/secret was not unlocked and mounted"
+    vm_ssh 'f=/etc/hsi/zfs-keys/tank%2Fsecret.key; [ "$(stat -c %a "$f")" = 600 ] && [ "$(zfs get -H -o value keylocation tank/secret)" = "file://$f" ]' \
+      || fail "the key of tank/secret is not kept"
+    vm_ssh 'zfs unmount tank/secret && zfs unload-key tank/secret && systemctl restart hsi-worker.service'
+    vm_until 60 "the worker did not unlock tank/secret with its kept key" '[ "$(zfs get -H -o value mounted tank/secret)" = yes ]'
+    # The worker reconnects to NATS on its own time after the restart.
+    for i in $(seq 1 30); do
+      api_query storage.zfs.list 2>/dev/null | python3 -c 'import json,sys; d=[x for x in json.load(sys.stdin)["datasets"] if x["name"]=="tank/secret"]; assert d and d[0]["encrypted"] and d[0]["keyKept"] and d[0]["keyStatus"]=="available", d' 2>/dev/null && break
+      [[ $i == 30 ]] && fail "the dataset list does not show tank/secret as encrypted with a kept key"
+      sleep 1
+    done
+    apply_plan zfs.key.forget '{"name":"tank/secret"}' >/dev/null
+    vm_ssh '[ ! -e "/etc/hsi/zfs-keys/tank%2Fsecret.key" ] && [ "$(zfs get -H -o value keylocation tank/secret)" = prompt ]' || fail "the key of tank/secret was not forgotten"
+    apply_plan zfs.dataset.destroy '{"name":"tank/secret"}' >/dev/null
+    log "Encryption: created, locked, wrong phrase refused, unlocked, kept key loaded at start, forgotten"
     # zvols: a sparse one is created as a block device, grown (never shrunk:
     # refused), and deleted.
     apply_plan zfs.zvol.create '{"name":"tank/vm1","size":1073741824,"sparse":true}' >/dev/null

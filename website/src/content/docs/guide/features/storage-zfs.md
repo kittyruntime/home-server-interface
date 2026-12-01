@@ -142,6 +142,27 @@ versions**), and an SMB share on a dataset shows the HSI snapshots of that
 dataset as previous versions to its clients (Samba's `vfs_shadow_copy2`, when
 the module is installed). A snapshot named by another tool does not show there.
 
+## Encryption
+
+A new dataset can be **encrypted** (ZFS native encryption, aes-256-gcm, with a
+passphrase): its files, its child datasets and its snapshots are encrypted on
+the disks. Encryption is chosen at creation; an existing dataset is encrypted
+by creating an encrypted one and moving the files into it.
+
+- After each start, an encrypted dataset stays **locked** (its folders
+  unmounted) until its passphrase is typed in Storage > Volumes, **Unlock**,
+  which mounts it and its children.
+- **Keep the key on this server** (at creation or when unlocking) writes the
+  passphrase to `/etc/hsi/zfs-keys/`, readable by root only, and the dataset is
+  unlocked by itself at each start. This protects disks taken out of the
+  server, not a stolen server. **Forget the key** deletes that file.
+- **Lock** unmounts the dataset (refused while a file there is open) and
+  unloads its key: the Places, shares and apps on it see nothing until it is
+  unlocked again.
+- A lost passphrase cannot be recovered, and neither can the data.
+- A replication sends an encrypted dataset raw: the copy stays encrypted with
+  the same passphrase, and the target never needs it.
+
 ## Growing a pool
 
 A pool's page has a **Grow the pool** section:

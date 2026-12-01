@@ -1329,7 +1329,7 @@ await testVolumeGuard()
 const sp = await import('../services/storage-plan')
 
 async function testStoragePlanAudit() {
-  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 62 && sp.PLAN_OPS.includes('mount.remote.remove') && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
+  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 65 && sp.PLAN_OPS.includes('zfs.key.load') && sp.PLAN_OPS.includes('mount.remote.remove') && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
   const meta = sp.planAuditMeta('format',
     [{ kind: 'run', target: '/dev/sdb1', summary: 'Create ext4', command: ['mkfs.ext4', '-F', '/dev/sdb1'], destructive: true },
       { kind: 'update', target: '/etc/mdadm/mdadm.conf', summary: 'Add ARRAY', diff: '+ARRAY' }],
@@ -1801,6 +1801,9 @@ await testSharePlans()
   const { redactForAudit } = await import('../trpc/index')
   const logged = JSON.stringify(redactForAudit({ op: 'user.create', input: { username: 'alice', password: 'pw123456' }, fingerprint: 'f' }))
   assert.ok(!logged.includes('pw123456') && logged.includes('alice'))
+  // An encrypted dataset's passphrase never reaches the audit log.
+  const zlogged = JSON.stringify(redactForAudit({ op: 'zfs.key.load', input: { name: 'tank/secret', passphrase: 'correct horse', keep: true }, fingerprint: 'f' }))
+  assert.ok(!zlogged.includes('correct horse') && zlogged.includes('tank/secret'))
 }
 
 // Disk labels (#32): trimmed, bounded, no control characters; empty removes.
