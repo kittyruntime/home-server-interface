@@ -15,7 +15,7 @@ export const CATALOG_INDEX_SCHEMA = 1
  * older index never applies, even on a server that has none yet. Raise it to
  * a recent published version at each release.
  */
-export const MIN_CATALOG_VERSION = 202611240029
+export const MIN_CATALOG_VERSION = 202612011449
 
 export interface CatalogIndex {
   version: number
