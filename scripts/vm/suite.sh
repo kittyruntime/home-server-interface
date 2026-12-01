@@ -594,6 +594,18 @@ files_feature() {
   API_TOKEN=/root/token-vmuser api_get fs.list '{"path":"/srv/vm-mirror/from-ui"}' | grep -q renamed.txt || fail "the file manager does not list the renamed file"
   wait_job "$(API_TOKEN=/root/token-vmuser api fs.delete '{"path":"/srv/vm-mirror/from-ui/renamed.txt"}')" "deleting as vmuser"
   vm_ssh '! test -e /srv/vm-mirror/from-ui/renamed.txt' || fail "the delete is not on the host"
+  # A search walks as vmuser: a folder only root may read, inside the Place,
+  # shows no name, in the Place's search and in the command palette's.
+  vm_ssh 'install -d -m 700 /srv/vm-mirror/root-only && echo x > /srv/vm-mirror/root-only/hidden-report.txt && echo y > /srv/vm-mirror/open-report.txt' \
+    || fail "could not prepare the search test"
+  local mirror found
+  mirror=$(api_query place.list | python3 -c 'import json,sys; print(next(p["id"] for p in json.load(sys.stdin) if p["path"]=="/srv/vm-mirror"))')
+  found=$(API_TOKEN=/root/token-vmuser api_get fs.search "{\"placeId\":\"$mirror\",\"query\":\"report\"}")
+  grep -q open-report.txt <<<"$found" || fail "the search does not find open-report.txt: $found"
+  grep -q hidden-report <<<"$found" && fail "the search shows a file vmuser cannot read: $found"
+  found=$(API_TOKEN=/root/token-vmuser api_get fs.searchAll '{"query":"report"}')
+  grep -q open-report.txt <<<"$found" && ! grep -q hidden-report <<<"$found" || fail "the palette search is wrong: $found"
+  vm_ssh 'rm -rf /srv/vm-mirror/root-only /srv/vm-mirror/open-report.txt'
   # Outside its Places, vmuser is refused.
   API_TOKEN=/root/token-vmuser api_error fs.mkdir '{"parentPath":"/root","name":"nope"}' >/dev/null
   vm_ssh '! test -e /root/nope' || fail "vmuser wrote outside its Places"
