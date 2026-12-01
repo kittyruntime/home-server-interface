@@ -513,7 +513,7 @@ export default {
     turnOff: 'Turn off',
     test: 'Send a test',
     testSent: 'Test sent to {n} device(s)',
-    hint: 'What the bell shows, sent through the push service of this browser (Google, Mozilla, Apple or Microsoft), encrypted. Turn it on on each device; signing out of a device or changing your password stops it.',
+    hint: 'What the bell shows, sent through the push service of this browser, encrypted. Turn it on on each device; signing out of a device or changing your password stops it.',
   },
   twoFactor: {
     title: 'Two-step verification',
