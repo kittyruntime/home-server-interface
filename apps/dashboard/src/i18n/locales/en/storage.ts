@@ -294,7 +294,7 @@ export default {
     rulesTitle: 'Save the scheduled snapshots',
     rulesSaved: 'Scheduled snapshots saved',
     everyOpt: { hourly: 'Every hour', daily: 'Every day', weekly: 'Every week', monthly: 'Every month' },
-    kind: { manual: 'By hand', hourly: 'Hourly', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', other: 'Other' },
+    kind: { manual: 'By hand', hourly: 'Hourly', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', repl: 'Replication', other: 'Other' },
     count: 'no snapshot | 1 snapshot | {n} snapshots',
     holding: '{size} held',
     take: 'Take a snapshot',

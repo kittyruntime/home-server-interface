@@ -15,6 +15,7 @@ test('snapshots grouped by dataset, newest first, with the space they hold', () 
 test('what made a snapshot', () => {
   assert.equal(snapKind('hsi-manual-20261126-100507'), 'manual')
   assert.equal(snapKind('hsi-daily-20261126-0300'), 'daily')
+  assert.equal(snapKind('hsi-repl-0a1b2c3d-20261201-100000'), 'repl')
   assert.equal(snapKind('hsi-monthly-20261101-0300'), 'monthly')
   assert.equal(snapKind('autosnap_2026'), 'other')
   assert.equal(snapKind('hsi-yearly-1'), 'other')

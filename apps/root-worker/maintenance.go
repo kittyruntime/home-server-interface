@@ -354,6 +354,15 @@ func runMaintenanceCLI() int {
 		}
 		level("scheduled snapshots", "target", r.Device, "status", r.Status, "message", r.Message)
 	}
+	// Due replications, each under its own lock (a long first copy holds
+	// only its own rule).
+	for _, r := range runReplicationRules() {
+		level := logger.Info
+		if r.Status != "started" {
+			level = logger.Warn
+		}
+		level("replication", "target", r.Device, "status", r.Status, "message", r.Message)
+	}
 	if err := runMaintenance(time.Now(), ""); err != nil {
 		logger.Warn("maintenance run skipped", "error", err.Error())
 		if errors.Is(err, errMaintenanceBusy) {

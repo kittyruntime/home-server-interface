@@ -94,6 +94,11 @@ const zBackupSecrets = z.object({
   // The rclone settings of a cloud repository (key = value lines).
   rcloneConfig: z.string().max(65536).default(''),
 })
+export type ZfsReplRule = {
+  id: string; source: string; recursive: boolean; every: 'hourly' | 'daily' | 'weekly'; keep: number; enabled: boolean
+  target: { kind: 'local' | 'ssh'; dataset: string; host?: string; port?: number; user?: string; keyPath?: string }
+}
+export type ZfsReplState = { lastRun?: string; lastSuccess?: string; status?: 'running' | 'ok' | 'error'; message?: string; lastSnapshot?: string }
 export type ZfsSnap = { name: string; dataset: string; short: string; created: number; used: number; refer: number }
 export type LvmSnap = { name: string; vg: string; short: string; origin: string; size: number; usedPct: number; created: number; invalid: boolean }
 export type LvmSnapRule = { lv: string; every: 'hourly' | 'daily' | 'weekly' | 'monthly'; keep: number; sizePct: number }
@@ -201,6 +206,17 @@ const PLAN_INPUTS = {
   'lvm.snapshot.destroy': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/) }),
   'lvm.snapshot.rollback': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/) }),
   'lvm.snapshot.restore': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/), path: zSnapPath.refine(p => p !== '', 'pick a file or a folder') }),
+  // A copy of a dataset to another pool here, or to a ZFS server over SSH.
+  'zfs.replication.save': z.object({
+    id: z.string().uuid(), source: z.string().max(255), recursive: z.boolean().default(false),
+    every: z.enum(['hourly', 'daily', 'weekly']), keep: z.number().int().min(1).max(1000), enabled: z.boolean().default(true),
+    target: z.object({
+      kind: z.enum(['local', 'ssh']), dataset: z.string().max(255),
+      host: z.string().max(253).optional(), port: z.number().int().min(1).max(65535).optional(),
+      user: z.string().max(32).optional(), keyPath: zSshKeyPath.optional(),
+    }),
+  }),
+  'zfs.replication.remove': z.object({ id: z.string().uuid() }),
   'lvm.snapshot.rules': z.object({ rules: z.array(z.object({ lv: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/), every: z.enum(['hourly', 'daily', 'weekly', 'monthly']), keep: z.number().int().min(1).max(1000), sizePct: z.number().int().min(1).max(100) })).max(200) }),
   // ZFS volumes (zvols): block devices; grown, never shrunk.
   'zfs.zvol.create': z.object({ name: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})+$/), size: z.number().int().positive().max(2 ** 53), sparse: z.boolean().optional() }),
@@ -635,6 +651,11 @@ export const storageRouter = router({
     // one (admins only: it shows the names of every user's files).
     snapshots: storageProcedure.query(async () => requestSync<{ snapshots: ZfsSnap[]; rules: ZfsSnapRule[] }>('root.zfs.snapshots', {}, 30_000)),
     remoteMounts: storageProcedure.query(async () => requestSync<{ mounts: Array<{ kind: 'nfs' | 'smb'; server: string; share: string; mountPoint: string; readOnly: boolean; automount: boolean; mounted: boolean; username?: string }> }>('root.mount.remote.list', {}, 10_000)),
+    // The replications and the outcome of their last run.
+    replication: storageProcedure.query(async () => requestSync<{ rules: ZfsReplRule[]; state: Record<string, ZfsReplState> }>('root.zfs.replication.list', {}, 15_000)),
+    // Runs a replication now, in the background.
+    replicationRun: storageProcedure.input(z.object({ id: z.string().uuid() })).mutation(async ({ input }) =>
+      requestSync<{ started: boolean }>('root.zfs.replication.run', { id: input.id }, 15_000)),
     lvmSnapshots: storageProcedure.query(async () => requestSync<{ snapshots: LvmSnap[]; rules: LvmSnapRule[] }>('root.lvm.snapshots', {}, 30_000)),
     lvmSnapshotLs: adminProcedure.input(z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/), path: zSnapPath }))
       .query(async ({ input }) => requestSync<{ entries: Array<{ name: string; kind: 'dir' | 'file' | 'link' | 'dataset' | 'other'; size: number; mtime: number }>; truncated: boolean }>('root.lvm.snapshot.ls', input, 60_000)),
