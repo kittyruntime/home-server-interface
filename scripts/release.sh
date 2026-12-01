@@ -84,6 +84,31 @@ data["version"] = v
 p.write_text(json.dumps(data, indent=2) + "\n")
 PY
 
+# ── Raise the oldest catalog this release accepts ─────────────────────────────
+# A replayed older catalog never applies (packages/app-catalog/src/remote.ts):
+# the floor becomes the version published now. Kept as is when it cannot be read.
+
+CATALOG_URL=$(sed -n "s/^export const CATALOG_URL = '\(.*\)'$/\1/p" packages/app-catalog/src/signing.ts)
+if CATALOG_VERSION=$(curl -fsSL --retry 4 --retry-all-errors --max-time 30 "$CATALOG_URL" \
+    | python3 -c 'import json,sys; print(int(json.load(sys.stdin)["version"]))' 2>/dev/null); then
+  python3 - "$CATALOG_VERSION" <<'PY'
+import re, sys, pathlib
+v = int(sys.argv[1])
+p = pathlib.Path("packages/app-catalog/src/remote.ts")
+text = p.read_text()
+m = re.search(r"export const MIN_CATALOG_VERSION = (\d+)", text)
+if not m:
+    sys.exit("MIN_CATALOG_VERSION not found in remote.ts")
+if v > int(m.group(1)):
+    p.write_text(text.replace(m.group(0), f"export const MIN_CATALOG_VERSION = {v}", 1))
+    print(f"Catalog floor raised to {v}")
+else:
+    print(f"Catalog floor kept at {m.group(1)}")
+PY
+else
+  echo "Could not read the published catalog: the catalog floor stays as it is." >&2
+fi
+
 # ── Update CHANGELOG.md ────────────────────────────────────────────────────────
 
 python3 - "$VERSION" "$DATE" "$REPO" "$TAG" <<'PY'
@@ -133,7 +158,7 @@ PY
 
 # ── Commit, tag, push ──────────────────────────────────────────────────────────
 
-git add package.json CHANGELOG.md
+git add package.json CHANGELOG.md packages/app-catalog/src/remote.ts
 git commit -m "chore: bump version to $TAG"
 git tag -a "$TAG" -m "Release $TAG"
 
