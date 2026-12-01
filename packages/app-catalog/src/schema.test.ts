@@ -8,9 +8,11 @@ import path from 'node:path'
 // The public catalog repository validates its apps with schema/, exported
 // from the zod schema HSI reads: a change to one without the other fails here.
 test('schema/app-manifest.schema.json is the export of the manifest format', () => {
-  const out = path.join(mkdtempSync(path.join(tmpdir(), 'hsi-schema-')), 'schema.json')
+  const dir = mkdtempSync(path.join(tmpdir(), 'hsi-schema-'))
   const root = path.resolve(import.meta.dirname, '..')
-  execFileSync('npx', ['tsx', 'scripts/export-schema.ts', out], { cwd: root, stdio: 'pipe' })
-  assert.equal(readFileSync(out, 'utf8'), readFileSync(path.join(root, 'schema/app-manifest.schema.json'), 'utf8'),
-    'run `pnpm --filter @app/app-catalog schema` and copy schema/ to the catalog repository')
+  execFileSync('npx', ['tsx', 'scripts/export-schema.ts', path.join(dir, 'm.json'), path.join(dir, 'w.json')], { cwd: root, stdio: 'pipe' })
+  for (const [made, kept] of [['m.json', 'app-manifest.schema.json'], ['w.json', 'app-widgets.schema.json']]) {
+    assert.equal(readFileSync(path.join(dir, made), 'utf8'), readFileSync(path.join(root, 'schema', kept), 'utf8'),
+      'run `pnpm --filter @app/app-catalog schema` and copy schema/ to the catalog repository')
+  }
 })

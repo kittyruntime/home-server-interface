@@ -8,7 +8,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { trpc } from '../../lib/trpc'
 import { useSource } from '../../lib/widget-data'
 import { useConfirm } from '../../lib/confirm'
-import { TEMPLATES, templateUrl, type SourceTemplate } from '../../lib/widget-templates'
+import { TEMPLATES, appTemplates, installedPort, templateUrl, type CatalogWidget, type SourceTemplate } from '../../lib/widget-templates'
 import type { EditableSource } from './source-types'
 import { typeKey } from './registry'
 
@@ -23,10 +23,15 @@ const emit = defineEmits<{
   tested: [value: unknown, error: string | null]
   cancel: []
 }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { confirm } = useConfirm()
 const commands = useSource('widget-commands', () => trpc.widgetSource.commands.query(), 3_600_000)
 const apps = useSource('apps', () => trpc.container.app.list.query(), 30_000)
+const catalogWidgets = useSource('catalog-widgets', () => trpc.catalog.widgets.query() as Promise<CatalogWidget[]>, 3_600_000)
+// The catalog's app templates first, then the server's own commands.
+const templates = computed(() => [...appTemplates(catalogWidgets.data.value ?? [], locale.value), ...TEMPLATES])
+const templateName = (tp: SourceTemplate) => tp.name ?? t(`widgets.templates.${tp.id}.name`)
+const templateHint = (tp: SourceTemplate) => tp.hint ?? t(`widgets.templates.${tp.id}.hint`)
 
 const s = props.source
 const form = reactive({
@@ -47,18 +52,20 @@ const busy = ref<'save' | 'test' | null>(null)
 const error = ref<string | null>(null)
 const fid = (k: string) => `source-${s?.id ?? 'new'}-${k}`
 
-const installed = (tp: SourceTemplate) => (apps.data.value ?? []).find(a => tp.apps?.includes(a.name.toLowerCase()))
+// An installed app: from the App Store (its catalog label), or named like it.
+const installed = (tp: SourceTemplate) => (apps.data.value ?? []).find(a =>
+  (tp.appId && a.app?.labels?.some(l => l.key === 'hsi.catalog.id' && l.value === tp.appId)) || tp.apps?.includes(a.name.toLowerCase()))
 function applyTemplate(id: string) {
-  const tp = TEMPLATES.find(x => x.id === id) ?? null
+  const tp = templates.value.find(x => x.id === id) ?? null
   template.value = tp
   if (!tp) return
-  form.name = t(`widgets.templates.${tp.id}.name`)
+  form.name = templateName(tp)
   form.kind = tp.kind
   form.intervalSec = tp.intervalSec
   form.trackPath = tp.trackPath ?? ''
   if (tp.kind === 'command') form.command = tp.command ?? ''
   else {
-    form.url = templateUrl(tp, installed(tp)?.app?.ports?.[0]?.hostPort)
+    form.url = templateUrl(tp, installedPort(tp, installed(tp)?.app?.ports))
     form.headers = tp.header ? [{ name: tp.header.name, value: tp.header.prefix ?? '', secret: true }] : []
   }
 }
@@ -101,11 +108,11 @@ async function remove() {
       <Label :for="fid('template')">{{ t('widgets.source.template') }}</Label>
       <NativeSelect :id="fid('template')" :model-value="template?.id ?? ''" @update:model-value="v => applyTemplate(String(v))">
         <NativeSelectOption value="">{{ t('widgets.source.noTemplate') }}</NativeSelectOption>
-        <NativeSelectOption v-for="tp in TEMPLATES" :key="tp.id" :value="tp.id">
-          {{ t(`widgets.templates.${tp.id}.name`) }}{{ installed(tp) ? ` (${t('widgets.source.installed')})` : '' }}
+        <NativeSelectOption v-for="tp in templates" :key="tp.id" :value="tp.id">
+          {{ templateName(tp) }}{{ installed(tp) ? ` (${t('widgets.source.installed')})` : '' }}
         </NativeSelectOption>
       </NativeSelect>
-      <p v-if="template" class="text-xs text-base-content/70">{{ t(`widgets.templates.${template.id}.hint`) }}</p>
+      <p v-if="template" class="text-xs text-base-content/70">{{ templateHint(template) }}</p>
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2">

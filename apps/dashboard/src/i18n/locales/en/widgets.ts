@@ -282,12 +282,6 @@ export default {
     df: 'Space per file system (df)',
   },
   templates: {
-    jellyfin: { name: 'Jellyfin: playing now', hint: 'Create an API key in Jellyfin (Dashboard, API keys) and paste it as the header value.' },
-    immich: { name: 'Immich: photos and space', hint: 'Create an API key in Immich (Account settings, API keys) with the server statistics permission.' },
-    nextcloud: { name: 'Nextcloud: active users', hint: 'Set a token with occ config:app:set serverinfo token --value <token>, then paste it.' },
-    adguard: { name: 'AdGuard Home: share blocked', hint: 'The header value is "Basic " followed by user:password in base64.' },
-    homeassistant: { name: 'Home Assistant: a sensor', hint: 'Replace sensor.example by your entity, and paste a long-lived access token after "Bearer ".' },
-    syncthing: { name: 'Syncthing: uptime', hint: 'The API key is in Syncthing, Actions, Settings.' },
     cmdDf: { name: 'Server: space per file system', hint: 'Shows each mount point with the share used.' },
     cmdFailedUnits: { name: 'Server: failed services', hint: 'A state that turns red when a service fails.' },
     cmdDockerStats: { name: 'Server: container usage', hint: 'CPU of each container, from docker stats.' },

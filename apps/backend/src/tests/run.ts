@@ -190,6 +190,25 @@ async function testOnlineCatalog() {
 }
 await testOnlineCatalog()
 
+async function testCatalogWidgets() {
+  const { readFileSync } = await import('node:fs')
+  const { parseCatalogIndex } = await import('@app/app-catalog')
+  const demo = JSON.parse(readFileSync(new URL('./fixtures/catalog-app.json', import.meta.url), 'utf8'))
+  const widget = { id: 'sessions', name: 'Demo: sessions', hint: 'Make an API key.', path: '/api/sessions', header: { name: 'X-Api-Key' }, intervalSec: 60,
+    widget: { display: 'number', value: 'count($1)', format: 'number' }, translations: { fr: { name: 'Demo : sessions', hint: 'Cr\u00e9ez une cl\u00e9.' } } }
+  const index = (widgets: unknown) => JSON.stringify({ schema: 1, version: 202612010000, generatedAt: '2026-12-01T00:00:00Z', apps: [demo], widgets })
+  // Kept for an app of the catalog; an unknown app's and an invalid list are dropped, the app stays.
+  let parsed = parseCatalogIndex(index({ demo: [widget], ghost: [widget] }), 'v1.99.0')
+  assert.deepEqual(Object.keys(parsed.widgets), ['demo'])
+  assert.equal(parsed.widgets.demo![0]!.translations!.fr!.name, 'Demo : sessions')
+  parsed = parseCatalogIndex(index({ demo: [{ ...widget, path: 'no-slash' }] }), 'v1.99.0')
+  assert.deepEqual(parsed.widgets, {})
+  assert.equal(parsed.apps.length, 1)
+  // An index without widgets (every one before them) still reads.
+  assert.deepEqual(parseCatalogIndex(index(undefined), 'v1.99.0').widgets, {})
+}
+await testCatalogWidgets()
+
 async function testCurrentAuthorizationWinsOverJwtClaims() {
   const token = signToken('user-1', true, true, ['storage'], false)
   const user = await authenticateSession(`Bearer ${token}`, async () => ({

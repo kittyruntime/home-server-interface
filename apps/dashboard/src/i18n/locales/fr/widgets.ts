@@ -282,12 +282,6 @@ export default {
     df: 'Espace par système de fichiers (df)',
   },
   templates: {
-    jellyfin: { name: 'Jellyfin : lectures en cours', hint: 'Créez une clé d\'API dans Jellyfin (Tableau de bord, Clés API) et collez-la comme valeur de l\'en-tête.' },
-    immich: { name: 'Immich : photos et espace', hint: 'Créez une clé d\'API dans Immich (Paramètres du compte, Clés API) avec la permission des statistiques du serveur.' },
-    nextcloud: { name: 'Nextcloud : utilisateurs actifs', hint: 'Définissez un jeton avec occ config:app:set serverinfo token --value <jeton>, puis collez-le.' },
-    adguard: { name: 'AdGuard Home : part bloquée', hint: 'La valeur de l\'en-tête est « Basic » suivi de utilisateur:mot de passe en base64.' },
-    homeassistant: { name: 'Home Assistant : un capteur', hint: 'Remplacez sensor.example par votre entité, et collez un jeton d\'accès longue durée après « Bearer ».' },
-    syncthing: { name: 'Syncthing : temps de fonctionnement', hint: 'La clé d\'API est dans Syncthing, Actions, Configuration.' },
     cmdDf: { name: 'Serveur : espace par système de fichiers', hint: 'Montre chaque point de montage avec la part utilisée.' },
     cmdFailedUnits: { name: 'Serveur : services en échec', hint: 'Un état qui passe au rouge quand un service échoue.' },
     cmdDockerStats: { name: 'Serveur : consommation des conteneurs', hint: 'Le processeur de chaque conteneur, d\'après docker stats.' },

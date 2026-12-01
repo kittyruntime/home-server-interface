@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The dashboard's ready-made sources for an app's API (Jellyfin, Immich,
+  Nextcloud, AdGuard Home, Home Assistant, Syncthing) come from the App Store
+  catalog with the apps, no longer from HSI itself; HSI keeps its own server
+  command templates.
+
 ## [1.99.4] - 2026-12-01
 
 ### Changed

@@ -98,6 +98,17 @@ as `{{KEY}}`, so both sides share a generated password:
 }]
 ```
 
+## Dashboard widgets
+
+An app may come with ready-made dashboard widgets for its own API, in
+`apps/<id>/widgets.json` of the catalog repository (format:
+`schema/app-widgets.schema.json`, exported from
+`packages/app-catalog/src/widgets.ts`). They are published beside the apps, at
+the top of `catalog.json`, so an HSI release that does not know them still
+reads every app. HSI lists them in a dashboard source's templates, with the
+port the installed app publishes; the server's own commands (space per file
+system, failed services...) stay templates of HSI.
+
 ## Checks
 
 The catalog repository checks every manifest against the schema and every
