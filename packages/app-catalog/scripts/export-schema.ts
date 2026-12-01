@@ -4,6 +4,7 @@
 import { writeFileSync } from 'node:fs'
 import { z } from 'zod'
 import { zAppManifest } from '../src/manifest'
+import { zAppWidgets } from '../src/widgets'
 import { CATALOG_INDEX_SCHEMA } from '../src/remote'
 
 const manifest = z.toJSONSchema(zAppManifest, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>
@@ -30,3 +31,13 @@ const schema = {
   properties: props,
 }
 writeFileSync(process.argv[2] ?? 'schema/app-manifest.schema.json', JSON.stringify(schema, null, 2) + '\n')
+
+// apps/<id>/widgets.json: the app's ready-made dashboard widgets.
+const widgets = z.toJSONSchema(zAppWidgets, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>
+dropStartsWith(widgets)
+writeFileSync(process.argv[3] ?? 'schema/app-widgets.schema.json', JSON.stringify({
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  $id: `https://github.com/kittyruntime/home-server-interface-apps/schema/app-widgets.v${CATALOG_INDEX_SCHEMA}.json`,
+  title: 'HSI App Store widgets of an app',
+  ...widgets,
+}, null, 2) + '\n')
