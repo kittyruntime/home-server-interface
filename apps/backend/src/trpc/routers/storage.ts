@@ -206,6 +206,8 @@ const PLAN_INPUTS = {
   'lvm.snapshot.destroy': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/) }),
   'lvm.snapshot.rollback': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/) }),
   'lvm.snapshot.restore': z.object({ snapshot: z.string().regex(/^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}\/[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/), path: zSnapPath.refine(p => p !== '', 'pick a file or a folder') }),
+  // Standby delay of a hard disk, by serial, in minutes (0: never).
+  'disk.spindown': z.object({ serial: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/), minutes: z.union([z.literal(0), z.literal(10), z.literal(20), z.literal(30), z.literal(60), z.literal(120), z.literal(180), z.literal(240), z.literal(300)]) }),
   // A copy of a dataset to another pool here, or to a ZFS server over SSH.
   'zfs.replication.save': z.object({
     id: z.string().uuid(), source: z.string().max(255), recursive: z.boolean().default(false),
@@ -671,6 +673,8 @@ export const storageRouter = router({
     }>('root.sys.tools', {}, 5_000)
   }),
 
+  // Each whole disk: its standby delay and whether it spins now (never woken to tell).
+  diskPower: storageProcedure.query(async () => requestSync<{ disks: Array<{ name: string; serial: string; rotational: boolean; system: boolean; minutes: number; state: 'active' | 'standby' | 'unknown' }>; hdparm: boolean; choices: number[] }>('root.sys.diskPower', {}, 30_000)),
   smartInfo: storageProcedure
     .input(z.object({
       device: z.string().regex(/^[a-z][a-z0-9]+$/), // bare name only: sda, nvme0n1

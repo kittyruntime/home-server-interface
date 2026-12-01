@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Disk standby: on a hard disk's page in Storage, choose after how long it
+  spins down when idle (hdparm -S), with its state (spinning or in standby,
+  read without waking it). Kept in a udev rule by serial number, so it applies
+  again at boot and when the disk is plugged in. The system disk and SSDs are
+  left alone.
+
 - ZFS replication in Storage > Snapshots: copy a dataset on a schedule to
   another pool of this server or to a ZFS server over SSH, in full the first
   time and then as increments (zfs send / receive), never mounted on the

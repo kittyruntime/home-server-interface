@@ -538,6 +538,26 @@ print("%06d"%((struct.unpack(">I",h[o:o+4])[0]&0x7fffffff)%1000000))' "$secret" 
   log "Two-step verification turned on, used, refused and reset"
 }
 
+# Disk standby: a delay on a data disk is kept in HSI's udev rule (by serial)
+# and its config, the API reads it back, and "never" removes the rule. The
+# virtual disks refuse hdparm -S itself, a warning step.
+spindown_feature() {
+  local disk serial
+  log "Disk standby through HSI"
+  vm_apt_install hdparm || fail "could not install hdparm"
+  disk=$(data_disk 4)
+  serial=$(vm_ssh "lsblk -dno SERIAL /dev/$disk" | tr -d '[:space:]')
+  [[ -n $serial ]] || fail "/dev/$disk has no serial"
+  apply_plan disk.spindown "{\"serial\":\"$serial\",\"minutes\":20}" >/dev/null
+  vm_ssh "grep -q 'ENV{ID_SERIAL_SHORT}==\"$serial\", RUN+=\".*hdparm -S 240 /dev/%k\"' /etc/udev/rules.d/69-hsi-spindown.rules && grep -q '\"$serial\": 20' /etc/hsi/spindown.json" \
+    || fail "the standby delay is not in the udev rule and the config"
+  api_query storage.diskPower | python3 -c 'import json,sys; d=[x for x in json.load(sys.stdin)["disks"] if x["serial"]==sys.argv[1]]; assert d and d[0]["minutes"]==20, d' "$serial" \
+    || fail "the API does not read the standby delay back"
+  apply_plan disk.spindown "{\"serial\":\"$serial\",\"minutes\":0}" >/dev/null
+  vm_ssh '! test -e /etc/udev/rules.d/69-hsi-spindown.rules' || fail "\"never\" left the udev rule"
+  log "Standby delay set, read back and removed"
+}
+
 # Push notifications: the server has a VAPID key; a device subscribes with a
 # push service endpoint, one elsewhere (here the server itself) is refused,
 # and the device is listed, then unsubscribed.
@@ -1281,6 +1301,7 @@ case "$scenario" in
     api place.create '{"name":"New place","path":"/srv/vm-mirror/new-place"}' >/dev/null
     [[ $(vm_ssh 'stat -c "%G %a" /srv/vm-mirror/new-place') == "hsi-share 2775" ]] \
       || fail "the new Place's folder is $(vm_ssh 'stat -c "%U:%G %a" /srv/vm-mirror/new-place'), expected the share group, setgid and group-writable"
+    spindown_feature
     account_feature
     twofactor_feature
     push_feature
