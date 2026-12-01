@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.99.4] - 2026-12-01
+
 ### Changed
 
 - Faster interface: the frosted cards no longer blur what is behind them (at
@@ -2720,7 +2722,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.3...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.4...HEAD
+[1.99.4]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.3...v1.99.4
 [1.99.3]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.2...v1.99.3
 [1.99.2]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.1...v1.99.2
 [1.99.1]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.0...v1.99.1
