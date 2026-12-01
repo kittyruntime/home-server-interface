@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- ZFS replication in Storage > Snapshots: copy a dataset on a schedule to
+  another pool of this server or to a ZFS server over SSH, in full the first
+  time and then as increments (zfs send / receive), never mounted on the
+  target, an encrypted dataset sent raw. The target keeps the latest N copies;
+  a target that shares no copy is refused, never overwritten. Run now, and an
+  alert when a copy fails or has not succeeded for three periods.
+
 - Push notifications: in My profile, turn them on for each device; it then
   gets what the bell shows (alerts, and your own task results) even with HSI
   closed, through the browser's push service, encrypted. A tap opens the

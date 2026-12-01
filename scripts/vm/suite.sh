@@ -1522,6 +1522,41 @@ case "$scenario" in
     apply_plan zfs.snapshot.destroy "{\"snapshot\":\"$snap\"}" >/dev/null
     vm_ssh "! zfs list -t snapshot '$snap' >/dev/null 2>&1" || fail "$snap was not deleted"
     log "Snapshots taken, browsed, restored, rolled back and scheduled through HSI"
+    # Replication: tank/media copied to tank/replica, in full then as an
+    # increment; a target that shares no copy is refused untouched; then over
+    # SSH to this same server. Removing the rules keeps the copies.
+    repl_wait() {
+      local i st
+      for i in $(seq 1 120); do
+        st=$(api_query storage.zfs.replication | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"].get(sys.argv[1],{}).get("status",""))' "$1")
+        [[ $st == ok || $st == error ]] && { echo "$st"; return; }
+        sleep 1
+      done
+      echo timeout
+    }
+    repl1=$(python3 -c 'import uuid; print(uuid.uuid4())'); repl2=$(python3 -c 'import uuid; print(uuid.uuid4())'); repl3=$(python3 -c 'import uuid; print(uuid.uuid4())')
+    apply_plan zfs.replication.save "{\"id\":\"$repl1\",\"source\":\"tank/media\",\"every\":\"daily\",\"keep\":3,\"target\":{\"kind\":\"local\",\"dataset\":\"tank/replica\"}}" >/dev/null
+    api storage.zfs.replicationRun "{\"id\":\"$repl1\"}" >/dev/null
+    [[ $(repl_wait "$repl1") == ok ]] || fail "the first replication failed: $(api_query storage.zfs.replication)"
+    vm_ssh 'echo more > /srv/tank/media/later-repl.txt'
+    api storage.zfs.replicationRun "{\"id\":\"$repl1\"}" >/dev/null
+    [[ $(repl_wait "$repl1") == ok ]] || fail "the incremental replication failed: $(api_query storage.zfs.replication)"
+    [[ $(vm_ssh 'zfs list -H -t snapshot -o name -d 1 tank/replica | grep -c "@hsi-repl-"') == 2 ]] || fail "tank/replica does not hold two copies"
+    [[ $(vm_ssh 'zfs get -H -o value mounted tank/replica') == no ]] || fail "the copy is mounted"
+    vm_ssh 'zfs create -o mountpoint=none tank/foreign'
+    apply_plan zfs.replication.save "{\"id\":\"$repl2\",\"source\":\"tank/media\",\"every\":\"daily\",\"keep\":3,\"target\":{\"kind\":\"local\",\"dataset\":\"tank/foreign\"}}" >/dev/null
+    api storage.zfs.replicationRun "{\"id\":\"$repl2\"}" >/dev/null
+    [[ $(repl_wait "$repl2") == error ]] || fail "a target that shares no copy was not refused"
+    [[ -z $(vm_ssh 'zfs list -H -t snapshot -o name -d 1 tank/foreign') ]] || fail "the refused target was written to"
+    vm_ssh 'mkdir -p /root/.ssh && chmod 700 /root/.ssh && ssh-keygen -q -t ed25519 -N "" -f /root/.ssh/hsi_replication && cat /root/.ssh/hsi_replication.pub >> /root/.ssh/authorized_keys && ssh-keyscan -H 127.0.0.1 >> /root/.ssh/known_hosts 2>/dev/null' \
+      || fail "could not set up the SSH key"
+    apply_plan zfs.replication.save "{\"id\":\"$repl3\",\"source\":\"tank/media\",\"every\":\"daily\",\"keep\":2,\"target\":{\"kind\":\"ssh\",\"dataset\":\"tank/replica-ssh\",\"host\":\"127.0.0.1\",\"port\":22,\"user\":\"root\",\"keyPath\":\"/root/.ssh/hsi_replication\"}}" >/dev/null
+    api storage.zfs.replicationRun "{\"id\":\"$repl3\"}" >/dev/null
+    [[ $(repl_wait "$repl3") == ok ]] || fail "the replication over SSH failed: $(api_query storage.zfs.replication)"
+    vm_ssh 'zfs list -H -t snapshot -o name -d 1 tank/replica-ssh | grep -q "@hsi-repl-"' || fail "tank/replica-ssh holds no copy"
+    for id in "$repl1" "$repl2" "$repl3"; do apply_plan zfs.replication.remove "{\"id\":\"$id\"}" >/dev/null; done
+    vm_ssh 'zfs list tank/replica >/dev/null && zfs destroy -r tank/replica && zfs destroy -r tank/replica-ssh && zfs destroy tank/foreign && rm -f /srv/tank/media/later-repl.txt' || fail "the copies were not kept after removing the rules"
+    log "Replication: full, incremental, refused, over SSH, removed"
     # zvols: a sparse one is created as a block device, grown (never shrunk:
     # refused), and deleted.
     apply_plan zfs.zvol.create '{"name":"tank/vm1","size":1073741824,"sparse":true}' >/dev/null
