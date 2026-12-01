@@ -760,6 +760,9 @@ export default {
     radii: { theme: 'Thème', square: 'Carré', slight: 'Léger', round: 'Rond', pill: 'Pilule' },
     density: 'Densité',
     densities: { compact: 'Compact', default: 'Par défaut', roomy: 'Aéré' },
+    wallpaper: 'Fond d’écran',
+    wallpaperHint: 'Derrière les applications, dans les deux dispositions : les barres sont en verre par-dessus, et le contenu repose sur un voile de ce fond.',
+    changeWallpaper: 'Changer le fond d’écran',
     reset: 'Réinitialiser l’apparence',
   },
   profile: {
