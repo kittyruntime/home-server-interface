@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.99.3] - 2026-12-01
+
 ### Changed
 
 - Inside an app, the solid surfaces of its own layout (the Places column of
@@ -2709,7 +2711,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.2...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.3...HEAD
+[1.99.3]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.2...v1.99.3
 [1.99.2]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.1...v1.99.2
 [1.99.1]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.0...v1.99.1
 [1.99.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.98.0...v1.99.0
