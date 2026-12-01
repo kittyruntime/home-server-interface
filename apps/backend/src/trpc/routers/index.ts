@@ -30,12 +30,14 @@ import { assistantRouter } from './assistant'
 import { dashboardRouter } from './dashboard'
 import { widgetSourceRouter } from './widgetSource'
 import { twoFactorRouter } from './twoFactor'
+import { pushRouter } from './push'
 
 export const appRouter = router({
   auth: authRouter,
   setup: setupRouter,
   user: userRouter,
   twoFactor: twoFactorRouter,
+  push: pushRouter,
   place: placeRouter,
   fs: fsRouter,
   trash: trashRouter,

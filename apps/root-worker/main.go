@@ -1244,6 +1244,8 @@ func main() {
 		"root.sys.lvm.info":              handleLvmInfo,
 		"root.sys.smart":                 handleSmartInfo,
 		"root.sys.diskPower":             handleDiskPower,
+		"root.zfs.replication.list":      handleZfsReplicationList,
+		"root.zfs.replication.run":       handleZfsReplicationRun,
 		"root.sys.tools":                 handleHostTools,
 		"root.sys.maintenance.get":       handleMaintenanceGet,
 		"root.sys.maintenance.set":       handleMaintenanceSet,
