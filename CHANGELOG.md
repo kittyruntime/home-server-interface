@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Encrypted ZFS datasets: a new dataset can be encrypted with a passphrase
+  (aes-256-gcm). After a start it stays locked until the passphrase is typed in
+  Storage > Volumes, or HSI unlocks it by itself when its key is kept on the
+  server (a root-only file). Lock, unlock and forget the kept key from the
+  dataset list; the passphrase never reaches the audit log or the plan shown.
+
+- Quotas per account on a ZFS dataset (Storage > Volumes, a dataset's
+  Quotas): what each account uses there and the most it may (ZFS
+  userquota), enforced by ZFS whether files come through Files, SMB or SFTP.
+  Files shows the account's quota under the listing in place of the free
+  space. A dataset's own quota is set as before, in its settings.
+
+- Disk standby: on a hard disk's page in Storage, choose after how long it
+  spins down when idle (hdparm -S), with its state (spinning or in standby,
+  read without waking it). Kept in a udev rule by serial number, so it applies
+  again at boot and when the disk is plugged in. The system disk and SSDs are
+  left alone.
+
+- ZFS replication in Storage > Snapshots: copy a dataset on a schedule to
+  another pool of this server or to a ZFS server over SSH, in full the first
+  time and then as increments (zfs send / receive), never mounted on the
+  target, an encrypted dataset sent raw. The target keeps the latest N copies;
+  a target that shares no copy is refused, never overwritten. Run now, and an
+  alert when a copy fails or has not succeeded for three periods.
+
+- Push notifications: in My profile, turn them on for each device; it then
+  gets what the bell shows (alerts, and your own task results) even with HSI
+  closed, through the browser's push service, encrypted. A tap opens the
+  Activity page. Needs HTTPS with a trusted certificate; on an iPhone or iPad,
+  HSI added to the home screen (the dashboard is now installable).
+
+### Changed
+
+- The dashboard's ready-made sources for an app's API (Jellyfin, Immich,
+  Nextcloud, AdGuard Home, Home Assistant, Syncthing) come from the App Store
+  catalog with the apps, no longer from HSI itself; HSI keeps its own server
+  command templates.
+
 ### Security
 
 - cross-spawn 7.1.2 in the release runtime (prisma's tooling). The advisory

@@ -5,7 +5,7 @@ import { requestSync } from '../nats'
 import { dispatchEvent, type NotificationEvent, type Severity } from './notifications'
 import { log } from '../utils/log'
 import { BACKUP_ALERT_SOURCE, backupFindings, backupTargets, type BackupStatus } from './backup-status'
-import { lvmSnapshotAlerts, maintenanceAlerts, remoteMountAlerts } from './storage-alerts'
+import { lvmSnapshotAlerts, maintenanceAlerts, remoteMountAlerts, replicationAlerts } from './storage-alerts'
 
 type CheckResult = { target: string; message: string; severity: Severity }
 // authoritative: the check covers every target it can raise, so a target it
@@ -211,6 +211,11 @@ async function checkLvmSnapshots(): Promise<CheckOutcome> {
   return lvmSnapshotAlerts(snapshots ?? [])
 }
 
+async function checkReplication(): Promise<CheckOutcome> {
+  const { rules, state } = await requestSync<{ rules: Parameters<typeof replicationAlerts>[0]; state: Parameters<typeof replicationAlerts>[1] }>('root.zfs.replication.list', {}, 15_000)
+  return replicationAlerts(rules ?? [], state ?? {})
+}
+
 async function checkMaintenance(): Promise<CheckOutcome> {
   const { tasks } = await requestSync<{ tasks: Parameters<typeof maintenanceAlerts>[0] }>('root.sys.maintenance.get', {}, 10_000)
   return maintenanceAlerts(tasks ?? {})
@@ -237,6 +242,7 @@ const checkers: Checker[] = [
   { source: 'storage.lvm-snapshot', check: checkLvmSnapshots },
   { source: 'storage.maintenance', check: checkMaintenance },
   { source: 'storage.remote-mount', check: checkRemoteMounts },
+  { source: 'storage.replication', check: checkReplication },
   { source: BACKUP_ALERT_SOURCE, check: checkBackups },
 ]
 

@@ -353,9 +353,18 @@ func planZfsDatasetCreate(raw json.RawMessage) (*opPlan, *fsError) {
 		Name        string `json:"name"`
 		Quota       int64  `json:"quota"`
 		Compression string `json:"compression"`
+		// Encrypted with this passphrase when set; its key kept on this server
+		// (loaded at startup) when KeepKey.
+		Passphrase string `json:"passphrase"`
+		KeepKey    bool   `json:"keepKey"`
 	}
 	if err := json.Unmarshal(raw, &req); err != nil {
 		return nil, badRequest(err)
+	}
+	if req.Passphrase != "" {
+		if err := validPassphrase(req.Passphrase); err != nil {
+			return nil, &fsError{Code: "ERR", Message: err.Error()}
+		}
 	}
 	pool, parent, last, ok := splitDataset(req.Name)
 	if !ok {
@@ -392,12 +401,25 @@ func planZfsDatasetCreate(raw json.RawMessage) (*opPlan, *fsError) {
 	if zfsCompressions[req.Compression] {
 		argv = append(argv, "-o", "compression="+req.Compression)
 	}
+	if req.Passphrase != "" {
+		argv = append(argv, "-o", "encryption=aes-256-gcm", "-o", "keyformat=passphrase", "-o", "keylocation=prompt")
+	}
 	argv = append(argv, req.Name)
 	summary := "Create the dataset " + req.Name
+	if req.Passphrase != "" {
+		summary = "Create the encrypted dataset " + req.Name + " (aes-256-gcm, your passphrase)"
+	}
 	if mp != "" {
 		summary += ", mounted on " + mp
 	}
 	steps := []planStep{cmdStep(req.Name, summary, argv)}
+	if req.Passphrase != "" {
+		steps = []planStep{secretStep(req.Name, summary, argv, req.Passphrase)}
+		if req.KeepKey {
+			steps = append(steps, keepKeyStep(req.Name, req.Passphrase),
+				cmdStep(req.Name, "Load the key of "+req.Name+" from that file at startup", []string{"zfs", "set", "keylocation=file://" + zfsKeyPath(req.Name), req.Name}))
+		}
+	}
 	if mp != "" && isWatchedPool(pool) {
 		next := []watchedPool{}
 		for _, w := range loadWatchedPools() {

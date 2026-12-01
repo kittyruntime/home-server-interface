@@ -538,6 +538,48 @@ print("%06d"%((struct.unpack(">I",h[o:o+4])[0]&0x7fffffff)%1000000))' "$secret" 
   log "Two-step verification turned on, used, refused and reset"
 }
 
+# Disk standby: a delay on a data disk is kept in HSI's udev rule (by serial)
+# and its config, the API reads it back, and "never" removes the rule. The
+# virtual disks refuse hdparm -S itself, a warning step.
+spindown_feature() {
+  local disk serial
+  log "Disk standby through HSI"
+  vm_apt_install hdparm || fail "could not install hdparm"
+  disk=$(data_disk 4)
+  serial=$(vm_ssh "lsblk -dno SERIAL /dev/$disk" | tr -d '[:space:]')
+  [[ -n $serial ]] || fail "/dev/$disk has no serial"
+  apply_plan disk.spindown "{\"serial\":\"$serial\",\"minutes\":20}" >/dev/null
+  vm_ssh "grep -q 'ENV{ID_SERIAL_SHORT}==\"$serial\", RUN+=\".*hdparm -S 240 /dev/%k\"' /etc/udev/rules.d/69-hsi-spindown.rules && grep -q '\"$serial\": 20' /etc/hsi/spindown.json" \
+    || fail "the standby delay is not in the udev rule and the config"
+  api_query storage.diskPower | python3 -c 'import json,sys; d=[x for x in json.load(sys.stdin)["disks"] if x["serial"]==sys.argv[1]]; assert d and d[0]["minutes"]==20, d' "$serial" \
+    || fail "the API does not read the standby delay back"
+  apply_plan disk.spindown "{\"serial\":\"$serial\",\"minutes\":0}" >/dev/null
+  vm_ssh '! test -e /etc/udev/rules.d/69-hsi-spindown.rules' || fail "\"never\" left the udev rule"
+  log "Standby delay set, read back and removed"
+}
+
+# Push notifications: the server has a VAPID key; a device subscribes with a
+# push service endpoint, one elsewhere (here the server itself) is refused,
+# and the device is listed, then unsubscribed.
+push_feature() {
+  local key ep p256 auth
+  log "Push notifications"
+  key=$(api_query push.key | python3 -c 'import json,sys; print(json.load(sys.stdin)["publicKey"] or "")')
+  [[ ${#key} -gt 60 ]] || fail "the server has no VAPID key"
+  ep="https://fcm.googleapis.com/fcm/send/vm-test-$RANDOM"
+  p256=$(python3 -c 'print("B"+"A"*86)'); auth=$(python3 -c 'print("A"*22)')
+  api_error push.subscribe "{\"endpoint\":\"https://127.0.0.1:9001/trpc/auth.logout\",\"keys\":{\"p256dh\":\"$p256\",\"auth\":\"$auth\"}}" | grep -q 'not supported' \
+    || fail "an endpoint outside the push services was accepted"
+  api push.subscribe "{\"endpoint\":\"$ep\",\"keys\":{\"p256dh\":\"$p256\",\"auth\":\"$auth\"},\"label\":\"VM\"}" >/dev/null
+  api_query push.devices | grep -q "$ep" || fail "the subscribed device is not listed"
+  # Another account cannot take the endpoint over without the device's keys.
+  API_TOKEN=/root/token-vmuser api_error push.subscribe "{\"endpoint\":\"$ep\",\"keys\":{\"p256dh\":\"B$p256\",\"auth\":\"$auth\"}}" | grep -q 'another device' \
+    || fail "another account took the push endpoint over"
+  api push.unsubscribe "{\"endpoint\":\"$ep\"}" >/dev/null
+  api_query push.devices | grep -q "$ep" && fail "the device is still listed after unsubscribing"
+  log "Push: key, subscription, refusal and removal"
+}
+
 # grant_vmuser: vmuser may read, write and delete in the mirror's Place, and
 # /root/token-vmuser signs it in.
 grant_vmuser() {
@@ -1259,8 +1301,10 @@ case "$scenario" in
     api place.create '{"name":"New place","path":"/srv/vm-mirror/new-place"}' >/dev/null
     [[ $(vm_ssh 'stat -c "%G %a" /srv/vm-mirror/new-place') == "hsi-share 2775" ]] \
       || fail "the new Place's folder is $(vm_ssh 'stat -c "%U:%G %a" /srv/vm-mirror/new-place'), expected the share group, setgid and group-writable"
+    spindown_feature
     account_feature
     twofactor_feature
+    push_feature
     files_feature
     smb_feature
     nfs_feature
@@ -1483,6 +1527,20 @@ case "$scenario" in
     [[ $(vm_ssh "cat '/srv/tank/media/mine/$restored' /srv/tank/media/mine/note.txt; stat -c %U '/srv/tank/media/mine/$restored'") == $'first\nsecond\nvmadmin' ]] \
       || fail "the previous version was not restored beside note.txt as vmadmin's $restored"
     api_get fs.versionLs "{\"path\":\"/srv/tank/media/mine\",\"snapshot\":\"$snapv\"}" | grep -q '"note.txt"' || fail "the folder version does not list note.txt"
+    # A quota for vmadmin on tank/media: listed, read back by the file
+    # manager, enforced by ZFS (writing stops well before 50 MiB), then removed.
+    # ZFS counts an account's space when a transaction group is written:
+    # zpool sync after each file, so the next write sees the count.
+    apply_plan zfs.userquota '{"dataset":"tank/media","user":"vmadmin","bytes":2097152}' >/dev/null
+    api_get storage.zfs.userspace '{"dataset":"tank/media"}' | python3 -c 'import json,sys; u=[x for x in json.load(sys.stdin)["users"] if x["user"]=="vmadmin"]; assert u and u[0]["quota"]==2097152, u' \
+      || fail "the quota of vmadmin is not listed"
+    api_get fs.quota '{"path":"/srv/tank/media/mine"}' | python3 -c 'import json,sys; q=json.load(sys.stdin); assert q["zfs"] and q["userQuota"]==2097152, q' \
+      || fail "the file manager does not read the quota"
+    vm_ssh 'for i in $(seq 1 50); do runuser -u vmadmin -- dd if=/dev/urandom of=/srv/tank/media/mine/fill-$i bs=1M count=1 status=none conv=fsync 2>/dev/null || exit 0; zpool sync tank; done; exit 1' \
+      || fail "ZFS did not stop vmadmin at its quota"
+    apply_plan zfs.userquota '{"dataset":"tank/media","user":"vmadmin","bytes":0}' >/dev/null
+    vm_ssh 'rm -f /srv/tank/media/mine/fill-* && [ "$(zfs get -H -p -o value userquota@vmadmin tank/media)" = 0 ]' || fail "the quota was not removed"
+    log "A user quota set, read, enforced and removed"
     # Over SMB, a guest share on the dataset shows the snapshots holding
     # hello.txt (the manual ones and the hourly one) as previous versions.
     vm_apt_install samba smbclient || fail "could not install Samba"
@@ -1499,6 +1557,70 @@ case "$scenario" in
     apply_plan zfs.snapshot.destroy "{\"snapshot\":\"$snap\"}" >/dev/null
     vm_ssh "! zfs list -t snapshot '$snap' >/dev/null 2>&1" || fail "$snap was not deleted"
     log "Snapshots taken, browsed, restored, rolled back and scheduled through HSI"
+    # Encryption: tank/secret created with a passphrase, locked (unmounted,
+    # key unloaded), a wrong passphrase refused, unlocked with its key kept,
+    # unlocked by the worker after a restart, its key forgotten, deleted.
+    apply_plan zfs.dataset.create '{"name":"tank/secret","passphrase":"vm secret phrase"}' >/dev/null
+    [[ $(vm_ssh 'zfs get -H -o value encryption,keystatus,mounted tank/secret | tr "\n" " "') == "aes-256-gcm available yes " ]] \
+      || fail "tank/secret is not encrypted and mounted"
+    vm_ssh 'echo hidden > /srv/tank/secret/note.txt'
+    apply_plan zfs.key.unload '{"name":"tank/secret"}' >/dev/null
+    [[ $(vm_ssh 'zfs get -H -o value keystatus,mounted tank/secret | tr "\n" " "') == "unavailable no " ]] || fail "tank/secret was not locked"
+    plan=$(api storage.plan '{"op":"zfs.key.load","input":{"name":"tank/secret","passphrase":"not the phrase"}}')
+    fp=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["fingerprint"])' "$plan")
+    wrong=$(api storage.execute "{\"op\":\"zfs.key.load\",\"input\":{\"name\":\"tank/secret\",\"passphrase\":\"not the phrase\"},\"fingerprint\":\"$fp\"}")
+    python3 -c 'import json,sys; assert not json.loads(sys.argv[1])["ok"]' "$wrong" || fail "a wrong passphrase unlocked tank/secret"
+    apply_plan zfs.key.load '{"name":"tank/secret","passphrase":"vm secret phrase","keep":true}' >/dev/null
+    [[ $(vm_ssh 'cat /srv/tank/secret/note.txt') == hidden ]] || fail "tank/secret was not unlocked and mounted"
+    vm_ssh 'f=/etc/hsi/zfs-keys/tank%2Fsecret.key; [ "$(stat -c %a "$f")" = 600 ] && [ "$(zfs get -H -o value keylocation tank/secret)" = "file://$f" ]' \
+      || fail "the key of tank/secret is not kept"
+    vm_ssh 'zfs unmount tank/secret && zfs unload-key tank/secret && systemctl restart hsi-worker.service'
+    vm_until 60 "the worker did not unlock tank/secret with its kept key" '[ "$(zfs get -H -o value mounted tank/secret)" = yes ]'
+    # The worker reconnects to NATS on its own time after the restart.
+    for i in $(seq 1 30); do
+      api_query storage.zfs.list 2>/dev/null | python3 -c 'import json,sys; d=[x for x in json.load(sys.stdin)["datasets"] if x["name"]=="tank/secret"]; assert d and d[0]["encrypted"] and d[0]["keyKept"] and d[0]["keyStatus"]=="available", d' 2>/dev/null && break
+      [[ $i == 30 ]] && fail "the dataset list does not show tank/secret as encrypted with a kept key"
+      sleep 1
+    done
+    apply_plan zfs.key.forget '{"name":"tank/secret"}' >/dev/null
+    vm_ssh '[ ! -e "/etc/hsi/zfs-keys/tank%2Fsecret.key" ] && [ "$(zfs get -H -o value keylocation tank/secret)" = prompt ]' || fail "the key of tank/secret was not forgotten"
+    apply_plan zfs.dataset.destroy '{"name":"tank/secret"}' >/dev/null
+    log "Encryption: created, locked, wrong phrase refused, unlocked, kept key loaded at start, forgotten"
+    # Replication: tank/media copied to tank/replica, in full then as an
+    # increment; a target that shares no copy is refused untouched; then over
+    # SSH to this same server. Removing the rules keeps the copies.
+    repl_wait() {
+      local i st
+      for i in $(seq 1 120); do
+        st=$(api_query storage.zfs.replication | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"].get(sys.argv[1],{}).get("status",""))' "$1")
+        [[ $st == ok || $st == error ]] && { echo "$st"; return; }
+        sleep 1
+      done
+      echo timeout
+    }
+    repl1=$(python3 -c 'import uuid; print(uuid.uuid4())'); repl2=$(python3 -c 'import uuid; print(uuid.uuid4())'); repl3=$(python3 -c 'import uuid; print(uuid.uuid4())')
+    apply_plan zfs.replication.save "{\"id\":\"$repl1\",\"source\":\"tank/media\",\"every\":\"daily\",\"keep\":3,\"target\":{\"kind\":\"local\",\"dataset\":\"tank/replica\"}}" >/dev/null
+    api storage.zfs.replicationRun "{\"id\":\"$repl1\"}" >/dev/null
+    [[ $(repl_wait "$repl1") == ok ]] || fail "the first replication failed: $(api_query storage.zfs.replication)"
+    vm_ssh 'echo more > /srv/tank/media/later-repl.txt'
+    api storage.zfs.replicationRun "{\"id\":\"$repl1\"}" >/dev/null
+    [[ $(repl_wait "$repl1") == ok ]] || fail "the incremental replication failed: $(api_query storage.zfs.replication)"
+    [[ $(vm_ssh 'zfs list -H -t snapshot -o name -d 1 tank/replica | grep -c "@hsi-repl-"') == 2 ]] || fail "tank/replica does not hold two copies"
+    [[ $(vm_ssh 'zfs get -H -o value mounted tank/replica') == no ]] || fail "the copy is mounted"
+    vm_ssh 'zfs create -o mountpoint=none tank/foreign'
+    apply_plan zfs.replication.save "{\"id\":\"$repl2\",\"source\":\"tank/media\",\"every\":\"daily\",\"keep\":3,\"target\":{\"kind\":\"local\",\"dataset\":\"tank/foreign\"}}" >/dev/null
+    api storage.zfs.replicationRun "{\"id\":\"$repl2\"}" >/dev/null
+    [[ $(repl_wait "$repl2") == error ]] || fail "a target that shares no copy was not refused"
+    [[ -z $(vm_ssh 'zfs list -H -t snapshot -o name -d 1 tank/foreign') ]] || fail "the refused target was written to"
+    vm_ssh 'mkdir -p /root/.ssh && chmod 700 /root/.ssh && ssh-keygen -q -t ed25519 -N "" -f /root/.ssh/hsi_replication && cat /root/.ssh/hsi_replication.pub >> /root/.ssh/authorized_keys && ssh-keyscan -H 127.0.0.1 >> /root/.ssh/known_hosts 2>/dev/null' \
+      || fail "could not set up the SSH key"
+    apply_plan zfs.replication.save "{\"id\":\"$repl3\",\"source\":\"tank/media\",\"every\":\"daily\",\"keep\":2,\"target\":{\"kind\":\"ssh\",\"dataset\":\"tank/replica-ssh\",\"host\":\"127.0.0.1\",\"port\":22,\"user\":\"root\",\"keyPath\":\"/root/.ssh/hsi_replication\"}}" >/dev/null
+    api storage.zfs.replicationRun "{\"id\":\"$repl3\"}" >/dev/null
+    [[ $(repl_wait "$repl3") == ok ]] || fail "the replication over SSH failed: $(api_query storage.zfs.replication)"
+    vm_ssh 'zfs list -H -t snapshot -o name -d 1 tank/replica-ssh | grep -q "@hsi-repl-"' || fail "tank/replica-ssh holds no copy"
+    for id in "$repl1" "$repl2" "$repl3"; do apply_plan zfs.replication.remove "{\"id\":\"$id\"}" >/dev/null; done
+    vm_ssh 'zfs list tank/replica >/dev/null && zfs destroy -r tank/replica && zfs destroy -r tank/replica-ssh && zfs destroy tank/foreign && rm -f /srv/tank/media/later-repl.txt' || fail "the copies were not kept after removing the rules"
+    log "Replication: full, incremental, refused, over SSH, removed"
     # zvols: a sparse one is created as a block device, grown (never shrunk:
     # refused), and deleted.
     apply_plan zfs.zvol.create '{"name":"tank/vm1","size":1073741824,"sparse":true}' >/dev/null

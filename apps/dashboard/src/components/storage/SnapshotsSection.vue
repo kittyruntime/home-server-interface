@@ -15,6 +15,7 @@ import { byDataset, fromLvm, snapKind, type Snap } from './snapshot-model'
 import { useStorageData } from './store'
 import TypeBadge from './TypeBadge.vue'
 import SnapshotBrowser from './SnapshotBrowser.vue'
+import ReplicationCard from './ReplicationCard.vue'
 import { ChevronRightIcon } from '@lucide/vue'
 
 // Snapshots of the ZFS datasets and of the LVM volumes: taken by hand or on a
@@ -120,7 +121,7 @@ async function saveRules() {
 
 // Names HSI handles (the worker refuses others, such as one with a space).
 const manageable = (s: Snap) => (s.type === 'lvm' ? /^[A-Za-z0-9+_.][A-Za-z0-9+_.-]{0,126}$/ : /^[A-Za-z0-9_.:-]{1,128}$/).test(s.short)
-const KIND_CLASS: Record<string, string> = { manual: 'bg-base-200 text-base-content', other: 'bg-base-200 text-base-content/70' }
+const KIND_CLASS: Record<string, string> = { manual: 'bg-base-200 text-base-content', repl: 'bg-info/15 text-base-content', other: 'bg-base-200 text-base-content/70' }
 </script>
 
 <template>
@@ -162,6 +163,8 @@ const KIND_CLASS: Record<string, string> = { manual: 'bg-base-200 text-base-cont
           <Button v-if="dirty" size="xs" :disabled="invalid" @click="saveRules">{{ t('ui.storage.MaintenanceSection.saveSchedule') }}</Button>
         </div>
       </Card>
+
+      <ReplicationCard v-if="zfsTargets.length" :datasets="zfsTargets" />
 
       <Card v-for="g in groups" :key="g.dataset" class="mb-3 block gap-0 py-0">
         <div class="flex flex-wrap items-center gap-3 p-4">

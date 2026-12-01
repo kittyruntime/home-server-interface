@@ -57,6 +57,20 @@ Where else alerts go (email, Discord, Slack, ntfy, webhooks) is set by an
 administrator in Settings > Notifications, see
 [Monitoring and notifications](/home-server-interface/guide/features/monitoring/#notifications).
 
+### On your phone
+
+In My profile, **Notifications on this device** turns push notifications on
+for the browser you are using. That device then gets what the bell shows
+(alerts, and your own task results) even with HSI closed; a tap opens the
+Activity page. Turn it on on each device you want notified.
+
+- It needs HTTPS with a certificate the browser trusts (Settings > Secure
+  access).
+- On an iPhone or iPad, add HSI to the home screen first (Share, Add to Home
+  Screen), then turn it on from there.
+- The notification goes, encrypted, through the push service of the browser
+  (Google, Mozilla, Apple or Microsoft): HSI posts only to those services.
+
 ## My profile
 
 ![My profile, with the themes](../../../../assets/profile.png)
