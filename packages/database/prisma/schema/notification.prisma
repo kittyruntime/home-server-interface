@@ -53,3 +53,29 @@ model NotificationDelivery {
 
   @@index([status, nextAttemptAt])
 }
+
+// A device a user turned push notifications on for (Web Push). It receives
+// what the user sees in the bell: global alerts and their own task results.
+// An endpoint the push service reports gone (404, 410) is deleted.
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  label     String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// The server's VAPID key pair, made once; the private key is encrypted with
+// HSI_SECRETS_KEY.
+model PushKeys {
+  id         String   @id @default("default")
+  publicKey  String
+  privateKey String
+  createdAt  DateTime @default(now())
+}

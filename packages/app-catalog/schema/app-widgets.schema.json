@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kittyruntime/home-server-interface-apps/schema/app-widgets.v1.json",
+  "title": "HSI App Store widgets of an app",
+  "maxItems": 5,
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      },
+      "hint": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      },
+      "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535
+      },
+      "path": {
+        "type": "string",
+        "maxLength": 300,
+        "pattern": "^\\/.*"
+      },
+      "header": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{1,64}$"
+          },
+          "prefix": {
+            "type": "string",
+            "maxLength": 20
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "intervalSec": {
+        "type": "integer",
+        "minimum": 30,
+        "maximum": 86400
+      },
+      "trackPath": {
+        "type": "string",
+        "maxLength": 100
+      },
+      "widget": {
+        "type": "object",
+        "properties": {
+          "display": {
+            "type": "string",
+            "enum": [
+              "number",
+              "gauge",
+              "chart",
+              "status",
+              "list",
+              "text"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "number",
+              "percent",
+              "bytes",
+              "bitrate",
+              "duration",
+              "date",
+              "text",
+              "bool"
+            ]
+          },
+          "caption": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "captionFormat": {
+            "type": "string",
+            "enum": [
+              "number",
+              "percent",
+              "bytes",
+              "bitrate",
+              "duration",
+              "date",
+              "text",
+              "bool"
+            ]
+          },
+          "min": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "max": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "warn": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "bad": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "list": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "number",
+                  "percent",
+                  "bytes",
+                  "bitrate",
+                  "duration",
+                  "date",
+                  "text",
+                  "bool"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "label",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "display",
+          "value",
+          "format"
+        ],
+        "additionalProperties": false
+      },
+      "translations": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string",
+          "pattern": "^[a-z]{2}$"
+        },
+        "additionalProperties": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "hint": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          "required": [
+            "name",
+            "hint"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "hint",
+      "path",
+      "intervalSec",
+      "widget"
+    ],
+    "additionalProperties": false
+  }
+}
