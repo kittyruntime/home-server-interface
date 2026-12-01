@@ -538,6 +538,28 @@ print("%06d"%((struct.unpack(">I",h[o:o+4])[0]&0x7fffffff)%1000000))' "$secret" 
   log "Two-step verification turned on, used, refused and reset"
 }
 
+# Push notifications: the server has a VAPID key; a device subscribes with a
+# push service endpoint, one elsewhere (here the server itself) is refused,
+# and the device is listed, then unsubscribed.
+push_feature() {
+  local key ep p256 auth
+  log "Push notifications"
+  key=$(api_query push.key | python3 -c 'import json,sys; print(json.load(sys.stdin)["publicKey"] or "")')
+  [[ ${#key} -gt 60 ]] || fail "the server has no VAPID key"
+  ep="https://fcm.googleapis.com/fcm/send/vm-test-$RANDOM"
+  p256=$(python3 -c 'print("B"+"A"*86)'); auth=$(python3 -c 'print("A"*22)')
+  api_error push.subscribe "{\"endpoint\":\"https://127.0.0.1:9001/trpc/auth.logout\",\"keys\":{\"p256dh\":\"$p256\",\"auth\":\"$auth\"}}" | grep -q 'not supported' \
+    || fail "an endpoint outside the push services was accepted"
+  api push.subscribe "{\"endpoint\":\"$ep\",\"keys\":{\"p256dh\":\"$p256\",\"auth\":\"$auth\"},\"label\":\"VM\"}" >/dev/null
+  api_query push.devices | grep -q "$ep" || fail "the subscribed device is not listed"
+  # Another account cannot take the endpoint over without the device's keys.
+  API_TOKEN=/root/token-vmuser api_error push.subscribe "{\"endpoint\":\"$ep\",\"keys\":{\"p256dh\":\"B$p256\",\"auth\":\"$auth\"}}" | grep -q 'another device' \
+    || fail "another account took the push endpoint over"
+  api push.unsubscribe "{\"endpoint\":\"$ep\"}" >/dev/null
+  api_query push.devices | grep -q "$ep" && fail "the device is still listed after unsubscribing"
+  log "Push: key, subscription, refusal and removal"
+}
+
 # grant_vmuser: vmuser may read, write and delete in the mirror's Place, and
 # /root/token-vmuser signs it in.
 grant_vmuser() {
@@ -1261,6 +1283,7 @@ case "$scenario" in
       || fail "the new Place's folder is $(vm_ssh 'stat -c "%U:%G %a" /srv/vm-mirror/new-place'), expected the share group, setgid and group-writable"
     account_feature
     twofactor_feature
+    push_feature
     files_feature
     smb_feature
     nfs_feature
