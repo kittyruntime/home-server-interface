@@ -61,15 +61,15 @@ interface PlanFamily {
   plan: (caller: Caller, op: string, input: unknown) => Promise<{ steps: Array<{ destructive?: boolean; summary?: string }>; fingerprint: string }>
 }
 
-// Network, HTTPS, server name and backup settings go through the storage
-// router's plans, but belong to the system scope.
-const SYSTEM_PLAN_OPS = /^(network\.|tls\.|system\.identity$|backup\.)/
+// Network, firewall, HTTPS, server name and backup settings go through the
+// storage router's plans, but belong to the system scope.
+const SYSTEM_PLAN_OPS = /^(network\.|firewall\.|tls\.|system\.identity$|backup\.)/
 
 const FAMILIES: Record<string, PlanFamily> = {
   storage: {
     kind: 'storage', requires: 'storage', scopes: ['storage:write', 'system:write'],
     scope: op => SYSTEM_PLAN_OPS.test(op) ? 'system:write' : 'storage:write',
-    ops: 'format, part.init, part.create, part.delete, pv.create, vg.create, lv.create, lv.remove, vg.remove, mount, umount, raid.create, raid.stop, raid.fail, raid.remove, raid.add, import.assemble, import.activate, volume.expand, storage.reapply, storage.accept, system.identity, network.ipv4, tls.*, backup.plan.save, backup.plan.remove, backup.repository.save, backup.repository.remove, backup.restore',
+    ops: 'format, part.init, part.create, part.delete, pv.create, vg.create, lv.create, lv.remove, vg.remove, mount, umount, raid.create, raid.stop, raid.fail, raid.remove, raid.add, import.assemble, import.activate, volume.expand, storage.reapply, storage.accept, system.identity, network.ipv4, firewall.apply, tls.*, backup.plan.save, backup.plan.remove, backup.repository.save, backup.repository.remove, backup.restore',
     plan: (c, op, input) => c.storage.plan({ op: op as never, input }),
   },
   app: {

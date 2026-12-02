@@ -270,6 +270,21 @@ const PLAN_INPUTS = {
     timezone: z.string().max(64).regex(/^[A-Za-z0-9_+\-/]+$/, 'Invalid time zone').optional(),
   }),
   // Network (#11): IPv4 addressing and DNS of one interface, admins only.
+  // Firewall: HSI's nftables table. HSI and SSH are always let in (from
+  // anywhere or the private networks); each rule lets more in.
+  'firewall.apply': z.object({
+    enabled:  z.boolean(),
+    hsiFrom:  z.enum(['any', 'lan']).default('any'),
+    sshFrom:  z.enum(['any', 'lan']).default('any'),
+    appsFrom: z.enum(['any', 'lan']).default('any'),
+    rules: z.array(z.object({
+      id: z.string().regex(/^[A-Za-z0-9-]{1,40}$/),
+      name: z.string().trim().min(1).max(60).regex(/^[^\n\r\t\0]*$/),
+      proto: z.enum(['tcp', 'udp', 'both']),
+      ports: z.string().min(1).max(400).regex(/^[0-9 ,-]+$/),
+      from: z.string().min(1).max(1200).regex(/^[0-9A-Za-z.:/, ]+$/),
+    })).max(64).default([]),
+  }),
   'network.ipv4': z.object({
     device:  z.string().regex(/^[A-Za-z0-9._-]{1,15}$/),
     method:  z.enum(['auto', 'manual']),
@@ -308,6 +323,8 @@ async function workerInput(ctx: Context & { user: { userId: string } }, op: Plan
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can change the server identity' })
   if (op === 'network.ipv4' && !ctx.user?.isAdmin)
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can change the network' })
+  if (op === 'firewall.apply' && !ctx.user?.isAdmin)
+    throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can change the firewall' })
   if (op.startsWith('tls.') && !ctx.user?.isAdmin)
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can change secure access' })
   // Expanding rewrites whole arrays and erases the disk it adds: admins only.

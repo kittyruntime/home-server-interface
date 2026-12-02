@@ -100,3 +100,27 @@ nmcli connection up "<connection>"
 
 Changes made with `nmcli` are seen by HSI as they are: Settings > Network always reads
 the server's current state.
+
+## Firewall
+
+Settings > Firewall turns on HSI's firewall: incoming connections are refused
+unless a rule lets them in. It is HSI's own nftables table (`inet hsi`), so it
+needs `nft` (`sudo apt install nftables`) and works the same on any
+distribution. If ufw or firewalld already manage the firewall, HSI says so and
+leaves them alone.
+
+- **Always reachable**: HSI's port (and 80/443 when it uses them) and SSH, from
+  anywhere or from the private networks only (10/8, 172.16/12, 192.168/16,
+  169.254/16, 100.64/10, fc00::/7, fe80::/10: the local network and VPNs such as
+  Tailscale). Apps' published ports, which go through Docker's forwarding, are
+  reachable from anywhere or from the private networks.
+- **Rules** let more in: a name, TCP, UDP or both, ports (`445`, `137-139`),
+  and from where (anywhere, the private networks, or addresses and networks).
+  HSI offers rules for the services installed here (SMB, NetBIOS, NFS, mDNS).
+- New rules apply at once, but are kept only once you confirm them on the page:
+  otherwise the previous ones come back by themselves after the delay (two
+  minutes), even if HSI stopped. A mistake cannot lock you out.
+- Kept rules are in `/etc/hsi/firewall.nft` and load at boot, before the
+  network, from `hsi-firewall.service`. Turning the firewall off removes them.
+- Without HSI: `sudo nft delete table inet hsi` opens everything again, and
+  `sudo systemctl disable hsi-firewall.service` keeps it so after a reboot.

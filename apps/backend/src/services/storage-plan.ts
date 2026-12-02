@@ -13,7 +13,7 @@ export const PLAN_OPS = [
   'lvm.snapshot.create', 'lvm.snapshot.destroy', 'lvm.snapshot.rollback', 'lvm.snapshot.restore', 'lvm.snapshot.rules',
   'disk.spindown', 'zfs.replication.save', 'zfs.replication.remove', 'zfs.userquota', 'volume.quota.enable', 'volume.userquota', 'volume.unlock', 'volume.lock', 'volume.forgetKey',
   'zfs.snapshot.create', 'zfs.snapshot.destroy', 'zfs.snapshot.rollback', 'zfs.snapshot.restore', 'zfs.snapshot.rules',
-  'volume.expand', 'storage.reapply', 'storage.accept', 'system.identity', 'network.ipv4',
+  'volume.expand', 'storage.reapply', 'storage.accept', 'system.identity', 'network.ipv4', 'firewall.apply',
   'tls.enable', 'tls.useLocal', 'tls.import', 'tls.proxy', 'tls.standardPorts',
   'backup.plan.save', 'backup.plan.remove', 'backup.repository.save', 'backup.repository.remove', 'backup.restore',
 ] as const

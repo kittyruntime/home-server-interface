@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import SectionNav from '@/components/ui/SectionNav.vue'
-import { BellIcon, BotIcon, ChartNoAxesColumnIcon, NetworkIcon, FolderIcon, LockIcon, SaveIcon, ShieldCheckIcon, TriangleAlertIcon, UploadIcon, UserIcon, UsersIcon } from '@lucide/vue'
+import { BellIcon, BotIcon, BrickWallIcon, ChartNoAxesColumnIcon, NetworkIcon, FolderIcon, LockIcon, SaveIcon, ShieldCheckIcon, TriangleAlertIcon, UploadIcon, UserIcon, UsersIcon } from '@lucide/vue'
 import { ref, computed, watch } from 'vue'
 import type { Component } from 'vue'
 import { useAuth } from '../lib/auth'
@@ -18,13 +18,14 @@ import NotificationsSection from './NotificationsSection.vue'
 import SecureAccessSection from './SecureAccessSection.vue'
 import TelemetrySection from './TelemetrySection.vue'
 import NetworkSection from './NetworkSection.vue'
+import FirewallSection from './FirewallSection.vue'
 import AiAccessSection from './AiAccessSection.vue'
 
 const { t } = useI18n()
 
 const { isAdmin, isUserManager } = useAuth()
 
-type SectionId = 'profile' | 'ai' | 'users' | 'places' | 'permissions' | 'groups' | 'updates' | 'alerting' | 'notifications' | 'secure' | 'network' | 'telemetry' | 'backups' | 'data-backups'
+type SectionId = 'profile' | 'ai' | 'users' | 'places' | 'permissions' | 'groups' | 'updates' | 'alerting' | 'notifications' | 'secure' | 'network' | 'firewall' | 'telemetry' | 'backups' | 'data-backups'
 
 const props = defineProps<{ focusSection?: SectionId | null }>()
 
@@ -51,6 +52,7 @@ const nav: NavItem[] = [
   { id: 'notifications', label: 'notifications', show: () => isAdmin.value, group: 'system' },
   { id: 'secure',      label: 'secure', show: () => isAdmin.value, group: 'system' },
   { id: 'network',     label: 'network',     show: () => isAdmin.value, group: 'system' },
+  { id: 'firewall',    label: 'firewall',    show: () => isAdmin.value, group: 'system' },
   { id: 'updates',     label: 'updates',     show: () => isAdmin.value, group: 'system' },
   { id: 'telemetry',   label: 'telemetry',   show: () => isAdmin.value, group: 'system' },
   { id: 'backups',     label: 'backups', show: () => isAdmin.value, group: 'backup' },
@@ -72,7 +74,7 @@ defineExpose({ focusOn })
 const ICONS: Record<SectionId, Component> = {
   'profile': UserIcon, 'ai': BotIcon, 'users': UsersIcon, 'places': FolderIcon,
   'permissions': LockIcon, 'groups': ShieldCheckIcon, 'alerting': TriangleAlertIcon,
-  'notifications': BellIcon, 'secure': LockIcon, 'network': NetworkIcon, 'updates': UploadIcon, 'telemetry': ChartNoAxesColumnIcon,
+  'notifications': BellIcon, 'secure': LockIcon, 'network': NetworkIcon, 'firewall': BrickWallIcon, 'updates': UploadIcon, 'telemetry': ChartNoAxesColumnIcon,
   'backups': SaveIcon, 'data-backups': SaveIcon,
 }
 const navItems = computed(() => visibleNav.value.map(n => ({
@@ -97,6 +99,7 @@ const navItems = computed(() => visibleNav.value.map(n => ({
         <GroupsSection v-else-if="active === 'groups'" />
         <SecureAccessSection v-else-if="active === 'secure'" />
         <NetworkSection v-else-if="active === 'network'" />
+        <FirewallSection v-else-if="active === 'firewall'" />
         <TelemetrySection v-else-if="active === 'telemetry'" />
         <UpdateSection v-else-if="active === 'updates'" />
         <AlertingSection v-else-if="active === 'alerting'" />

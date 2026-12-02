@@ -1386,7 +1386,7 @@ await testVolumeGuard()
 const sp = await import('../services/storage-plan')
 
 async function testStoragePlanAudit() {
-  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 74 && sp.PLAN_OPS.includes('volume.userquota') && sp.PLAN_OPS.includes('volume.unlock') && sp.PLAN_OPS.includes('zfs.key.load') && sp.PLAN_OPS.includes('zfs.userquota') && sp.PLAN_OPS.includes('disk.spindown') && sp.PLAN_OPS.includes('zfs.replication.save') && sp.PLAN_OPS.includes('mount.remote.remove') && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
+  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 75 && sp.PLAN_OPS.includes('firewall.apply') && sp.PLAN_OPS.includes('volume.userquota') && sp.PLAN_OPS.includes('volume.unlock') && sp.PLAN_OPS.includes('zfs.key.load') && sp.PLAN_OPS.includes('zfs.userquota') && sp.PLAN_OPS.includes('disk.spindown') && sp.PLAN_OPS.includes('zfs.replication.save') && sp.PLAN_OPS.includes('mount.remote.remove') && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
   const meta = sp.planAuditMeta('format',
     [{ kind: 'run', target: '/dev/sdb1', summary: 'Create ext4', command: ['mkfs.ext4', '-F', '/dev/sdb1'], destructive: true },
       { kind: 'update', target: '/etc/mdadm/mdadm.conf', summary: 'Add ARRAY', diff: '+ARRAY' }],
@@ -3590,6 +3590,8 @@ await testTelemetryChannelOptOutAndPayload()
   const storage = { storage: { plan: async () => ({ steps: [], fingerprint: 'f' }) } }
   await assert.rejects(() => tw('preview_storage_change').run({ op: 'network.ipv4', input: {} } as never, fakeCtx(storage, ['storage:write'])),
     (e: any) => e.code === 'FORBIDDEN', 'network settings need the system scope')
+  await assert.rejects(() => tw('preview_storage_change').run({ op: 'firewall.apply', input: { enabled: false } } as never, fakeCtx(storage, ['storage:write'])),
+    (e: any) => e.code === 'FORBIDDEN', 'the firewall needs the system scope')
   assert.ok(tools.toolAllowed(tw('preview_storage_change'), user(['system:write'], { isAdmin: true })), 'network changes are offered with the system scope alone')
   assert.ok(!tools.toolAllowed(tw('preview_storage_change'), user(['storage:read'], { isAdmin: true })))
   // Places: created, renamed or removed once approved; a Place never overlaps another.
