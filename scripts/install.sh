@@ -914,6 +914,7 @@ OPTIONAL_DEPS=(
   "docker:docker.io:Apps and App Store"
   "smbd:samba:SMB sharing"
   "hdparm:hdparm:Disk standby"
+  "nft:nftables:the firewall"
   "cryptsetup:cryptsetup-bin:Encrypted volumes"
   "setquota:quota:Quotas per account on ext4 and XFS volumes"
 )

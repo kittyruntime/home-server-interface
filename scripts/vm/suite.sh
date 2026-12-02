@@ -646,6 +646,45 @@ quota_feature() {
   log "Quotas on, a limit set, read and enforced"
 }
 
+# firewall_feature: a client in a network namespace (veth 10.77.0.2) reaches a
+# test server on 8098 of this server; the firewall turned on refuses it, a
+# rule lets it in, rules not kept come back by themselves after the delay,
+# kept ones are saved for the boot; then turned off again.
+firewall_feature() {
+  local plan fp result token
+  log "Firewall through HSI"
+  vm_apt_install nftables || fail "could not install nftables"
+  vm_ssh 'mkdir -p /etc/systemd/system/hsi-worker.service.d && printf "[Service]\nEnvironment=HSI_FIREWALL_CONFIRM_SECONDS=15\n" > /etc/systemd/system/hsi-worker.service.d/firewall-test.conf && systemctl daemon-reload && systemctl restart hsi-worker.service'
+  vm_until 30 "the worker did not come back" 'curl -sk https://127.0.0.1:9001/health | grep -q "\"nats\":true"'
+  vm_ssh 'ip netns add fwpeer && ip link add fwhost type veth peer name fwpeer netns fwpeer && ip addr add 10.77.0.1/24 dev fwhost && ip link set fwhost up && ip netns exec fwpeer ip addr add 10.77.0.2/24 dev fwpeer && ip netns exec fwpeer ip link set fwpeer up && ip netns exec fwpeer ip link set lo up' \
+    || fail "could not set up the test client"
+  vm_ssh 'mkdir -p /tmp/fwsrv && echo ok > /tmp/fwsrv/index.html && (setsid python3 -m http.server 8098 -d /tmp/fwsrv >/dev/null 2>&1 &) && sleep 1'
+  fw_reach() { vm_ssh 'ip netns exec fwpeer curl -s -m 3 http://10.77.0.1:8098/index.html' | grep -q ok; }
+  fw_reach || fail "the test client cannot reach the server before the firewall"
+  api_query network.firewall | python3 -c 'import json,sys; s=json.load(sys.stdin); assert s["available"] and not s["conflict"] and not s["config"]["enabled"], s' \
+    || fail "the firewall is not offered"
+  # On, no rule: refused, HSI and SSH still answer; not kept, it reverts.
+  apply_plan firewall.apply '{"enabled":true,"hsiFrom":"any","sshFrom":"any","appsFrom":"any","rules":[]}' >/dev/null
+  vm_ssh 'nft list table inet hsi | grep -q "policy drop"' || fail "the HSI table is not loaded"
+  fw_reach && fail "the firewall let 8098 in without a rule"
+  vm_until 40 "rules not kept did not revert" '! nft list table inet hsi >/dev/null 2>&1'
+  fw_reach || fail "8098 is still refused after the revert"
+  # A rule for 8098, kept: reachable, saved for the boot.
+  result=$(apply_plan firewall.apply '{"enabled":true,"hsiFrom":"any","sshFrom":"any","appsFrom":"any","rules":[{"id":"web","name":"Test web","proto":"tcp","ports":"8098","from":"10.77.0.0/24"}]}')
+  token=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["token"])' "$result")
+  fw_reach || fail "the rule did not let 8098 in"
+  api network.firewallConfirm "{\"token\":\"$token\"}" >/dev/null
+  sleep 20
+  fw_reach || fail "kept rules reverted after the delay"
+  vm_ssh 'systemctl is-enabled hsi-firewall.service >/dev/null && grep -q "tcp dport { 8098 }" /etc/hsi/firewall.nft && grep -q "\"enabled\": true" /etc/hsi/firewall.json' \
+    || fail "kept rules are not saved for the boot"
+  apply_plan firewall.apply '{"enabled":false}' >/dev/null
+  vm_ssh '! nft list table inet hsi >/dev/null 2>&1 && ! systemctl is-enabled hsi-firewall.service >/dev/null 2>&1' || fail "the firewall did not turn off"
+  vm_ssh 'pkill -f "http.server 8098"; ip netns del fwpeer; ip link del fwhost 2>/dev/null; rm -f /etc/systemd/system/hsi-worker.service.d/firewall-test.conf; systemctl daemon-reload; systemctl restart hsi-worker.service'
+  vm_until 30 "the worker did not come back" 'curl -sk https://127.0.0.1:9001/health | grep -q "\"nats\":true"'
+  log "Firewall: refused, reverted when not kept, a rule kept and saved, turned off"
+}
+
 # grant_vmuser: vmuser may read, write and delete in the mirror's Place, and
 # /root/token-vmuser signs it in.
 grant_vmuser() {
@@ -1377,6 +1416,7 @@ case "$scenario" in
     account_feature
     twofactor_feature
     push_feature
+    firewall_feature
     files_feature
     smb_feature
     nfs_feature

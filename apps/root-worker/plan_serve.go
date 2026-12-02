@@ -80,6 +80,7 @@ var planBuilders = map[string]func(json.RawMessage) (*opPlan, *fsError){
 	"storage.reapply":        planStorageReapply,
 	"storage.accept":         planStorageAccept,
 	"system.identity":        planSystemIdentity,
+	"firewall.apply":         planFirewallApply,
 	"network.ipv4":           planNetworkIPv4,
 	"tls.enable":             planTLSEnable,
 	"tls.useLocal":           planTLSUseLocal,

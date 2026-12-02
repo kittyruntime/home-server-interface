@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Firewall in Settings: incoming connections are refused unless a rule lets
+  them in (HSI's own nftables table). HSI and SSH always get in, from anywhere
+  or the private networks; apps' ports from anywhere or the private networks;
+  rules for the services installed here are offered. New rules are kept only
+  once confirmed on the page, otherwise the previous ones come back by
+  themselves; kept rules load at boot before the network. ufw or firewalld in
+  charge are detected and left alone. nftables is a new optional dependency.
+
 ### Changed
 
 - Files offers Previous versions in its menus only where the folder's volume
