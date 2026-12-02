@@ -580,6 +580,52 @@ push_feature() {
   log "Push: key, subscription, refusal and removal"
 }
 
+# luks_feature: an encrypted volume on disk 3 (LUKS2, no redundancy), locked,
+# a wrong passphrase refused, unlocked with its key kept for the reboot.
+luks_feature() {
+  local d input plan fp result
+  log "An encrypted volume through HSI"
+  vm_apt_install cryptsetup-bin || fail "could not install cryptsetup"
+  d=$(data_disk 3)
+  input="{\"volume\":{\"disks\":[\"$d\"],\"redundancy\":\"none\",\"vg\":\"vmsec\",\"lv\":\"vmsec\",\"lvPercent\":100,\"label\":\"vmsec\",\"mountpoint\":\"/srv/vm-secret\",\"access\":\"keep\",\"passphrase\":\"vm luks phrase\"}}"
+  plan=$(api storage.volumePlan "{\"input\":$input}")
+  grep -q 'vm luks phrase' <<<"$plan" && fail "the passphrase shows in the plan"
+  fp=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["fingerprint"])' "$plan")
+  result=$(api storage.volumeApply "{\"input\":$input,\"fingerprint\":\"$fp\"}")
+  python3 -c 'import json,sys; r=json.loads(sys.argv[1]); assert r["ok"], r' "$result" || fail "the encrypted volume was not created: $result"
+  vm_ssh 'cryptsetup isLuks /dev/vmsec/vmsec && [ "$(findmnt -n -o SOURCE /srv/vm-secret)" = /dev/mapper/hsicrypt-vmsec-vmsec ] && grep -q "/srv/vm-secret.*noauto" /etc/fstab && echo hidden > /srv/vm-secret/note.txt' \
+    || fail "the volume is not LUKS, not mounted from its mapper, or not noauto"
+  apply_plan volume.lock '{"mountpoint":"/srv/vm-secret"}' >/dev/null
+  vm_ssh '! findmnt /srv/vm-secret >/dev/null && [ ! -e /dev/mapper/hsicrypt-vmsec-vmsec ]' || fail "the volume was not locked"
+  plan=$(api storage.plan '{"op":"volume.unlock","input":{"mountpoint":"/srv/vm-secret","passphrase":"not the phrase"}}')
+  fp=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["fingerprint"])' "$plan")
+  result=$(api storage.execute "{\"op\":\"volume.unlock\",\"input\":{\"mountpoint\":\"/srv/vm-secret\",\"passphrase\":\"not the phrase\"},\"fingerprint\":\"$fp\"}")
+  python3 -c 'import json,sys; assert not json.loads(sys.argv[1])["ok"]' "$result" || fail "a wrong passphrase unlocked the volume"
+  apply_plan volume.unlock '{"mountpoint":"/srv/vm-secret","passphrase":"vm luks phrase","keep":true}' >/dev/null
+  [[ $(vm_ssh 'cat /srv/vm-secret/note.txt') == hidden ]] || fail "the volume was not unlocked and mounted"
+  vm_ssh '[ "$(stat -c %a /etc/hsi/luks-keys/hsicrypt-vmsec-vmsec.key)" = 600 ]' || fail "the key is not kept, root only"
+  api_query storage.volumes.luks | python3 -c 'import json,sys; v=[x for x in json.load(sys.stdin)["volumes"] if x["mountPoint"]=="/srv/vm-secret"]; assert v and v[0]["open"] and v[0]["mounted"] and v[0]["keyKept"], v' \
+    || fail "the API does not list the encrypted volume as unlocked with a kept key"
+  log "Encrypted volume: created, locked, wrong phrase refused, unlocked, key kept"
+}
+
+# luks_after_reboot: the worker opened the volume with its kept key; then the
+# key is forgotten and the volume removed, its disk free again.
+luks_after_reboot() {
+  local id plan fp result
+  vm_until 60 "the encrypted volume was not unlocked after the reboot" '[ "$(cat /srv/vm-secret/note.txt 2>/dev/null)" = hidden ]'
+  apply_plan volume.forgetKey '{"mountpoint":"/srv/vm-secret"}' >/dev/null
+  vm_ssh '[ ! -e /etc/hsi/luks-keys/hsicrypt-vmsec-vmsec.key ]' || fail "the kept key was not deleted"
+  id=$(api_query storage.volumes.overview | python3 -c 'import json,sys; print(next(v["id"] for v in json.load(sys.stdin)["volumes"] if v.get("mountPoint")=="/srv/vm-secret"))')
+  plan=$(api storage.volumeRemovePlan "{\"id\":\"$id\"}")
+  fp=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["fingerprint"])' "$plan")
+  result=$(api storage.volumeRemoveApply "{\"id\":\"$id\",\"fingerprint\":\"$fp\"}")
+  python3 -c 'import json,sys; r=json.loads(sys.argv[1]); assert r["ok"], r' "$result" || fail "the encrypted volume was not removed: $result"
+  vm_ssh '[ ! -e /dev/mapper/hsicrypt-vmsec-vmsec ] && ! grep -q vm-secret /etc/fstab && ! grep -q vm-secret /etc/hsi/luks.json && ! vgs vmsec >/dev/null 2>&1' \
+    || fail "the encrypted volume left traces"
+  log "Encrypted volume: unlocked after a reboot, key forgotten, removed"
+}
+
 # quota_feature: quotas turned on for the mirror volume (remounted once), a
 # 2 MiB limit for a Linux account, read back, enforced by the kernel, then
 # kept for the reboot check.
@@ -1266,8 +1312,10 @@ case "$scenario" in
     create_mirror
     expect_mirror
     quota_feature
+    luks_feature
     vm_reboot
     expect_running "$version"; expect_mirror
+    luks_after_reboot
     # The quota option and its enforcement survive the reboot.
     vm_ssh 'findmnt -n -o OPTIONS /srv/vm-mirror | grep -q usrquota && runuser -u vmquota -- dd if=/dev/urandom of=/srv/vm-mirror/quota-dir/after-boot bs=1M count=8 status=none conv=fsync 2>/dev/null; [ ! -s /srv/vm-mirror/quota-dir/after-boot ] || [ "$(stat -c %s /srv/vm-mirror/quota-dir/after-boot)" -lt 8388608 ]' \
       || fail "the quota of vmquota is not enforced after a reboot"

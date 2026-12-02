@@ -46,6 +46,14 @@ export default {
     },
   },
   storage: {
+    luks: {
+      heading: 'Chiffrement',
+      encrypt: 'Chiffrer ce volume',
+      encryptHint: 'Tout ce qu’il contient est chiffré sur les disques (LUKS2). Après chaque démarrage il reste verrouillé jusqu’à ce que sa phrase de passe soit saisie sur sa page, sauf si sa clé est gardée sur ce serveur.',
+      open: 'Chiffré, déverrouillé.',
+      locked: 'Chiffré, verrouillé : son dossier reste vide jusqu’au déverrouillage.',
+      notKept: 'Sa phrase de passe est demandée après chaque démarrage.',
+    },
     volumeQuota: {
       heading: 'Quotas par compte',
       off: 'Désactivés : chaque compte peut remplir le volume. Les activer remonte le volume une fois.',

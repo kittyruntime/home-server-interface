@@ -109,6 +109,9 @@ const zSnapPath = z.string().max(4096).refine(p => !p.startsWith('/') && !p.incl
 const zPassphrase = z.string().min(8).max(512).regex(/^[^\n\r\0]*$/)
 const zDatasetName = z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})+$/)
 
+// An encrypted volume's passphrase: 8 to 512 characters on one line.
+const zLuksPassphrase = z.string().min(8).max(512).regex(/^[^\n\r\0]*$/)
+const zLuksMount = z.string().min(2).max(255).regex(/^\/[^\s#]+$/)
 const zVolumeMount = z.string().min(2).max(255).regex(/^\/[^\s#]+$/)
 
 const PLAN_INPUTS = {
@@ -249,6 +252,10 @@ const PLAN_INPUTS = {
     mode: z.enum(['vgFree', 'addDisk', 'raidAddDisk', 'mirrorGrow']),
     disk: z.string().regex(/^[a-z][a-z0-9]+$/).optional(),
   }),
+  // Encrypted volumes (LUKS2): unlock with the passphrase, lock, forget the kept key.
+  'volume.unlock': z.object({ mountpoint: zLuksMount, passphrase: zLuksPassphrase, keep: z.boolean().default(false) }),
+  'volume.lock': z.object({ mountpoint: zLuksMount }),
+  'volume.forgetKey': z.object({ mountpoint: zLuksMount }),
   // Quotas per account on an ext4/XFS volume (remounted once to turn them on).
   'volume.quota.enable': z.object({ mountpoint: zVolumeMount }),
   'volume.userquota': z.object({ mountpoint: zVolumeMount, user: z.string().regex(/^[a-z_][a-z0-9_-]{0,31}$/), bytes: z.number().int().min(0) }),
@@ -361,6 +368,9 @@ const zVolumeInput = z.object({
     // "keep" (root:root). The owner is an HSI user, resolved here.
     access:      z.enum(['shared', 'user', 'keep']).default('shared'),
     ownerUserId: z.string().optional(),
+    // Encrypted (LUKS2) when set; redacted from the audit log by name.
+    passphrase:  zLuksPassphrase.optional(),
+    keepKey:     z.boolean().optional(),
   }),
   place: z.object({ name: z.string().trim().min(1).max(64) }).optional(),
   share: z.object({ smbName: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/).optional() }).optional(),
@@ -567,6 +577,10 @@ export const storageRouter = router({
 
   // Missing volume guard (#3): state of each HSI volume and its hold.
   volumes: router({
+    // The encrypted volumes: unlocked or not, mounted or not, key kept or not.
+    luks: storageProcedure.query(async () => requestSync<{ tools: boolean; volumes: Array<{
+      mountPoint: string; name: string; device: string; luksUUID: string; fsUUID: string; keyKept: boolean; open: boolean; mounted: boolean
+    }> }>('root.volume.luks', {}, 15_000)),
     // The Volumes landing page (#40): every data filesystem with its stack,
     // redundancy, space, issues and what uses it.
     overview: storageProcedure.query(({ ctx }) => loadVolumes(ctx)),

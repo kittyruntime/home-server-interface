@@ -45,6 +45,14 @@ export default {
     },
   },
   storage: {
+    luks: {
+      heading: 'Encryption',
+      encrypt: 'Encrypt this volume',
+      encryptHint: 'Everything on it is encrypted on the disks (LUKS2). After each start it stays locked until its passphrase is typed on its page, unless its key is kept on this server.',
+      open: 'Encrypted, unlocked.',
+      locked: 'Encrypted, locked: its folder is empty until it is unlocked.',
+      notKept: 'Its passphrase is asked after each start.',
+    },
     volumeQuota: {
       heading: 'Quotas per account',
       off: 'Off: each account may fill the volume. Turning them on remounts the volume once.',

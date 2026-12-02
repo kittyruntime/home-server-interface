@@ -103,6 +103,10 @@ func planVolumeCreate(raw json.RawMessage) (*opPlan, *fsError) {
 		MountPoint string   `json:"mountpoint"`
 		Access     string   `json:"access"`
 		OwnerUser  string   `json:"ownerUser"`
+		// Encrypted (LUKS2) with this passphrase when set; its key kept on
+		// this server, opened at startup, when KeepKey.
+		Passphrase string `json:"passphrase"`
+		KeepKey    bool   `json:"keepKey"`
 	}
 	if err := json.Unmarshal(raw, &req); err != nil {
 		return nil, badRequest(err)
@@ -153,6 +157,17 @@ func planVolumeCreate(raw json.RawMessage) (*opPlan, *fsError) {
 	for _, tool := range []string{"pvcreate", "mkfs.ext4"} {
 		if !hostLookPath(tool) {
 			return nil, &fsError{Code: "ENOTOOL", Message: tool + " is not installed; install lvm2 and e2fsprogs"}
+		}
+	}
+	if req.Passphrase != "" {
+		if err := validPassphrase(req.Passphrase); err != nil {
+			return nil, &fsError{Code: "ERR", Message: err.Error()}
+		}
+		if !hostLookPath("cryptsetup") {
+			return nil, &fsError{Code: "ENOTOOL", Message: "cryptsetup is not installed; install it with: sudo apt install cryptsetup-bin"}
+		}
+		if luksByMount(mp) != nil {
+			return nil, &fsError{Code: "EEXIST", Message: "an encrypted volume is already recorded on " + mp}
 		}
 	}
 	if req.Redundancy != "none" && !hostLookPath("mdadm") {
@@ -228,7 +243,18 @@ func planVolumeCreate(raw json.RawMessage) (*opPlan, *fsError) {
 		cmdStep(req.VG, "Create the volume group "+req.VG, append([]string{"vgcreate", req.VG}, pvs...)),
 		cmdStep(lvDev, fmt.Sprintf("Create the logical volume %s using %d%% of the volume group", req.LV, req.LVPercent),
 			[]string{"lvcreate", "-y", "-l", fmt.Sprintf("%d%%FREE", req.LVPercent), "-n", req.LV, req.VG}),
-		cmdStep(lvDev, "Create an ext4 filesystem labelled "+req.Label, []string{"mkfs.ext4", "-F", "-E", "nodiscard", "-L", req.Label, lvDev}),
+	)
+	// Encrypted: LUKS2 on the logical volume, the filesystem inside it.
+	fsDev, cryptName := lvDev, ""
+	if req.Passphrase != "" {
+		cryptName = luksName(req.VG, req.LV)
+		fsDev = "/dev/mapper/" + cryptName
+		steps = append(steps,
+			luksStep(lvDev, "Encrypt "+lvDev+" (LUKS2, your passphrase)", []string{"cryptsetup", "luksFormat", "--type", "luks2", "--batch-mode", "--key-file=-", lvDev}, req.Passphrase),
+			luksStep(lvDev, "Unlock it as "+fsDev, []string{"cryptsetup", "open", "--key-file=-", lvDev, cryptName}, req.Passphrase))
+	}
+	steps = append(steps,
+		cmdStep(fsDev, "Create an ext4 filesystem labelled "+req.Label, []string{"mkfs.ext4", "-F", "-E", "nodiscard", "-L", req.Label, fsDev}),
 	)
 
 	if !exists {
@@ -237,24 +263,39 @@ func planVolumeCreate(raw json.RawMessage) (*opPlan, *fsError) {
 	}
 	protect := cmdStep(mp, "Protect "+mp+" so nothing is written to the system disk when the volume is missing", []string{"chattr", "+i", mp})
 	protect.OnFailure = "warn"
-	steps = append(steps, protect, cmdStep(mp, "Mount "+lvDev+" on "+mp, []string{"mount", lvDev, mp}))
+	steps = append(steps, protect, cmdStep(mp, "Mount "+fsDev+" on "+mp, []string{"mount", fsDev, mp}))
 
 	// The filesystem UUID exists only after mkfs.
+	fstabSummary := "Mount " + mp + " again at every boot (by the new filesystem's UUID)"
+	if cryptName != "" {
+		fstabSummary = "Record " + mp + " in fstab, mounted by HSI once unlocked (noauto)"
+	}
 	steps = append(steps, planStep{Kind: "update", Target: fstabPath, Deferred: true,
-		Summary: "Mount " + mp + " again at every boot (by the new filesystem's UUID)",
+		Summary: fstabSummary,
 		run: func() (string, error) {
-			uuid := hostBlkid(lvDev, "UUID")
+			uuid := hostBlkid(fsDev, "UUID")
 			if uuid == "" {
 				return "", fmt.Errorf("mounted on %s, but its UUID could not be read: not saved for reboot", mp)
 			}
 			source := "UUID=" + uuid
-			entry := fmt.Sprintf("%s\t%s\text4\t%s\t0\t2", source, mp, withBootOptions("defaults"))
+			opts := "defaults"
+			if cryptName != "" {
+				opts = "defaults,noauto" // HSI opens and mounts it, not the boot
+			}
+			entry := fmt.Sprintf("%s\t%s\text4\t%s\t0\t2", source, mp, withBootOptions(opts))
 			before := readFstab()
 			if err := editFstab(func(conf string) (string, error) { return upsertFstabEntry(conf, mp, source, entry) }); err != nil {
 				return "", fmt.Errorf("mounted on %s, but not saved for reboot: %v", mp, err)
 			}
 			return unifiedDiff(fstabPath, before, readFstab()), nil
 		}})
+
+	if cryptName != "" {
+		if req.KeepKey {
+			steps = append(steps, luksKeepStep(cryptName, req.Passphrase))
+		}
+		steps = append(steps, luksRegistryStep(mp, cryptName, lvDev, req.KeepKey))
+	}
 
 	if req.Access == "shared" || req.Access == "user" {
 		who := "the hsi-share group"
