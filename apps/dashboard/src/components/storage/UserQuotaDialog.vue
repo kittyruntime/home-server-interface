@@ -9,9 +9,11 @@ import { trpc } from '../../lib/trpc'
 import { applyPlanned } from '../../lib/plan'
 import { formatBytes } from '../../lib/file-details'
 
-// Each account's own quota on a ZFS dataset (userquota@): what it uses there,
-// and the most it may. Files count for the account that owns them.
-const props = defineProps<{ dataset: string }>()
+// Each account's own quota on a ZFS dataset (userquota@) or on an ext4/XFS
+// volume with quotas on (setquota): what it uses there, and the most it may.
+// Files count for the account that owns them.
+const props = defineProps<{ dataset?: string; mountpoint?: string }>()
+const target = computed(() => props.dataset ?? props.mountpoint ?? '')
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 
@@ -27,7 +29,8 @@ async function load() {
   loading.value = true
   try {
     const [space, accounts] = await Promise.all([
-      trpc.storage.zfs.userspace.query({ dataset: props.dataset }),
+      props.dataset ? trpc.storage.zfs.userspace.query({ dataset: props.dataset })
+      : trpc.storage.zfs.volumeQuotas.query({ mountpoint: props.mountpoint! }),
       trpc.user.list.query().catch(() => [] as Array<{ username: string }>),
     ])
     const byUser = new Map(space.users.map(u => [u.user, u]))
@@ -51,8 +54,9 @@ async function save(r: Row) {
   busy.value = r.user
   const bytes = r.edit.trim() === '' ? 0 : Math.round(Number(r.edit) * GIB)
   try {
-    await applyPlanned('zfs.userquota', { dataset: props.dataset, user: r.user, bytes }, {
-      title: t('storage.userQuota.planTitle', { user: r.user, dataset: props.dataset }), actionLabel: t('storage.userQuota.apply'),
+    const [op, input] = props.dataset ? ['zfs.userquota', { dataset: props.dataset }] as const : ['volume.userquota', { mountpoint: props.mountpoint }] as const
+    await applyPlanned(op, { ...input, user: r.user, bytes }, {
+      title: t('storage.userQuota.planTitle', { user: r.user, dataset: target.value }), actionLabel: t('storage.userQuota.apply'),
     })
     await load()
   } catch (e) {
@@ -60,7 +64,7 @@ async function save(r: Row) {
   } finally { busy.value = '' }
 }
 
-const title = computed(() => t('storage.userQuota.title', { dataset: props.dataset }))
+const title = computed(() => t('storage.userQuota.title', { dataset: target.value }))
 </script>
 
 <template>
