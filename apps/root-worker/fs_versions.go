@@ -432,6 +432,19 @@ func versionHandler(run func(req versionReq) (any, *fsError)) func(nc *nats.Conn
 	}
 }
 
+// handleFsVersionsAvailable: whether the volume of a folder has any snapshot
+// to show previous versions from; the menu only offers them then. Lists the
+// snapshots, mounts none.
+func handleFsVersionsAvailable(nc *nats.Conn, msg *nats.Msg) {
+	var req versionReq
+	if err := json.Unmarshal(msg.Data, &req); err != nil {
+		replyErr(nc, msg.Reply, badRequest(err))
+		return
+	}
+	_, srcs, fe := versionTarget(req.Path, req.AllowedRoot)
+	replyOk(nc, msg.Reply, map[string]any{"available": fe == nil && len(srcs) > 0})
+}
+
 var (
 	handleFsVersions = versionHandler(func(r versionReq) (any, *fsError) {
 		vs, fe := fileVersions(r.LinuxUsername, r.Path, r.AllowedRoot)

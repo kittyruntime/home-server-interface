@@ -1239,6 +1239,7 @@ func main() {
 		"root.fs.diskusage":              handleDiskUsage,
 		"root.fs.details":                handleDetails,
 		"root.fs.versions":               handleFsVersions,
+		"root.fs.versionsAvailable":      handleFsVersionsAvailable,
 		"root.fs.versionLs":              handleFsVersionLs,
 		"root.fs.versionRestore":         handleFsVersionRestore,
 		"root.fs.trash":                  handleTrash,

@@ -1589,7 +1589,12 @@ case "$scenario" in
     # lists the folder as the snapshot holds it.
     vm_ssh 'id vmadmin >/dev/null 2>&1 || useradd -M -s /usr/sbin/nologin vmadmin; install -d -o vmadmin /srv/tank/media/mine && echo first > /srv/tank/media/mine/note.txt && chown vmadmin /srv/tank/media/mine/note.txt' \
       || fail "could not prepare vmadmin's folder"
+    # The menu offers previous versions only where a snapshot holds some.
+    vm_ssh 'zfs create tank/nosnap'
+    api_get fs.versionsAvailable '{"path":"/srv/tank/nosnap"}' | grep -q '"available": false' || fail "a dataset without snapshots offers previous versions"
+    vm_ssh 'zfs destroy tank/nosnap'
     apply_plan zfs.snapshot.create '{"dataset":"tank/media"}' >/dev/null
+    api_get fs.versionsAvailable '{"path":"/srv/tank/media/mine"}' | grep -q '"available": true' || fail "a dataset with a snapshot does not offer previous versions"
     vm_ssh 'echo second > /srv/tank/media/mine/note.txt'
     versions=$(api_get fs.versions '{"path":"/srv/tank/media/mine/note.txt"}')
     python3 -c 'import json,sys; v=json.loads(sys.argv[1])["versions"]; assert len(v)==1 and v[0]["engine"]=="zfs" and v[0]["kind"]=="file" and v[0]["size"]==6, v' "$versions" \

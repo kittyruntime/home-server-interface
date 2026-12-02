@@ -88,6 +88,16 @@ const shareTarget     = ref<{ path: string; name: string } | null>(null)
 const propertiesEntry = ref<Entry | null>(null)
 // The file or folder whose previous versions are shown.
 const versionsOf = ref<{ path: string; kind: 'file' | 'dir' } | null>(null)
+// Previous versions are offered only where the folder's volume has snapshots.
+const versionsAvailable = ref(false)
+let versionsSeq = 0
+watch(currentPath, async path => {
+  const mine = ++versionsSeq
+  versionsAvailable.value = false
+  if (!path) return
+  const r = await trpc.fs.versionsAvailable.query({ path }).catch(() => ({ available: false }))
+  if (mine === versionsSeq) versionsAvailable.value = r.available
+}, { immediate: true })
 const propertiesPlace = ref<Place | null>(null)
 const activePlaceId   = ref<string | null>(null)
 const dragOver        = ref(false)
@@ -1219,7 +1229,7 @@ watch(pendingFolder, path => {
               <template v-if="selected.size === 1">
                 <ContextMenuSeparator />
                 <ContextMenuItem @select="openPermissions()"><KeyRoundIcon /> {{ t('ui.files.FileBrowserPanel.permissions') }}</ContextMenuItem>
-                <ContextMenuItem @select="versionsOf = { path: selectedEntries[0]!.path, kind: selectedEntries[0]!.type === 'dir' ? 'dir' : 'file' }"><HistoryIcon /> {{ t('files.versions.menu') }}</ContextMenuItem>
+                <ContextMenuItem v-if="versionsAvailable" @select="versionsOf = { path: selectedEntries[0]!.path, kind: selectedEntries[0]!.type === 'dir' ? 'dir' : 'file' }"><HistoryIcon /> {{ t('files.versions.menu') }}</ContextMenuItem>
                 <ContextMenuItem @select="openProperties()"><InfoIcon /> {{ t('ui.files.FileBrowserPanel.properties') }}<ContextMenuShortcut>Alt+Enter</ContextMenuShortcut></ContextMenuItem>
               </template>
               <ContextMenuSeparator v-if="currentPath" />
@@ -1234,7 +1244,7 @@ watch(pendingFolder, path => {
                 <ClipboardPasteIcon class="text-current" />
                 {{ t('uip.files.FileBrowserPanel.paste', { p0: clipboard.mode === 'cut' ? '(move)' : '' }) }}<ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
               </ContextMenuItem>
-              <ContextMenuItem @select="versionsOf = { path: currentPath!, kind: 'dir' }"><HistoryIcon /> {{ t('files.versions.folderMenu') }}</ContextMenuItem>
+              <ContextMenuItem v-if="versionsAvailable" @select="versionsOf = { path: currentPath!, kind: 'dir' }"><HistoryIcon /> {{ t('files.versions.folderMenu') }}</ContextMenuItem>
               <ContextMenuSeparator />
               <ContextMenuItem @select="refresh()"><RefreshCwIcon /> {{ t('ui.files.FileBrowserPanel.refresh') }}</ContextMenuItem>
             </template>
