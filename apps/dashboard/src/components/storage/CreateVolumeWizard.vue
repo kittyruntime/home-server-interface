@@ -57,6 +57,11 @@ const s = reactive({
   placeName: 'data',
   share: false,
   smbName: 'data',
+  // LUKS2 on the logical volume: a passphrase typed twice, its key kept or not.
+  encrypt: false,
+  passphrase: '',
+  confirm: '',
+  keepKey: false,
 })
 
 onMounted(async () => {
@@ -136,7 +141,7 @@ const canNext = computed(() => {
     case 0: return chosen.value.length > 0
     case 1: return levels.value.includes(s.level)
     case 2: return NAME.test(s.vg) && NAME.test(s.lv) && !lvmVGs.value.some(v => v.name === s.vg) && s.lvPercent >= 1 && s.lvPercent <= 100
-    case 3: return /^[A-Za-z0-9_.-]{1,16}$/.test(s.label)
+    case 3: return /^[A-Za-z0-9_.-]{1,16}$/.test(s.label) && (!s.encrypt || (s.passphrase.length >= 8 && s.passphrase === s.confirm))
     case 4: return !mountError.value
     case 5: return (s.access !== 'user' || !!s.ownerUserId) && (!s.createPlace || !isAdmin.value || !!s.placeName.trim())
     default: return true
@@ -155,6 +160,7 @@ function input() {
       disks: chosen.value.map(d => d.name), redundancy: s.level, vg: s.vg, lv: s.lv, lvPercent: s.lvPercent,
       label: s.label, mountpoint: s.mountpoint.trim(), access: s.access,
       ...(s.access === 'user' ? { ownerUserId: s.ownerUserId } : {}),
+      ...(s.encrypt ? { passphrase: s.passphrase, keepKey: s.keepKey } : {}),
     },
     ...(place ? { place } : {}),
     ...(place && s.share ? { share: { smbName: s.smbName || undefined } } : {}),
@@ -275,6 +281,28 @@ function diskLabel(d: BlockDev): string {
           <label class="block max-w-xs text-xs text-base-content/70">{{ t('ui.storage.CreateVolumeWizard.label') }}
             <Input v-model.trim="s.label" class="mt-1 font-mono" maxlength="16" />
           </label>
+          <div class="mt-4 max-w-md space-y-3 rounded-field border border-base-300 p-3">
+            <label class="flex items-center gap-2 text-sm font-medium">
+              <input v-model="s.encrypt" type="checkbox" class="checkbox checkbox-sm">
+              {{ t('storage.luks.encrypt') }}
+            </label>
+            <template v-if="s.encrypt">
+              <p class="text-xs text-base-content/70">{{ t('storage.luks.encryptHint') }}</p>
+              <label class="block text-xs text-base-content/70">{{ t('storage.crypt.passphrase') }}
+                <Input v-model="s.passphrase" type="password" autocomplete="new-password" maxlength="512" class="mt-1" />
+              </label>
+              <label class="block text-xs text-base-content/70">{{ t('storage.crypt.confirm') }}
+                <Input v-model="s.confirm" type="password" autocomplete="new-password" maxlength="512" class="mt-1" :aria-invalid="!!s.confirm && s.confirm !== s.passphrase" />
+                <span v-if="s.passphrase && s.passphrase.length < 8" class="mt-1 block text-error">{{ t('storage.crypt.tooShort') }}</span>
+                <span v-else-if="s.confirm && s.confirm !== s.passphrase" class="mt-1 block text-error">{{ t('storage.crypt.mismatch') }}</span>
+              </label>
+              <label class="flex items-start gap-2 text-sm">
+                <input v-model="s.keepKey" type="checkbox" class="checkbox checkbox-sm mt-0.5">
+                <span>{{ t('storage.crypt.keep') }}<span class="mt-0.5 block text-xs text-base-content/70">{{ t('storage.crypt.keepHint') }}</span></span>
+              </label>
+              <p class="text-xs text-warning">{{ t('storage.crypt.lost') }}</p>
+            </template>
+          </div>
         </template>
 
         <!-- 5. Mount -->

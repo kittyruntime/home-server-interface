@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Encrypted volumes: a new RAID or LVM volume can be encrypted (LUKS2) with a
+  passphrase. HSI opens it, not the boot: it stays locked after a start until
+  unlocked on its page, or HSI unlocks it by itself when its key is kept on the
+  server (a root-only file). Lock, unlock and forget the kept key from the
+  volume's page; removing the volume closes it and forgets it. cryptsetup is a
+  new optional dependency.
+
 - Quotas per account on ext4 and XFS volumes: turn them on from the volume's
   page (the volume is remounted once), then set each account's limit; the
   kernel enforces it whatever the access, and Files shows the account's quota.

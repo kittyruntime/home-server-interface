@@ -192,6 +192,9 @@ func planVolumeExpand(raw json.RawMessage) (*opPlan, *fsError) {
 			return nil, &fsError{Code: "EEXIST", Message: "an expansion of this volume is already under way"}
 		}
 	}
+	if luksByFsUUID(req.UUID) != nil {
+		return nil, &fsError{Code: "ERR", Message: "an encrypted volume cannot be expanded from HSI yet"}
+	}
 	devs := hostDevsByUUID(req.UUID)
 	if len(devs) != 1 {
 		return nil, &fsError{Code: "ENOENT", Message: "no single filesystem with UUID " + req.UUID + " on this server"}

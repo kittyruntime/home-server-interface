@@ -17,6 +17,7 @@ import { applyPlanned } from '../../lib/plan'
 import { removeNotice } from '../../lib/confirm-text'
 import ExpandVolumeDialog from './dialogs/ExpandVolumeDialog.vue'
 import DescriptionCard from './DescriptionCard.vue'
+import VolumeLuksCard from './VolumeLuksCard.vue'
 import VolumeQuotaCard from './VolumeQuotaCard.vue'
 import { expansionLine } from './expand'
 import { useAuth } from '../../lib/auth'
@@ -160,7 +161,21 @@ const umountDlg = ref<InstanceType<typeof DeviceUnmountDialog> | null>(null)
 // nothing.
 async function mount()   { const d = await device(); if (d) mountDlg.value?.open(d); else void load() }
 async function unmount() { const d = await device(); if (d) umountDlg.value?.open(d); else void load() }
-async function afterChange() { await refreshDevices(); await load() }
+async function afterChange() { await refreshDevices(); await load(); await loadLuks() }
+
+// Encrypted volumes: a locked one reads as missing to the guard; its card says
+// why and unlocks it.
+type LuksRow = Awaited<ReturnType<typeof trpc.storage.volumes.luks.query>>['volumes'][number]
+const luksRows = ref<LuksRow[]>([])
+async function loadLuks() {
+  if (!isAdmin.value) return
+  try { luksRows.value = (await trpc.storage.volumes.luks.query()).volumes } catch { luksRows.value = [] }
+}
+void loadLuks()
+const luks = computed(() => {
+  const mp = volume.value?.mountPoint ?? volume.value?.expectedMountPoint
+  return mp ? luksRows.value.find(r => r.mountPoint === mp) ?? null : null
+})
 </script>
 
 <template>
@@ -204,7 +219,8 @@ async function afterChange() { await refreshDevices(); await load() }
           <span class="text-base-content">{{ expansionLine(pending, null) }}</span>
           <Button variant="outline" size="sm" v-if="pending.phase === 'failed' && isAdmin" :disabled="retrying" @click="retryExpansion">{{ t('ui.storage.VolumePage.retry') }}</Button>
         </div>
-        <Alert variant="destructive" v-if="volume.state === 'missing'" class="block text-base-content" role="note">
+        <VolumeLuksCard v-if="luks" :entry="luks" @changed="afterChange" />
+        <Alert variant="destructive" v-if="volume.state === 'missing' && !(luks && !luks.open)" class="block text-base-content" role="note">
           {{ t('ui.storage.VolumePage.hsiMountsThisVolumeAt') }} <span>{{ volume.mountPoint }}</span>{{ t('ui.storage.VolumePage.butItsDiskWasNot') }}
           <Button variant="link" class="h-auto p-0 ml-1" @click="emit('navigate', 'mounts')">{{ t('ui.storage.VolumePage.openMounts') }}</Button>
         </Alert>

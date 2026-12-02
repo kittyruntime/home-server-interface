@@ -7,9 +7,10 @@ import { Input } from '@/components/ui/input'
 import { applyPlanned, workerCodeOf } from '../../lib/plan'
 import { useToast } from '../../lib/toast'
 
-// Unlocks an encrypted dataset with its passphrase, and mounts it and its
-// children; optionally keeps the key on this server for the next starts.
-const props = defineProps<{ name: string; kept: boolean }>()
+// Unlocks an encrypted ZFS dataset (and mounts it and its children) or, with
+// mountpoint, an encrypted volume (LUKS2); optionally keeps the key on this
+// server for the next starts.
+const props = defineProps<{ name: string; kept: boolean; mountpoint?: string }>()
 const emit = defineEmits<{ close: []; done: [] }>()
 const { t } = useI18n()
 const toast = useToast()
@@ -20,7 +21,8 @@ const busy = ref(false)
 async function submit() {
   busy.value = true
   try {
-    await applyPlanned('zfs.key.load', { name: props.name, passphrase: passphrase.value, keep: keep.value }, {
+    const [op, target] = props.mountpoint ? ['volume.unlock', { mountpoint: props.mountpoint }] as const : ['zfs.key.load', { name: props.name }] as const
+    await applyPlanned(op, { ...target, passphrase: passphrase.value, keep: keep.value }, {
       title: t('storage.crypt.unlockTitle', { name: props.name }), actionLabel: t('storage.crypt.unlock'),
     })
     toast.success(t('storage.crypt.unlocked', { name: props.name }))

@@ -1174,6 +1174,8 @@ func main() {
 	recoverInterrupted()
 	// Encrypted datasets whose key HSI keeps: unlocked and mounted at startup.
 	go loadKeptZfsKeys()
+	// Encrypted volumes whose key HSI keeps: opened and mounted at startup.
+	go openKeptLuks()
 	// LVM snapshots a stopped worker left mounted for a browse or a copy.
 	cleanupLvmSnapMounts()
 
@@ -1245,6 +1247,7 @@ func main() {
 		"root.sys.blockdevices":          handleBlockDevices,
 		"root.sys.lvm.info":              handleLvmInfo,
 		"root.sys.smart":                 handleSmartInfo,
+		"root.volume.luks":               handleLuksList,
 		"root.volume.quotas":             handleVolumeQuotas,
 		"root.zfs.userspace":             handleZfsUserspace,
 		"root.fs.quota":                  handleFsQuota,

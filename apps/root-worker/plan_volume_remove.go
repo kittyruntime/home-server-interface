@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -105,6 +106,12 @@ func planVolumeRemove(raw json.RawMessage) (*opPlan, *fsError) {
 		}
 	}
 	devs := hostDevsByUUID(req.UUID)
+	// An encrypted volume: its filesystem is inside the mapper device (absent
+	// while locked); the stack below starts at the logical volume holding it.
+	crypt := luksByFsUUID(req.UUID)
+	if crypt != nil {
+		devs = []string{crypt.Device}
+	}
 	if len(devs) == 0 {
 		return nil, &fsError{Code: "ENOENT", Message: "no filesystem with UUID " + req.UUID + " on this server"}
 	}
@@ -130,6 +137,9 @@ func planVolumeRemove(raw json.RawMessage) (*opPlan, *fsError) {
 		}
 	}
 	aliases := append([]string{}, devs...)
+	if crypt != nil {
+		aliases = append(aliases, "/dev/mapper/"+crypt.Name)
+	}
 	if lv != nil {
 		aliases = append(aliases, lv.Path, lvDmPath(lv.VGName, lv.Name))
 	}
@@ -255,6 +265,9 @@ func planVolumeRemove(raw json.RawMessage) (*opPlan, *fsError) {
 		steps = append(steps, closeSftpViewsSteps(mp)...)
 		steps = append(steps, cmdStep(mp, "Unmount "+mp, []string{"umount", mp}))
 	}
+	if crypt != nil && luksIsOpen(crypt.Name) {
+		steps = append(steps, cmdStep(crypt.Name, "Lock the encrypted volume (close /dev/mapper/"+crypt.Name+")", []string{"cryptsetup", "close", crypt.Name}))
+	}
 	if s, _ := fstabStep("Stop mounting "+mp+" at boot", fstab, func(conf string) (string, error) {
 		if mp != "" {
 			conf = removeFstabLines(conf, mp, sources...)
@@ -326,6 +339,17 @@ func planVolumeRemove(raw json.RawMessage) (*opPlan, *fsError) {
 		settle := cmdStep("udev", "Wait for udev", []string{"udevadm", "settle"})
 		settle.OnFailure = "ignore"
 		steps = append(steps, trigger, settle)
+	}
+	if crypt != nil {
+		c := *crypt
+		steps = append(steps, planStep{Kind: "update", Target: luksRegistryPath, OnFailure: "warn",
+			Summary: "Forget the encrypted volume " + c.MountPoint + " and delete its kept key, if any",
+			run: func() (string, error) {
+				if err := os.Remove(luksKeyPath(c.Name)); err != nil && !os.IsNotExist(err) {
+					return "", err
+				}
+				return "", editLuks(c.MountPoint, nil)
+			}})
 	}
 	// Last: until the volume is fully gone, the empty folder stays immutable,
 	// so a share brought back after a failure cannot write to the system disk.
