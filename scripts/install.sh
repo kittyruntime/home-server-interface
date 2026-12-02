@@ -924,6 +924,7 @@ OPTIONAL_DEPS=(
   "exportfs:nfs-kernel-server:NFS sharing"
   "sshd:openssh-server:SFTP access"
   "hdparm:hdparm:Disk standby"
+  "nft:nftables:the firewall"
   "cryptsetup:cryptsetup-bin:Encrypted volumes"
   "setquota:quota:Quotas per account on ext4 and XFS volumes"
   "mkfs.xfs:xfsprogs:XFS formatting"
