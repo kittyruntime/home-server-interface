@@ -59,7 +59,7 @@ logical volume, the filesystem inside, with a passphrase. It needs
 - An encrypted volume cannot be expanded from HSI yet.
 
 ZFS datasets have their own encryption: see
-[ZFS](/guide/features/storage-zfs/#encryption).
+[ZFS](/home-server-interface/guide/features/storage-zfs/#encryption).
 
 ## Descriptions and drift
 
