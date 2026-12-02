@@ -93,6 +93,7 @@ reports them. An update started from HSI never asks: it only reports them.
 | `nfs-kernel-server` | NFS sharing |
 | `openssh-server` | SFTP access |
 | `hdparm` | Disk standby |
+| `nftables` | The firewall |
 | `cryptsetup-bin` | Encrypted volumes |
 | `quota` | Quotas per account on ext4 and XFS volumes |
 | `xfsprogs`, `btrfs-progs`, `dosfstools` | XFS, Btrfs and FAT32 formatting |
