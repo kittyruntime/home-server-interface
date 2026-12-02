@@ -3590,6 +3590,8 @@ await testTelemetryChannelOptOutAndPayload()
   const storage = { storage: { plan: async () => ({ steps: [], fingerprint: 'f' }) } }
   await assert.rejects(() => tw('preview_storage_change').run({ op: 'network.ipv4', input: {} } as never, fakeCtx(storage, ['storage:write'])),
     (e: any) => e.code === 'FORBIDDEN', 'network settings need the system scope')
+  await assert.rejects(() => tw('preview_storage_change').run({ op: 'firewall.apply', input: { enabled: false } } as never, fakeCtx(storage, ['storage:write'])),
+    (e: any) => e.code === 'FORBIDDEN', 'the firewall needs the system scope')
   assert.ok(tools.toolAllowed(tw('preview_storage_change'), user(['system:write'], { isAdmin: true })), 'network changes are offered with the system scope alone')
   assert.ok(!tools.toolAllowed(tw('preview_storage_change'), user(['storage:read'], { isAdmin: true })))
   // Places: created, renamed or removed once approved; a Place never overlaps another.
