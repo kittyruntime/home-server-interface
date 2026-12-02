@@ -46,6 +46,14 @@ export default {
     },
   },
   storage: {
+    luks: {
+      heading: 'Chiffrement',
+      encrypt: 'Chiffrer ce volume',
+      encryptHint: 'Tout ce qu’il contient est chiffré sur les disques (LUKS2). Après chaque démarrage il reste verrouillé jusqu’à ce que sa phrase de passe soit saisie sur sa page, sauf si sa clé est gardée sur ce serveur.',
+      open: 'Chiffré, déverrouillé.',
+      locked: 'Chiffré, verrouillé : son dossier reste vide jusqu’au déverrouillage.',
+      notKept: 'Sa phrase de passe est demandée après chaque démarrage.',
+    },
     crypt: {
       encrypt: 'Chiffrer ce dataset',
       encryptHint: 'Ses fichiers, ses datasets enfants et ses snapshots sont chiffrés sur les disques (aes-256-gcm). Après chaque démarrage, il reste verrouillé jusqu’à ce que sa phrase de passe soit saisie ici, sauf si sa clé est gardée sur ce serveur.',

@@ -914,6 +914,7 @@ OPTIONAL_DEPS=(
   "docker:docker.io:Apps and App Store"
   "smbd:samba:SMB sharing"
   "hdparm:hdparm:Disk standby"
+  "cryptsetup:cryptsetup-bin:Encrypted volumes"
 )
 
 ensure_dependencies() {

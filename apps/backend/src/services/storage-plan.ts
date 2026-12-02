@@ -11,7 +11,7 @@ export const PLAN_OPS = [
   'zfs.key.load', 'zfs.key.unload', 'zfs.key.forget',
   'zfs.scrub', 'zfs.replace', 'zfs.clear', 'zfs.pool.add', 'zfs.pool.expand', 'zfs.pool.attach', 'zfs.zvol.create', 'zfs.zvol.resize', 'zfs.zvol.destroy',
   'lvm.snapshot.create', 'lvm.snapshot.destroy', 'lvm.snapshot.rollback', 'lvm.snapshot.restore', 'lvm.snapshot.rules',
-  'disk.spindown', 'zfs.replication.save', 'zfs.replication.remove', 'zfs.userquota',
+  'disk.spindown', 'zfs.replication.save', 'zfs.replication.remove', 'zfs.userquota', 'volume.unlock', 'volume.lock', 'volume.forgetKey',
   'zfs.snapshot.create', 'zfs.snapshot.destroy', 'zfs.snapshot.rollback', 'zfs.snapshot.restore', 'zfs.snapshot.rules',
   'volume.expand', 'storage.reapply', 'storage.accept', 'system.identity', 'network.ipv4',
   'tls.enable', 'tls.useLocal', 'tls.import', 'tls.proxy', 'tls.standardPorts',

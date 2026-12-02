@@ -41,6 +41,26 @@ Technical terms have a help icon that leads to the
 
 ![Storage, with its volumes, arrays and disks](../../../../assets/storage.png)
 
+## Encrypted volumes
+
+A new volume can be **encrypted** (step Filesystem of the wizard): LUKS2 on its
+logical volume, the filesystem inside, with a passphrase. It needs
+`cryptsetup` (`sudo apt install cryptsetup-bin`).
+
+- HSI opens it, not the boot: after each start it stays **locked**, its folder
+  empty and protected, until its passphrase is typed on its page (**Unlock**).
+- **Keep the key on this server** (when creating or unlocking) writes the
+  passphrase to `/etc/hsi/luks-keys/`, readable by root only, and HSI unlocks
+  and mounts the volume by itself as it starts. This protects disks taken out
+  of the server, not a stolen server. **Forget the key** deletes that file.
+- **Lock** unmounts it (refused while something uses it) and closes it.
+- Removing it erases its encryption header with the rest: the data cannot be
+  read again. A lost passphrase cannot be recovered either.
+- An encrypted volume cannot be expanded from HSI yet.
+
+ZFS datasets have their own encryption: see
+[ZFS](/guide/features/storage-zfs/#encryption).
+
 ## Descriptions and drift
 
 Each volume is described in `/etc/hsi/storage/`, readable without HSI: its disks by

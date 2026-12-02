@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Encrypted volumes: a new RAID or LVM volume can be encrypted (LUKS2) with a
+  passphrase. HSI opens it, not the boot: it stays locked after a start until
+  unlocked on its page, or HSI unlocks it by itself when its key is kept on the
+  server (a root-only file). Lock, unlock and forget the kept key from the
+  volume's page; removing the volume closes it and forgets it. cryptsetup is a
+  new optional dependency.
+
 ## [1.99.5] - 2026-12-01
 
 ### Added
