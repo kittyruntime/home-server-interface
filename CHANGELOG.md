@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The installer lists the optional packages that are missing, each with the
+  feature it enables (Docker, Samba, Avahi, NFS, OpenSSH server, hdparm,
+  cryptsetup, quota, XFS/Btrfs/FAT tools, ffmpeg), and in a terminal offers to
+  install them all, one by one, or none. `--with-optional` installs them
+  without asking, `--no-optional` only reports them; an update from HSI never
+  asks.
+
 ### Changed
 
 - Files offers Previous versions in its menus only where the folder's volume
