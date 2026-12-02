@@ -51,7 +51,7 @@ space (ext4 gets the quota feature and `usrquota`, XFS `uquota`). Then
 use (`setquota`); the kernel refuses a write past the limit, whether it comes
 through Files, SMB or SFTP, and Files shows the account's quota under the
 listing. It needs the `quota` package (`sudo apt install quota`). On ZFS, see
-[ZFS](/guide/features/storage-zfs/#quotas-per-account).
+[ZFS](/home-server-interface/guide/features/storage-zfs/#quotas-per-account).
 
 ## Descriptions and drift
 
