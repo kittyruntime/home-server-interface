@@ -218,6 +218,20 @@ export const fsRouter = router({
       }
     }),
 
+  // ── previous versions available (sync): whether the folder's volume has any
+  // snapshot; the menu offers previous versions only then. False on any error.
+  versionsAvailable: protectedProcedure
+    .input(z.object({ path: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const p = normalize(input.path)
+      const allowedRoot = await checkPathPerm(ctx, p, 'canRead')
+      try {
+        return await requestSync<{ available: boolean }>('root.fs.versionsAvailable', { path: p, allowedRoot: allowedRoot ?? '' }, 15_000)
+      } catch {
+        return { available: false }
+      }
+    }),
+
   // ── previous versions (sync): what the snapshots of the volume hold, read
   // with the user's own rights; a restore is a copy beside the current file.
   versions: protectedProcedure

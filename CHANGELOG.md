@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Files offers Previous versions in its menus only where the folder's volume
+  has snapshots to show them from.
+
 ## [1.99.6] - 2026-12-02
 
 ### Added
