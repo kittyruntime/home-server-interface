@@ -126,8 +126,8 @@ func handleZfsUserspace(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]any{"users": users})
 }
 
-// handleFsQuota: the quota that applies to an account in a folder, when the
-// folder is on a ZFS dataset: the dataset's and the account's own.
+// handleFsQuota: the account's own quota in a folder, on a ZFS dataset
+// (userquota@) or on an ext4/XFS volume with quotas on.
 func handleFsQuota(nc *nats.Conn, msg *nats.Msg) {
 	var req struct {
 		Path          string `json:"path"`
@@ -144,8 +144,22 @@ func handleFsQuota(nc *nats.Conn, msg *nats.Msg) {
 	}
 	info, _ := os.ReadFile("/proc/self/mountinfo")
 	real, _ := resolveExisting(req.Path)
-	_, fstype, source := mountEntryOf(string(info), real)
+	mp, fstype, source := mountEntryOf(string(info), real)
 	res := map[string]any{"zfs": false}
+	// An ext4 or XFS volume with quotas on: the account's line of repquota.
+	if quotaOption(fstype) != "" {
+		if v, fe := quotaVolume(mp); fe == nil && hasUserQuota(v.Options) && reLinuxUsername.MatchString(req.LinuxUsername) {
+			if users, err := volumeQuotas(mp); err == nil {
+				for _, u := range users {
+					if u.User == req.LinuxUsername {
+						res["userUsed"], res["userQuota"] = u.Used, u.Quota
+					}
+				}
+			}
+		}
+		replyOk(nc, msg.Reply, res)
+		return
+	}
 	if fstype != "zfs" || !zfsAvailable() {
 		replyOk(nc, msg.Reply, res)
 		return

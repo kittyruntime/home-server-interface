@@ -18,6 +18,7 @@ import { removeNotice } from '../../lib/confirm-text'
 import ExpandVolumeDialog from './dialogs/ExpandVolumeDialog.vue'
 import DescriptionCard from './DescriptionCard.vue'
 import VolumeLuksCard from './VolumeLuksCard.vue'
+import VolumeQuotaCard from './VolumeQuotaCard.vue'
 import { expansionLine } from './expand'
 import { useAuth } from '../../lib/auth'
 import { Badge } from '@/components/ui/badge'
@@ -238,6 +239,8 @@ const luks = computed(() => {
             <div class="flex gap-4 px-4 py-2.5"><dt class="w-20 shrink-0 text-base-content/70">{{ t('ui.storage.VolumePage.apps') }}</dt><dd class="text-base-content">{{ volume.usedBy.apps.join(', ') || '-' }}</dd></div>
           </dl>
         </div>
+
+        <VolumeQuotaCard v-if="isAdmin && volume.mountPoint && volume.state !== 'missing' && (volume.fstype === 'ext4' || volume.fstype === 'xfs')" :mount-point="volume.mountPoint" />
 
         <p class="text-xs text-base-content/70">
           <span v-if="volume.fstype" class="font-mono">{{ volume.fstype }}</span>

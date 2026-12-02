@@ -53,6 +53,16 @@ export default {
       locked: 'Encrypted, locked: its folder is empty until it is unlocked.',
       notKept: 'Its passphrase is asked after each start.',
     },
+    volumeQuota: {
+      heading: 'Quotas per account',
+      off: 'Off: each account may fill the volume. Turning them on remounts the volume once.',
+      on: 'On: each account can get its own limit on this volume.',
+      noTools: 'The quota package is not installed: sudo apt install quota',
+      enable: 'Turn on',
+      enableTitle: 'Turn on quotas on {mp}',
+      enableNotice: 'The volume is unmounted for a moment, then mounted again: nothing may use it meanwhile (apps, open files, SMB clients).',
+      enabled: 'Quotas are on for {mp}',
+    },
     crypt: {
       encrypt: 'Encrypt this dataset',
       encryptHint: 'Its files, its child datasets and its snapshots are encrypted on the disks (aes-256-gcm). After each start, it stays locked until its passphrase is typed here, unless its key is kept on this server.',
@@ -83,7 +93,7 @@ export default {
     userQuota: {
       button: 'Quotas',
       title: 'Quotas on {dataset}',
-      hint: 'The most each account may use on this dataset (ZFS userquota). Files count for the account that owns them. Empty: no limit.',
+      hint: 'The most each account may use here. Files count for the account that owns them. Empty: no limit.',
       uses: 'uses {used}',
       none: 'none',
       limitFor: 'Quota of {user}, in GiB',

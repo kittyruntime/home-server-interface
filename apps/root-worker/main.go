@@ -1248,6 +1248,7 @@ func main() {
 		"root.sys.lvm.info":              handleLvmInfo,
 		"root.sys.smart":                 handleSmartInfo,
 		"root.volume.luks":               handleLuksList,
+		"root.volume.quotas":             handleVolumeQuotas,
 		"root.zfs.userspace":             handleZfsUserspace,
 		"root.fs.quota":                  handleFsQuota,
 		"root.sys.diskPower":             handleDiskPower,

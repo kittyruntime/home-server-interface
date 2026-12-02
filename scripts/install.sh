@@ -915,6 +915,7 @@ OPTIONAL_DEPS=(
   "smbd:samba:SMB sharing"
   "hdparm:hdparm:Disk standby"
   "cryptsetup:cryptsetup-bin:Encrypted volumes"
+  "setquota:quota:Quotas per account on ext4 and XFS volumes"
 )
 
 ensure_dependencies() {

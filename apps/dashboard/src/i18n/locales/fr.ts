@@ -54,6 +54,16 @@ export default {
       locked: 'Chiffré, verrouillé : son dossier reste vide jusqu’au déverrouillage.',
       notKept: 'Sa phrase de passe est demandée après chaque démarrage.',
     },
+    volumeQuota: {
+      heading: 'Quotas par compte',
+      off: 'Désactivés : chaque compte peut remplir le volume. Les activer remonte le volume une fois.',
+      on: 'Activés : chaque compte peut avoir sa propre limite sur ce volume.',
+      noTools: 'Le paquet quota n’est pas installé : sudo apt install quota',
+      enable: 'Activer',
+      enableTitle: 'Activer les quotas sur {mp}',
+      enableNotice: 'Le volume est démonté un instant puis remonté : rien ne doit l’utiliser pendant ce temps (apps, fichiers ouverts, clients SMB).',
+      enabled: 'Les quotas sont activés sur {mp}',
+    },
     crypt: {
       encrypt: 'Chiffrer ce dataset',
       encryptHint: 'Ses fichiers, ses datasets enfants et ses snapshots sont chiffrés sur les disques (aes-256-gcm). Après chaque démarrage, il reste verrouillé jusqu’à ce que sa phrase de passe soit saisie ici, sauf si sa clé est gardée sur ce serveur.',
@@ -84,7 +94,7 @@ export default {
     userQuota: {
       button: 'Quotas',
       title: 'Quotas sur {dataset}',
-      hint: 'Le maximum que chaque compte peut utiliser sur ce dataset (userquota ZFS). Les fichiers comptent pour le compte qui les possède. Vide : sans limite.',
+      hint: 'Le maximum que chaque compte peut utiliser ici. Les fichiers comptent pour le compte qui les possède. Vide : sans limite.',
       uses: 'utilise {used}',
       none: 'aucun',
       limitFor: 'Quota de {user}, en Gio',
