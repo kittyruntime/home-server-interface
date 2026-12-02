@@ -580,6 +580,26 @@ push_feature() {
   log "Push: key, subscription, refusal and removal"
 }
 
+# quota_feature: quotas turned on for the mirror volume (remounted once), a
+# 2 MiB limit for a Linux account, read back, enforced by the kernel, then
+# kept for the reboot check.
+quota_feature() {
+  log "Quotas per account on an ext4 volume"
+  vm_apt_install quota || fail "could not install quota"
+  vm_ssh 'id vmquota >/dev/null 2>&1 || useradd -M -s /usr/sbin/nologin vmquota; install -d -o vmquota /srv/vm-mirror/quota-dir'
+  api_get storage.zfs.volumeQuotas '{"mountpoint":"/srv/vm-mirror"}' | python3 -c 'import json,sys; q=json.load(sys.stdin); assert q["supported"] and not q["enabled"], q' \
+    || fail "the mirror volume does not offer quotas"
+  apply_plan volume.quota.enable '{"mountpoint":"/srv/vm-mirror"}' >/dev/null
+  vm_ssh 'findmnt -n -o OPTIONS /srv/vm-mirror | grep -q usrquota && grep -q "/srv/vm-mirror.*usrquota" /etc/fstab' || fail "the volume is not mounted with usrquota"
+  apply_plan volume.userquota '{"mountpoint":"/srv/vm-mirror","user":"vmquota","bytes":2097152}' >/dev/null
+  api_get storage.zfs.volumeQuotas '{"mountpoint":"/srv/vm-mirror"}' | python3 -c 'import json,sys; u=[x for x in json.load(sys.stdin)["users"] if x["user"]=="vmquota"]; assert u and u[0]["quota"]==2097152, u' \
+    || fail "the quota of vmquota is not listed"
+  vm_ssh 'runuser -u vmquota -- dd if=/dev/urandom of=/srv/vm-mirror/quota-dir/big bs=1M count=8 status=none conv=fsync 2>/dev/null; [ "$(stat -c %s /srv/vm-mirror/quota-dir/big)" -lt 8388608 ]' \
+    || fail "the kernel did not stop vmquota at its quota"
+  vm_ssh 'rm -f /srv/vm-mirror/quota-dir/big'
+  log "Quotas on, a limit set, read and enforced"
+}
+
 # grant_vmuser: vmuser may read, write and delete in the mirror's Place, and
 # /root/token-vmuser signs it in.
 grant_vmuser() {
@@ -1245,8 +1265,12 @@ case "$scenario" in
     api_setup
     create_mirror
     expect_mirror
+    quota_feature
     vm_reboot
     expect_running "$version"; expect_mirror
+    # The quota option and its enforcement survive the reboot.
+    vm_ssh 'findmnt -n -o OPTIONS /srv/vm-mirror | grep -q usrquota && runuser -u vmquota -- dd if=/dev/urandom of=/srv/vm-mirror/quota-dir/after-boot bs=1M count=8 status=none conv=fsync 2>/dev/null; [ ! -s /srv/vm-mirror/quota-dir/after-boot ] || [ "$(stat -c %s /srv/vm-mirror/quota-dir/after-boot)" -lt 8388608 ]' \
+      || fail "the quota of vmquota is not enforced after a reboot"
     ;;
   network)
     network_to_networkmanager
