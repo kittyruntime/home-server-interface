@@ -46,6 +46,7 @@ environment variables:
 | `SKIP_SEED` | `0` | Skip the database seed and the setup link. |
 | `HSI_LOG_LEVEL` | `info` | Root worker log level (`debug`, `info`, `warn`, `error`), kept in `/etc/hsi/worker.env` across updates. |
 | `SKIP_DEPS_INSTALL` | `0` | Only check host packages; fail instead of installing missing ones with `apt-get`. |
+| `INSTALL_OPTIONAL` | `ask` | Optional packages: `ask` (in a terminal; none otherwise), `all` or `none`. Same as `--with-optional` / `--no-optional`. |
 | `HSI_ALLOW_UNSIGNED` | `0` | Same as `--allow-unsigned`: install a release published before signing, with no signature check. |
 
 Re-running the installer detects an existing installation, **preserves the
@@ -79,12 +80,23 @@ installed with `apt-get` (set `SKIP_DEPS_INSTALL=1` to only check them).
 | `lvm2` | LVM volumes |
 | `parted`, `e2fsprogs`, `udev` | Partitioning and formatting |
 
-Optional packages enable a feature and are only reported when missing:
+Optional packages each enable a feature. When some are missing, the installer
+lists them and, in a terminal, asks to install them all, to choose one by one,
+or none; `--with-optional` installs them without asking, `--no-optional` only
+reports them. An update started from HSI never asks: it only reports them.
 
 | Package | Feature |
 |---|---|
 | `docker.io` (or Docker CE) | Apps and the App Store |
 | `samba` | SMB sharing |
+| `avahi-daemon` | The server's name on the network (`.local`) |
+| `nfs-kernel-server` | NFS sharing |
+| `openssh-server` | SFTP access |
+| `hdparm` | Disk standby |
+| `cryptsetup-bin` | Encrypted volumes |
+| `quota` | Quotas per account on ext4 and XFS volumes |
+| `xfsprogs`, `btrfs-progs`, `dosfstools` | XFS, Btrfs and FAT32 formatting |
+| `ffmpeg` | Media details in Files |
 
 `curl` and root access are needed before the installer can run: use
 `curl … | sudo bash`, or `curl … | bash` from a root shell when `sudo` is not installed.
