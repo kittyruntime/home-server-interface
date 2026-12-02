@@ -55,6 +55,8 @@ var planBuilders = map[string]func(json.RawMessage) (*opPlan, *fsError){
 	"lvm.snapshot.restore":   planLvmSnapshotRestore,
 	"lvm.snapshot.rules":     planLvmSnapshotRules,
 	"disk.spindown":          planDiskSpindown,
+	"volume.quota.enable":    planVolumeQuotaEnable,
+	"volume.userquota":       planVolumeUserQuota,
 	"zfs.userquota":          planZfsUserQuota,
 	"zfs.replication.save":   planZfsReplicationSave,
 	"zfs.replication.remove": planZfsReplicationRemove,

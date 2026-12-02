@@ -41,6 +41,18 @@ Technical terms have a help icon that leads to the
 
 ![Storage, with its volumes, arrays and disks](../../../../assets/storage.png)
 
+## Quotas per account
+
+On an ext4 or XFS volume, the volume's page has **Quotas per account**. They
+are off at first; **Turn on** unmounts the volume for a moment (nothing may use
+it: apps, open files, SMB clients) and mounts it again counting each account's
+space (ext4 gets the quota feature and `usrquota`, XFS `uquota`). Then
+**Quotas** lists the accounts with what each uses and sets the most each may
+use (`setquota`); the kernel refuses a write past the limit, whether it comes
+through Files, SMB or SFTP, and Files shows the account's quota under the
+listing. It needs the `quota` package (`sudo apt install quota`). On ZFS, see
+[ZFS](/home-server-interface/guide/features/storage-zfs/#quotas-per-account).
+
 ## Descriptions and drift
 
 Each volume is described in `/etc/hsi/storage/`, readable without HSI: its disks by

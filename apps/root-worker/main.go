@@ -1245,6 +1245,7 @@ func main() {
 		"root.sys.blockdevices":          handleBlockDevices,
 		"root.sys.lvm.info":              handleLvmInfo,
 		"root.sys.smart":                 handleSmartInfo,
+		"root.volume.quotas":             handleVolumeQuotas,
 		"root.zfs.userspace":             handleZfsUserspace,
 		"root.fs.quota":                  handleFsQuota,
 		"root.sys.diskPower":             handleDiskPower,

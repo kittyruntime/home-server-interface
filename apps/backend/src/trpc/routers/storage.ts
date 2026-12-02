@@ -109,6 +109,8 @@ const zSnapPath = z.string().max(4096).refine(p => !p.startsWith('/') && !p.incl
 const zPassphrase = z.string().min(8).max(512).regex(/^[^\n\r\0]*$/)
 const zDatasetName = z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}(\/[A-Za-z0-9_.:-]{1,64})+$/)
 
+const zVolumeMount = z.string().min(2).max(255).regex(/^\/[^\s#]+$/)
+
 const PLAN_INPUTS = {
   'format': z.object({
     // Bare name (sda1, md0) or relative LVM path (ubuntu-vg/ubuntu-lv)
@@ -247,6 +249,9 @@ const PLAN_INPUTS = {
     mode: z.enum(['vgFree', 'addDisk', 'raidAddDisk', 'mirrorGrow']),
     disk: z.string().regex(/^[a-z][a-z0-9]+$/).optional(),
   }),
+  // Quotas per account on an ext4/XFS volume (remounted once to turn them on).
+  'volume.quota.enable': z.object({ mountpoint: zVolumeMount }),
+  'volume.userquota': z.object({ mountpoint: zVolumeMount, user: z.string().regex(/^[a-z_][a-z0-9_-]{0,31}$/), bytes: z.number().int().min(0) }),
   // Storage descriptions (#37): put the server back in line, or describe it as it is.
   'storage.reapply': z.object({
     mountPoint: z.string().min(2).max(255).regex(/^\/[^\s#]+$/, 'Invalid mount point'),
@@ -666,6 +671,9 @@ export const storageRouter = router({
     snapshots: storageProcedure.query(async () => requestSync<{ snapshots: ZfsSnap[]; rules: ZfsSnapRule[] }>('root.zfs.snapshots', {}, 30_000)),
     remoteMounts: storageProcedure.query(async () => requestSync<{ mounts: Array<{ kind: 'nfs' | 'smb'; server: string; share: string; mountPoint: string; readOnly: boolean; automount: boolean; mounted: boolean; username?: string }> }>('root.mount.remote.list', {}, 10_000)),
     // Each account's usage and quota on a dataset.
+    // An ext4/XFS volume's quotas: whether they are on, each account's usage and limit.
+    volumeQuotas: storageProcedure.input(z.object({ mountpoint: zVolumeMount })).query(async ({ input }) =>
+      requestSync<{ supported: boolean; enabled: boolean; tools?: boolean; users: Array<{ user: string; used: number; quota: number }> }>('root.volume.quotas', { mountpoint: input.mountpoint }, 15_000)),
     userspace: storageProcedure.input(z.object({ dataset: z.string().max(255) })).query(async ({ input }) =>
       requestSync<{ users: Array<{ user: string; used: number; quota: number }> }>('root.zfs.userspace', { dataset: input.dataset }, 15_000)),
     // The replications and the outcome of their last run.
