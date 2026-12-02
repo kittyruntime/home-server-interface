@@ -680,7 +680,8 @@ firewall_feature() {
     || fail "kept rules are not saved for the boot"
   apply_plan firewall.apply '{"enabled":false}' >/dev/null
   vm_ssh '! nft list table inet hsi >/dev/null 2>&1 && ! systemctl is-enabled hsi-firewall.service >/dev/null 2>&1' || fail "the firewall did not turn off"
-  vm_ssh 'pkill -f "http.server 8098"; ip netns del fwpeer; ip link del fwhost 2>/dev/null; rm -f /etc/systemd/system/hsi-worker.service.d/firewall-test.conf; systemctl daemon-reload; systemctl restart hsi-worker.service'
+  # [h]ttp: the pattern must not match this very shell's command line.
+  vm_ssh 'pkill -f "[h]ttp.server 8098"; ip netns del fwpeer; ip link del fwhost 2>/dev/null; rm -f /etc/systemd/system/hsi-worker.service.d/firewall-test.conf; systemctl daemon-reload; systemctl restart hsi-worker.service'
   vm_until 30 "the worker did not come back" 'curl -sk https://127.0.0.1:9001/health | grep -q "\"nats\":true"'
   log "Firewall: refused, reverted when not kept, a rule kept and saved, turned off"
 }
