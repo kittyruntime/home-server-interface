@@ -32,6 +32,9 @@
 #                         (default: info, or the value already in worker.env)
 #   SKIP_DEPS_INSTALL     Set to 1 to only check host packages, never
 #                         install them with apt-get     (default: 0)
+#   INSTALL_OPTIONAL      Optional packages (Samba, Docker, Avahi, NFS...):
+#                         ask (in a terminal, else none), all or none; also
+#                         --with-optional / --no-optional  (default: ask)
 #
 # Release-mode overrides:
 #   VERSION               Release tag to install     (default: latest)
@@ -60,6 +63,8 @@ for arg in "$@"; do
   case "$arg" in
     --from-source) FROM_SOURCE=1 ;;
     --allow-unsigned) ALLOW_UNSIGNED=1 ;;
+    --with-optional) INSTALL_OPTIONAL=all ;;
+    --no-optional) INSTALL_OPTIONAL=none ;;
     *) ARGS+=("$arg") ;;
   esac
 done
@@ -71,6 +76,7 @@ NATS_SERVER_VERSION="${NATS_SERVER_VERSION:-v2.10.24}"
 SKIP_NGINX="${SKIP_NGINX:-0}"
 SKIP_SEED="${SKIP_SEED:-0}"
 SKIP_DEPS_INSTALL="${SKIP_DEPS_INSTALL:-0}"
+INSTALL_OPTIONAL="${INSTALL_OPTIONAL:-ask}"
 
 # ── Colour helpers ─────────────────────────────────────────────────────────────
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
@@ -903,7 +909,8 @@ release_stage_complete() {
 
 # ── Host packages ──────────────────────────────────────────────────────────────
 # command:package. Required ones are installed with apt-get when missing (unless
-# SKIP_DEPS_INSTALL=1); optional ones only enable a feature and are reported.
+# SKIP_DEPS_INSTALL=1); optional ones only enable a feature: offered in a
+# terminal, installed with --with-optional, otherwise reported.
 REQUIRED_DEPS=(
   curl:curl bunzip2:bzip2 openssl:openssl rsync:rsync ssh:openssh-client
   runuser:util-linux flock:util-linux lsblk:util-linux blkid:util-linux
@@ -913,9 +920,16 @@ REQUIRED_DEPS=(
 OPTIONAL_DEPS=(
   "docker:docker.io:Apps and App Store"
   "smbd:samba:SMB sharing"
+  "avahi-daemon:avahi-daemon:the server's name on the network (.local)"
+  "exportfs:nfs-kernel-server:NFS sharing"
+  "sshd:openssh-server:SFTP access"
   "hdparm:hdparm:Disk standby"
   "cryptsetup:cryptsetup-bin:Encrypted volumes"
   "setquota:quota:Quotas per account on ext4 and XFS volumes"
+  "mkfs.xfs:xfsprogs:XFS formatting"
+  "mkfs.btrfs:btrfs-progs:Btrfs formatting"
+  "mkfs.fat:dosfstools:FAT32 formatting"
+  "ffprobe:ffmpeg:media details in Files"
 )
 
 ensure_dependencies() {
@@ -943,10 +957,57 @@ ensure_dependencies() {
   fi
   success "Required packages present"
 
-  local rest feature
+  ensure_optional_dependencies
+}
+
+# can_ask: a terminal to ask on, even when the script comes through a pipe
+# (curl | sudo bash). An update started from HSI has none.
+can_ask() { [[ -t 1 ]] && { true </dev/tty; } 2>/dev/null; }
+
+# ensure_optional_dependencies: the missing optional packages, each with what
+# it enables; installed all at once, one by one, or not at all.
+ensure_optional_dependencies() {
+  local entry cmd rest pkg feature pkgs=() features=()
   for entry in "${OPTIONAL_DEPS[@]}"; do
     cmd=${entry%%:*}; rest=${entry#*:}; pkg=${rest%%:*}; feature=${rest#*:}
-    command -v "$cmd" &>/dev/null || warn "Optional: install '$pkg' to enable $feature."
+    command -v "$cmd" &>/dev/null && continue
+    pkgs+=("$pkg"); features+=("$feature")
+  done
+  (( ${#pkgs[@]} > 0 )) || { success "Optional packages present"; return 0; }
+
+  local mode=$INSTALL_OPTIONAL i answer chosen=()
+  [[ "$SKIP_DEPS_INSTALL" == "1" ]] || ! command -v apt-get &>/dev/null && mode=none
+  [[ "$mode" == ask ]] && ! can_ask && mode=none
+  case "$mode" in
+    all) chosen=("${pkgs[@]}") ;;
+    ask)
+      echo
+      info "Optional packages not installed, each enables a feature of HSI:"
+      for i in "${!pkgs[@]}"; do printf '        %-18s %s\n' "${pkgs[$i]}" "${features[$i]}"; done
+      read -r -p "  Install them? [A]ll, [c]hoose, [n]one: " answer </dev/tty || answer=n
+      case "${answer,,}" in
+        ""|a|all|y|yes) chosen=("${pkgs[@]}") ;;
+        c|choose)
+          for i in "${!pkgs[@]}"; do
+            read -r -p "  ${pkgs[$i]} (${features[$i]})? [Y/n] " answer </dev/tty || answer=n
+            [[ "${answer,,}" == n* ]] || chosen+=("${pkgs[$i]}")
+          done ;;
+      esac ;;
+  esac
+
+  if (( ${#chosen[@]} > 0 )); then
+    info "Installing: apt-get install -y ${chosen[*]}"
+    # Optional: a failure is reported, the install goes on.
+    if DEBIAN_FRONTEND=noninteractive apt-get update -qq \
+      && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${chosen[@]}" >/dev/null; then
+      success "Installed: ${chosen[*]}"
+    else
+      warn "Could not install ${chosen[*]}: install them later with apt-get install ${chosen[*]}"
+    fi
+  fi
+  for i in "${!pkgs[@]}"; do
+    [[ " ${chosen[*]} " == *" ${pkgs[$i]} "* ]] && continue
+    warn "Optional: install '${pkgs[$i]}' to enable ${features[$i]}."
   done
 }
 

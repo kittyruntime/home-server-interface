@@ -14,7 +14,8 @@ description: Requirements, the install command, safe updates and rollback, versi
 - The installer checks the other host packages it needs (storage tools such as `mdadm`,
   `smartmontools`, `lvm2`, `parted`, plus `openssl`, `rsync`, an OpenSSH client) and installs
   missing ones with `apt-get`; see [Host packages](/home-server-interface/reference/configuration/#host-packages)
-- Optional: Docker for containers and the App Store; Samba for SMB shares
+- Optional: Docker for containers and the App Store, Samba for SMB shares, Avahi, NFS, disk
+  standby, encryption, quotas...; the installer lists the missing ones and offers to install them
 - Port 9001 (HSI, served over HTTPS) reachable from clients; ports 443 and 80 only if you turn on the standard ports
 
 ## Install
