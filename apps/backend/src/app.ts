@@ -15,6 +15,7 @@ import { containerRoutes } from './routes/containers'
 import { backupRoutes } from './routes/backup'
 import { widgetRoutes } from './routes/widgets'
 import { tlsRoutes } from './routes/tls'
+import { vmConsoleRoutes } from './routes/vm-console'
 import { appRouter } from './trpc/routers/index'
 import { createContext } from './trpc/context'
 import { mcpRoutes } from './mcp/route'
@@ -127,6 +128,7 @@ export function buildApp(opts: BuildAppOptions = {}) {
   app.register(backupRoutes)
   app.register(widgetRoutes)
   app.register(tlsRoutes)
+  app.register(vmConsoleRoutes)
   app.register(mcpRoutes)
   app.register(assistantRoutes)
 
