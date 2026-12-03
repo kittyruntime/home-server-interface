@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.99.7] - 2026-12-03
+
 ### Added
 
 - Firewall in Settings: incoming connections are refused unless a rule lets
@@ -2807,7 +2809,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.6...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.7...HEAD
+[1.99.7]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.6...v1.99.7
 [1.99.6]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.5...v1.99.6
 [1.99.5]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.4...v1.99.5
 [1.99.4]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.3...v1.99.4
