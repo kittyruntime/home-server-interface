@@ -30,6 +30,8 @@ export type ZfsDataset = {
   /** Native encryption (absent from older workers): the dataset holding the
    *  key, whether it is loaded, whether HSI keeps it on this server. */
   encrypted?: boolean; encryptionRoot?: string; keyStatus?: string; keyKept?: boolean
+  /** Where the used space goes (usedby*); absent from older workers. */
+  space?: { dataset: number; snapshots: number; children: number; refReservation: number }
 }
 export type ZfsInfo = {
   available: boolean

@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for admins, and ejected (unmounted and powered off). FAT, exFAT and NTFS are
   writable by HSI accounts through the hsi-share group. A drive pulled without
   eject is released and its folder removed. ntfs-3g is a new optional package.
+- ZFS: the page of a dataset volume shows where its space goes, in one bar:
+  its own data, what its snapshots still hold, its child datasets and its
+  reservation, with the available space and the quota beside it.
 
 ## [1.99.7] - 2026-12-03
 
