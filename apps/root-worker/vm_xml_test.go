@@ -71,3 +71,13 @@ func TestVMDomainXMLEscapes(t *testing.T) {
 		t.Errorf("round trip = %+v", v)
 	}
 }
+
+func TestVMDomainXMLBIOS(t *testing.T) {
+	s := linuxSpec()
+	s.BIOS = true
+	x := vmDomainXML(s, hostNet{Bridge: "br0"}, "")
+	if strings.Contains(x, "firmware='efi'") || strings.Contains(x, "<smm") {
+		t.Errorf("a BIOS VM asks for UEFI:\n%s", x)
+	}
+	mustContain(t, x, "machine='q35'", "<boot dev='cdrom'/>")
+}

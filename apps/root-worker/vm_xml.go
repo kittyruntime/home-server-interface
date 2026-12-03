@@ -23,6 +23,9 @@ type vmSpec struct {
 	Desktop  bool   `json:"desktop"`
 	Network  string `json:"network"` // local or nat
 	Internal bool   `json:"internal"`
+	// BIOS: no UEFI firmware on the server (the ovmf package), so the VM
+	// boots the classic way.
+	BIOS bool `json:"bios"`
 }
 
 // hostNet is where the host's default route goes.
@@ -75,12 +78,20 @@ func vmDomainXML(s vmSpec, h hostNet, virtioISO string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "<domain type='kvm'>\n  <name>%s</name>\n", xmlAttr(s.Name))
 	fmt.Fprintf(&b, "  <memory unit='MiB'>%d</memory>\n  <vcpu>%d</vcpu>\n", s.MemoryMiB, s.CPUs)
-	b.WriteString("  <os firmware='efi'>\n    <type arch='x86_64' machine='q35'>hvm</type>\n")
+	if s.BIOS {
+		b.WriteString("  <os>\n    <type arch='x86_64' machine='q35'>hvm</type>\n")
+	} else {
+		b.WriteString("  <os firmware='efi'>\n    <type arch='x86_64' machine='q35'>hvm</type>\n")
+	}
 	if s.Desktop {
 		b.WriteString("    <firmware>\n      <feature enabled='yes' name='secure-boot'/>\n      <feature enabled='yes' name='enrolled-keys'/>\n    </firmware>\n")
 	}
 	b.WriteString("    <boot dev='cdrom'/>\n    <boot dev='hd'/>\n  </os>\n")
-	b.WriteString("  <features>\n    <acpi/>\n    <apic/>\n    <smm state='on'/>\n  </features>\n")
+	if s.BIOS {
+		b.WriteString("  <features>\n    <acpi/>\n    <apic/>\n  </features>\n")
+	} else {
+		b.WriteString("  <features>\n    <acpi/>\n    <apic/>\n    <smm state='on'/>\n  </features>\n")
+	}
 	b.WriteString("  <cpu mode='host-passthrough'/>\n  <clock offset='utc'/>\n")
 	b.WriteString("  <on_poweroff>destroy</on_poweroff>\n  <on_reboot>restart</on_reboot>\n  <on_crash>destroy</on_crash>\n")
 	b.WriteString("  <devices>\n")
