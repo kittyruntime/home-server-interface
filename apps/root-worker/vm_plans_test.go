@@ -30,7 +30,7 @@ func withVMHost(t *testing.T, h *vmHost) {
 			}
 			return nil, errors.New("failed to get domain")
 		case "dumpxml":
-			if x, ok := h.xml[args[1]]; ok {
+			if x, ok := h.xml[args[len(args)-1]]; ok {
 				return []byte(x), nil
 			}
 			return nil, errors.New("failed to get domain")

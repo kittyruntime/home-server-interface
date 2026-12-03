@@ -229,8 +229,10 @@ func vmAddresses(name string) []string {
 	return []string{}
 }
 
+// readVM reads the VM's saved configuration (what it runs with from its next
+// start): a change made in HSI or with virsh edit shows at once.
 func readVM(name string) (vmInfo, bool) {
-	x, err := hostVirsh("dumpxml", name)
+	x, err := hostVirsh("dumpxml", "--inactive", name)
 	if err != nil {
 		return vmInfo{}, false
 	}

@@ -183,3 +183,22 @@ func TestVMHostNetwork(t *testing.T) {
 		t.Errorf("bridged = %+v", n)
 	}
 }
+
+func TestReadVMShowsTheConfiguration(t *testing.T) {
+	old := hostVirsh
+	t.Cleanup(func() { hostVirsh = old })
+	var calls []string
+	hostVirsh = func(args ...string) ([]byte, error) {
+		calls = append(calls, strings.Join(args, " "))
+		if args[0] == "dominfo" {
+			return []byte("State: shut off\n"), nil
+		}
+		return []byte(vmFixture(t, "domain-linux.xml")), nil
+	}
+	if _, ok := readVM("apps"); !ok {
+		t.Fatal("not read")
+	}
+	if calls[0] != "dumpxml --inactive apps" {
+		t.Errorf("read %q: a change waiting for the next start must show", calls[0])
+	}
+}

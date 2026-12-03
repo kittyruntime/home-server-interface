@@ -1436,8 +1436,11 @@ PY
   out=$(vm_ssh 'virsh -c qemu:///system dominfo beta')
   grep -q 'Autostart: *enable' <<<"$out" || fail "beta does not start with the server: $out"
   apply_plan vm.network '{"name":"alpha","internal":false}' >/dev/null
-  out=$(vm_ssh 'virsh -c qemu:///system domiflist alpha')
+  # Saved for its next start: a guest with no system takes no card out live.
+  out=$(vm_ssh 'virsh -c qemu:///system domiflist --inactive alpha')
   grep -q hsi-internal <<<"$out" && fail "alpha is still on the internal network: $out"
+  api_query vm.list | python3 -c 'import json,sys; v=[x for x in json.load(sys.stdin)["vms"] if x["name"]=="alpha"][0]; assert not v["internal"], v' \
+    || fail "HSI still shows alpha on the internal network"
   apply_plan vm.destroy '{"name":"alpha"}' >/dev/null
   apply_plan vm.destroy '{"name":"beta"}' >/dev/null
   [[ $(vm_state alpha) == "shut off" ]] || fail "alpha is not off"

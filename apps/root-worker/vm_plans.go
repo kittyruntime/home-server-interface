@@ -239,7 +239,7 @@ func planVMAutostart(raw json.RawMessage) (*opPlan, *fsError) {
 }
 
 func vmDomain(name string) (vmInfo, bool) {
-	x, err := hostVirsh("dumpxml", name)
+	x, err := hostVirsh("dumpxml", "--inactive", name)
 	if err != nil {
 		return vmInfo{}, false
 	}
