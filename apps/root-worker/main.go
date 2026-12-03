@@ -1293,6 +1293,7 @@ func main() {
 		"root.storage.volumes":           handleVolumes,
 		"root.removable.list":            handleRemovableList,
 		"root.removable.settings":        handleRemovableSettings,
+		"root.vm.list":                   handleVMList,
 		"root.plan.preview":              handlePlanPreview,
 		"root.plan.apply":                handlePlanApply,
 		"root.fs.read-chunk":             handleReadChunk,

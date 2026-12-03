@@ -1,0 +1,13 @@
+<domain type='kvm'>
+  <name>desktop</name>
+  <memory unit='KiB'>8388608</memory>
+  <vcpu>4</vcpu>
+  <os firmware='efi'><type arch='x86_64' machine='q35'>hvm</type><firmware><feature enabled='yes' name='secure-boot'/></firmware></os>
+  <devices>
+    <disk type='block' device='disk'><driver name='qemu' type='raw'/><source dev='/dev/zvol/tank/vms-desktop'/><target dev='vda' bus='virtio'/></disk>
+    <interface type='direct'><mac address='52:54:00:aa:bb:02'/><source dev='enp3s0' mode='bridge'/><model type='virtio'/></interface>
+    <interface type='network'><mac address='52:54:00:aa:bb:03'/><source network='hsi-internal'/><model type='virtio'/></interface>
+    <tpm model='tpm-crb'><backend type='emulator' version='2.0'/></tpm>
+    <graphics type='vnc' port='-1' autoport='yes' listen='127.0.0.1'/>
+  </devices>
+</domain>
