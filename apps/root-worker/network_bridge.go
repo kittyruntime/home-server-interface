@@ -78,7 +78,11 @@ func planNetworkBridge(raw json.RawMessage) (*opPlan, *fsError) {
 	}
 	port := "br0-port-" + req.Device
 	addPort := []string{"nmcli", "connection", "add", "type", "bridge-slave", "ifname", req.Device, "master", vmBridge, "con-name", port}
-	up := []string{"nmcli", "connection", "up", vmBridge}
+	// The old connection stops starting by itself (it would take the
+	// interface back at boot); bringing the port up brings br0 up and moves
+	// the interface into it.
+	keepOff := []string{"nmcli", "connection", "modify", iface.UUID, "connection.autoconnect", "no"}
+	up := []string{"nmcli", "connection", "up", port}
 	create := []string{"busctl", "call", nmBus, nmPath, nmBus, "CheckpointCreate", "aouu", "0", strconv.Itoa(networkConfirmSeconds), strconv.Itoa(nmCheckpointDropNew)}
 
 	var checkpoint string
@@ -107,7 +111,8 @@ func planNetworkBridge(raw json.RawMessage) (*opPlan, *fsError) {
 			}},
 		{Kind: "run", Target: vmBridge, Command: add, Summary: "Create the bridge " + vmBridge + " with the network settings of " + req.Device, run: guarded(add)},
 		{Kind: "run", Target: req.Device, Command: addPort, Summary: "Make " + req.Device + " a port of " + vmBridge, run: guarded(addPort)},
-		{Kind: "run", Target: vmBridge, Command: up, Summary: "Bring " + vmBridge + " up (the connection drops for a moment)", run: guarded(up)},
+		{Kind: "run", Target: iface.Connection, Command: keepOff, Summary: "Stop starting " + iface.Connection + " by itself: " + req.Device + " belongs to " + vmBridge + " now", run: guarded(keepOff)},
+		{Kind: "run", Target: vmBridge, Command: up, Summary: "Bring " + vmBridge + " up with " + req.Device + " (the connection drops for a moment)", run: guarded(up)},
 	}
 	obs := map[string]string{"method": iface.Method, "addresses": strings.Join(iface.ConfiguredAddresses, ",")}
 	return &opPlan{Op: "network.bridge", Steps: steps, Observed: obs, Reply: reply}, nil

@@ -41,11 +41,16 @@ func TestPlanNetworkBridgeUsesCheckpoint(t *testing.T) {
 	for _, want := range []string{
 		"nmcli connection add type bridge ifname br0 con-name br0 bridge.stp no bridge.mac-address 52:54:00:12:34:56 ipv4.method auto",
 		"nmcli connection add type bridge-slave ifname eth0 master br0 con-name br0-port-eth0",
-		"nmcli connection up br0",
+		"nmcli connection modify 0c8f0e6a-6b55-4c38-9e1c-2a8c4a7b9f10 connection.autoconnect no",
+		"nmcli connection up br0-port-eth0",
 	} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q in\n%s", want, all)
 		}
+	}
+	// The port comes up after the old connection stops starting by itself.
+	if strings.Index(all, "connection.autoconnect no") > strings.Index(all, "up br0-port-eth0") {
+		t.Errorf("order:\n%s", all)
 	}
 }
 

@@ -1455,14 +1455,14 @@ PY
   iface=$(python3 -c 'import json,sys; n=json.loads(sys.argv[1])["network"]; assert n["canBridge"] and not n["bridge"], n; print(n["iface"])' "$list") \
     || fail "HSI cannot make the bridge: $list"
   apply_plan network.bridge "{\"device\":\"$iface\"}" >/dev/null
-  sleep 5
-  out=$(vm_ssh 'ip -4 -o addr show br0' || true)
-  grep -q '10.0.2.15/' <<<"$out" || fail "br0 does not hold the address: $out"
+  # DHCP answers on br0 within a few seconds (same MAC, same address).
+  out=$(vm_ssh 'for i in $(seq 1 30); do ip -4 -o addr show br0 | grep -q "10.0.2.15/" && break; sleep 2; done; ip -4 -o addr show br0; nmcli -t -f DEVICE,STATE,CONNECTION device status' || true)
+  grep -q 'br0 .*10.0.2.15/' <<<"$out" || fail "br0 does not hold the address: $out"
   log "br0 made, not confirmed: waiting for NetworkManager to take it back"
   sleep 130
   vm_wait_ssh 300
   vm_ssh 'test -e /sys/class/net/br0' && fail "br0 is still there after the timeout"
-  out=$(vm_ssh "ip -4 -o addr show $iface" || true)
+  out=$(vm_ssh "for i in \$(seq 1 30); do ip -4 -o addr show $iface | grep -q 10.0.2.15/ && break; sleep 2; done; ip -4 -o addr show $iface" || true)
   grep -q '10.0.2.15/' <<<"$out" || fail "$iface did not get its address back: $out"
   reply=$(apply_plan network.bridge "{\"device\":\"$iface\"}")
   checkpoint=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["checkpoint"])' "$reply")
