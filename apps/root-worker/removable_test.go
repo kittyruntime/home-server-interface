@@ -263,3 +263,28 @@ func TestCleanupUsbMountsRemovesOnlyUnmountedFolders(t *testing.T) {
 		t.Fatalf("ran %q removed %q", h.ran, h.removed)
 	}
 }
+
+func TestParseUsbDrivesLeavesOutStorageMembers(t *testing.T) {
+	lsblk := `{"blockdevices":[
+ {"name":"sdf","size":1,"type":"disk","fstype":null,"rm":false,"tran":"usb","children":[
+  {"name":"sdf1","size":1,"type":"part","fstype":"LVM2_member","rm":false,"tran":null,
+   "children":[{"name":"vg-data","size":1,"type":"lvm","fstype":"ext4","mountpoint":"/srv/data"}]}]},
+ {"name":"sdg","size":1,"type":"disk","fstype":"zfs_member","rm":false,"tran":"usb"},
+ {"name":"sdh","size":1,"type":"disk","fstype":null,"rm":true,"tran":"usb","children":[
+  {"name":"sdh1","size":1,"type":"part","fstype":"crypto_LUKS","rm":true,"tran":null}]},
+ {"name":"sdi","size":1,"type":"disk","fstype":null,"rm":true,"tran":"usb","children":[
+  {"name":"sdi1","size":1,"type":"part","fstype":"linux_raid_member","rm":true,"tran":null}]}
+]}`
+	if d := parseUsbDrives([]byte(lsblk), nil); len(d) != 0 {
+		t.Fatalf("disks holding volumes are not USB drives to eject: %+v", d)
+	}
+}
+
+func TestPlanRemovableEjectRefusesAStorageMember(t *testing.T) {
+	h := &usbHost{lsblk: usbLsblk}
+	withUsbHost(t, h)
+	hostMemberOf = func(dev string) (bool, string) { return dev == "sdb1", "sdb1 is a member of md0" }
+	if _, fe := planRemovableEject([]byte(`{"disk":"sdb"}`)); fe == nil || fe.Code != "EBUSY" {
+		t.Fatalf("got %+v", fe)
+	}
+}

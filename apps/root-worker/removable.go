@@ -83,6 +83,9 @@ func parseUsbDrives(lsblkJSON []byte, systemDisks map[string]bool) []usbDrive {
 		if !strings.EqualFold(ifaceStr(d.Tran), "usb") && !ifaceBool(d.RM) {
 			continue
 		}
+		if usbHoldsStorage(d) {
+			continue
+		}
 		drive := usbDrive{Name: d.Name, Path: "/dev/" + d.Name, Model: strings.TrimSpace(ifaceStr(d.Model)),
 			Serial: ifaceStr(d.Serial), Size: ifaceInt64(d.Size), Parts: []usbPart{}}
 		if ifaceStr(d.FsType) != "" {
@@ -102,6 +105,23 @@ func parseUsbDrives(lsblkJSON []byte, systemDisks map[string]bool) []usbDrive {
 		}
 	}
 	return out
+}
+
+// storageMemberTypes are signatures of a disk that belongs to a volume (an
+// array, a volume group, a pool, an encrypted volume): such a disk is storage,
+// never a drive to mount here or to eject.
+var storageMemberTypes = map[string]bool{"LVM2_member": true, "linux_raid_member": true, "zfs_member": true, "crypto_LUKS": true}
+
+func usbHoldsStorage(n usbLsblkNode) bool {
+	if storageMemberTypes[ifaceStr(n.FsType)] {
+		return true
+	}
+	for _, c := range n.Children {
+		if usbHoldsStorage(c) {
+			return true
+		}
+	}
+	return false
 }
 
 // usbMountName turns a filesystem label into a folder name under /media/hsi:
@@ -227,6 +247,16 @@ func findUsbPart(drives []usbDrive, dev string) (usbDrive, usbPart, bool) {
 	return usbDrive{}, usbPart{}, false
 }
 
+func partNames(d *usbDrive) []string {
+	out := []string{}
+	for _, p := range d.Parts {
+		if p.Name != d.Name {
+			out = append(out, p.Name)
+		}
+	}
+	return out
+}
+
 func underUsbRoot(mp string) bool { return strings.HasPrefix(mp, usbMountRoot+"/") }
 
 // ── Plans ────────────────────────────────────────────────────────────────────
@@ -297,6 +327,11 @@ func planRemovableEject(raw json.RawMessage) (*opPlan, *fsError) {
 	}
 	if drive == nil {
 		return nil, &fsError{Code: "ERR", Message: req.Disk + " is not a USB drive"}
+	}
+	for _, name := range append([]string{drive.Name}, partNames(drive)...) {
+		if member, reason := hostMemberOf(name); member {
+			return nil, &fsError{Code: "EBUSY", Message: reason}
+		}
 	}
 	steps := []planStep{cmdStep(drive.Path, "Write what is still cached to the drive", []string{"sync"})}
 	for _, p := range drive.Parts {
