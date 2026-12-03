@@ -81,6 +81,14 @@ var planBuilders = map[string]func(json.RawMessage) (*opPlan, *fsError){
 	"storage.reapply":        planStorageReapply,
 	"removable.mount":        planRemovableMount,
 	"removable.eject":        planRemovableEject,
+	"vm.create":              planVMCreate,
+	"vm.start":               planVMStart,
+	"vm.shutdown":            planVMShutdown,
+	"vm.destroy":             planVMDestroy,
+	"vm.reboot":              planVMReboot,
+	"vm.autostart":           planVMAutostart,
+	"vm.remove":              planVMRemove,
+	"vm.network":             planVMNetwork,
 	"storage.accept":         planStorageAccept,
 	"system.identity":        planSystemIdentity,
 	"firewall.apply":         planFirewallApply,
@@ -151,6 +159,11 @@ func applyPlan(op string, input json.RawMessage, fingerprint string) (*planApply
 		// An automatic mount picks folder names too.
 		usbMu.Lock()
 		defer usbMu.Unlock()
+	}
+	if strings.HasPrefix(op, "vm.") {
+		// Names, disks and networks are checked, then made, in one go.
+		vmMu.Lock()
+		defer vmMu.Unlock()
 	}
 	p, fe := buildPlan(op, input)
 	if fe != nil {

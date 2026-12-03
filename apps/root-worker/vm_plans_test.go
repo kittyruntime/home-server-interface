@@ -1,0 +1,195 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+)
+
+// vmHost fakes virsh (answers by subcommand and domain), the mounts and the
+// files that exist.
+type vmHost struct {
+	domains map[string]string // name -> dominfo State
+	xml     map[string]string // name -> dumpxml
+	exists  map[string]bool
+	mounts  string
+}
+
+func withVMHost(t *testing.T, h *vmHost) {
+	t.Helper()
+	oldV, oldE, oldM, oldC, oldMem, oldR := hostVirsh, hostExists, hostProcMounts, hostCPUs, hostMemMiB, hostIPRoute
+	t.Cleanup(func() {
+		hostVirsh, hostExists, hostProcMounts, hostCPUs, hostMemMiB, hostIPRoute = oldV, oldE, oldM, oldC, oldMem, oldR
+	})
+	hostVirsh = func(args ...string) ([]byte, error) {
+		switch args[0] {
+		case "dominfo":
+			if st, ok := h.domains[args[1]]; ok {
+				return []byte("Name: " + args[1] + "\nState:          " + st + "\nCPU(s):         2\nMax memory:     2097152 KiB\nAutostart:      disable\n"), nil
+			}
+			return nil, errors.New("failed to get domain")
+		case "dumpxml":
+			if x, ok := h.xml[args[1]]; ok {
+				return []byte(x), nil
+			}
+			return nil, errors.New("failed to get domain")
+		case "net-info":
+			return []byte("Active:         yes\n"), nil
+		}
+		return nil, nil
+	}
+	hostExists = func(p string) bool { return h.exists[p] }
+	hostProcMounts = func() string { return h.mounts }
+	hostCPUs = func() int { return 8 }
+	hostMemMiB = func() int { return 16384 }
+	hostIPRoute = func() ([]byte, error) { return []byte(`[{"dev":"enp3s0"}]`), nil }
+}
+
+const vmMounts = "/dev/sdb1 /srv/data ext4 rw 0 0\ntank/media /srv/media zfs rw 0 0\n/dev/vda1 / ext4 rw 0 0\n"
+
+func createInput(over map[string]any) json.RawMessage {
+	in := map[string]any{"name": "apps", "iso": "/srv/iso/debian.iso", "cpus": 2, "memoryMiB": 2048, "diskGiB": 20,
+		"mountPoint": "/srv/data", "desktop": false, "network": "local", "internal": false}
+	for k, v := range over {
+		in[k] = v
+	}
+	b, _ := json.Marshal(in)
+	return b
+}
+
+func stepLines(p *opPlan) string {
+	var l []string
+	for _, s := range p.Steps {
+		l = append(l, strings.Join(s.Command, " "))
+	}
+	return strings.Join(l, "\n")
+}
+
+func TestPlanVMCreateLinux(t *testing.T) {
+	withVMHost(t, &vmHost{exists: map[string]bool{"/srv/iso/debian.iso": true}, mounts: vmMounts})
+	p, fe := planVMCreate(createInput(nil))
+	if fe != nil {
+		t.Fatal(fe.Message)
+	}
+	got := stepLines(p)
+	for _, want := range []string{"mkdir -p /srv/data/vms", "qemu-img create -f qcow2 /srv/data/vms/apps.qcow2 20G", "virsh -c qemu:///system define <file>"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in\n%s", want, got)
+		}
+	}
+	if !strings.Contains(p.Steps[len(p.Steps)-1].Diff, "<source dev='enp3s0' mode='bridge'/>") || p.Reply["name"] != "apps" {
+		t.Errorf("define step = %+v reply %v", p.Steps[len(p.Steps)-1], p.Reply)
+	}
+}
+
+func TestPlanVMCreateZvol(t *testing.T) {
+	withVMHost(t, &vmHost{exists: map[string]bool{"/srv/iso/debian.iso": true}, mounts: vmMounts})
+	p, fe := planVMCreate(createInput(map[string]any{"mountPoint": "/srv/media"}))
+	if fe != nil {
+		t.Fatal(fe.Message)
+	}
+	got := stepLines(p)
+	if !strings.Contains(got, "zfs create -s -V 20G tank/media/vms-apps") || strings.Contains(got, "qemu-img") {
+		t.Errorf("zvol steps:\n%s", got)
+	}
+	if !strings.Contains(p.Steps[len(p.Steps)-1].Diff, "<source dev='/dev/zvol/tank/media/vms-apps'/>") {
+		t.Errorf("zvol disk not in the XML")
+	}
+}
+
+func TestPlanVMCreateRefusals(t *testing.T) {
+	h := &vmHost{domains: map[string]string{"taken": "shut off"}, mounts: vmMounts,
+		exists: map[string]bool{"/srv/iso/debian.iso": true, "/srv/data/vms/old.qcow2": true, "/dev/zvol/tank/media/vms-oldz": true}}
+	withVMHost(t, h)
+	for name, over := range map[string]map[string]any{
+		"bad name":      {"name": "a b"},
+		"exists":        {"name": "taken"},
+		"disk there":    {"name": "old"},
+		"zvol there":    {"name": "oldz", "mountPoint": "/srv/media"},
+		"no iso":        {"iso": "/srv/iso/none.iso"},
+		"little memory": {"memoryMiB": 256},
+		"too much mem":  {"memoryMiB": 20000},
+		"many cpus":     {"cpus": 9},
+		"not a volume":  {"mountPoint": "/srv/nowhere"},
+		"system":        {"mountPoint": "/"},
+		"bad network":   {"network": "wifi"},
+	} {
+		if p, fe := planVMCreate(createInput(over)); fe == nil {
+			t.Errorf("%s: accepted with steps\n%s", name, stepLines(p))
+		}
+	}
+}
+
+func TestPlanVMRemoveRunning(t *testing.T) {
+	withVMHost(t, &vmHost{domains: map[string]string{"apps": "running"}, xml: map[string]string{"apps": "<domain/>"}})
+	if _, fe := planVMRemove([]byte(`{"name":"apps","deleteDisk":true}`)); fe == nil || fe.Code != "EBUSY" || !strings.Contains(fe.Message, "shut it down first") {
+		t.Errorf("got %+v", fe)
+	}
+}
+
+func TestPlanVMRemoveKeepsDisk(t *testing.T) {
+	x := vmFixture(t, "domain-linux.xml")
+	withVMHost(t, &vmHost{domains: map[string]string{"apps": "shut off"}, xml: map[string]string{"apps": x}})
+	p, fe := planVMRemove([]byte(`{"name":"apps","deleteDisk":false}`))
+	if fe != nil {
+		t.Fatal(fe.Message)
+	}
+	if got := stepLines(p); got != "virsh -c qemu:///system undefine --nvram --tpm apps" {
+		t.Errorf("keep disk:\n%s", got)
+	}
+	p, _ = planVMRemove([]byte(`{"name":"apps","deleteDisk":true}`))
+	if got := stepLines(p); !strings.Contains(got, "rm -f /srv/data/vms/apps.qcow2") || strings.Contains(got, "debian.iso") {
+		t.Errorf("delete disk (never the ISO):\n%s", got)
+	}
+	withVMHost(t, &vmHost{domains: map[string]string{"desktop": "shut off"}, xml: map[string]string{"desktop": vmFixture(t, "domain-desktop.xml")}})
+	p, _ = planVMRemove([]byte(`{"name":"desktop","deleteDisk":true}`))
+	if got := stepLines(p); !strings.Contains(got, "zfs destroy tank/vms-desktop") {
+		t.Errorf("delete zvol:\n%s", got)
+	}
+}
+
+func TestPlanVMSimpleActions(t *testing.T) {
+	withVMHost(t, &vmHost{domains: map[string]string{"on": "running", "off": "shut off"}})
+	for _, c := range []struct {
+		build func(json.RawMessage) (*opPlan, *fsError)
+		input string
+		want  string
+	}{
+		{planVMStart, `{"name":"off"}`, "virsh -c qemu:///system start off"},
+		{planVMShutdown, `{"name":"on"}`, "virsh -c qemu:///system shutdown on"},
+		{planVMDestroy, `{"name":"on"}`, "virsh -c qemu:///system destroy on"},
+		{planVMReboot, `{"name":"on"}`, "virsh -c qemu:///system reboot on"},
+		{planVMAutostart, `{"name":"off","on":true}`, "virsh -c qemu:///system autostart off"},
+		{planVMAutostart, `{"name":"off","on":false}`, "virsh -c qemu:///system autostart --disable off"},
+	} {
+		p, fe := c.build([]byte(c.input))
+		if fe != nil || stepLines(p) != c.want {
+			t.Errorf("%s: %v %v", c.input, fe, p)
+		}
+	}
+	for _, c := range []struct {
+		build func(json.RawMessage) (*opPlan, *fsError)
+		input string
+	}{{planVMStart, `{"name":"on"}`}, {planVMShutdown, `{"name":"off"}`}, {planVMReboot, `{"name":"off"}`}, {planVMStart, `{"name":"nope"}`}} {
+		if _, fe := c.build([]byte(c.input)); fe == nil {
+			t.Errorf("%s accepted", c.input)
+		}
+	}
+}
+
+func TestPlanVMNetworkToggle(t *testing.T) {
+	withVMHost(t, &vmHost{domains: map[string]string{"apps": "running", "desktop": "shut off"},
+		xml: map[string]string{"apps": vmFixture(t, "domain-linux.xml"), "desktop": vmFixture(t, "domain-desktop.xml")}})
+	p, fe := planVMNetwork([]byte(`{"name":"apps","internal":true}`))
+	if fe != nil || !strings.Contains(stepLines(p), "attach-interface apps network hsi-internal --model virtio --config --live") {
+		t.Errorf("attach: %v\n%v", fe, p)
+	}
+	p, fe = planVMNetwork([]byte(`{"name":"desktop","internal":false}`))
+	if fe != nil || !strings.Contains(stepLines(p), "detach-interface desktop network --mac 52:54:00:aa:bb:03 --config") || strings.Contains(stepLines(p), "--live") {
+		t.Errorf("detach: %v\n%v", fe, p)
+	}
+	if _, fe := planVMNetwork([]byte(`{"name":"desktop","internal":true}`)); fe == nil {
+		t.Errorf("already on the internal network: accepted")
+	}
+}
