@@ -41,6 +41,8 @@ source "$here/lib.sh"
 scenario="${1:?scenario}"; archive="${2:?archive}"; version="v${3#v}"
 # The zfs scenario grows a pool with disks 5 and 6, and widens a raidz with 7.
 [[ $scenario == zfs ]] && VM_DATA_DISKS=7
+# The vms scenario runs VMs inside the test VM: KVM must reach it.
+[[ $scenario == vms ]] && { VM_CPU=host; VM_MEMORY=4096; }
 REPO="kittyruntime/home-server-interface"
 DB=/opt/hsi/database/data/hsi.db
 trap 'vm_ssh "journalctl -u hsi-server -n 80 --no-pager; tail -n 200 /var/log/hsi/app.log /var/log/hsi/root-worker.log" > "$VM_DIR/hsi-server.log" 2>&1 || true; vm_stop' EXIT
@@ -1360,6 +1362,105 @@ full_volume() {
 }
 
 vm_boot
+# vm_state <name>: the VM's state as HSI lists it.
+vm_state() {
+  api_query vm.list | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((v["state"] for v in d["vms"] if v["name"]==sys.argv[1]), "missing"))' "$1"
+}
+
+# plan_refused <op> <input> <text>: the preview of a plan fails with that text.
+plan_refused() {
+  local out
+  out=$(vm_ssh "curl -sk -H \"authorization: Bearer \$(cat /root/token)\" -H 'content-type: application/json' --data-binary @- https://127.0.0.1:9001/trpc/storage.plan" <<<"{\"op\":\"$1\",\"input\":$2}")
+  grep -q "$3" <<<"$out" || fail "$1 was not refused with \"$3\": $out"
+}
+
+vms_scenario() {
+  local list nic iface reply checkpoint
+  log "Virtual machines"
+  vm_ssh 'test -e /dev/kvm' || fail "no /dev/kvm in the test VM: nested virtualization is off on this runner"
+  list=$(api_query vm.list)
+  python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["availability"]["available"], d["availability"]' "$list" \
+    || fail "VMs are not available: $list"
+
+  # A data volume holds the disks and an ISO (blank: the VMs boot to their
+  # firmware, which is enough to run and show a screen).
+  vm_ssh 'mkfs.ext4 -q -F /dev/disk/by-id/virtio-HSI-DATA-1 && mkdir -p /srv/vmdata && mount /dev/disk/by-id/virtio-HSI-DATA-1 /srv/vmdata && mkdir -p /srv/vmdata/iso && head -c 4194304 /dev/zero > /srv/vmdata/iso/tiny.iso' \
+    || fail "could not prepare /srv/vmdata"
+  api_query vm.isos | grep -q '/srv/vmdata/iso/tiny.iso' || fail "the ISO on the data volume is not listed"
+  plan_refused vm.create '{"name":"bad","iso":"/etc/hostname","cpus":1,"memoryMiB":512,"diskGiB":1,"mountPoint":"/srv/vmdata","network":"nat"}' "iso"
+
+  apply_plan vm.create '{"name":"alpha","iso":"/srv/vmdata/iso/tiny.iso","cpus":1,"memoryMiB":512,"diskGiB":2,"mountPoint":"/srv/vmdata","network":"nat","internal":true}' >/dev/null
+  apply_plan vm.create '{"name":"beta","iso":"/srv/vmdata/iso/tiny.iso","cpus":1,"memoryMiB":512,"diskGiB":2,"mountPoint":"/srv/vmdata","network":"local","internal":true,"desktop":true}' >/dev/null
+  vm_ssh 'test -s /srv/vmdata/vms/alpha.qcow2 && test -s /srv/vmdata/vms/beta.qcow2' || fail "the VM disks were not created"
+  plan_refused vm.create '{"name":"alpha","iso":"/srv/vmdata/iso/tiny.iso","cpus":1,"memoryMiB":512,"diskGiB":1,"mountPoint":"/srv/vmdata","network":"nat"}' "already exists"
+  vm_ssh 'virsh -c qemu:///system net-info hsi-internal | grep -q "Active: *yes"' || fail "the internal network is not active"
+  log "Two VMs defined, on the internal network"
+
+  apply_plan vm.start '{"name":"alpha"}' >/dev/null
+  apply_plan vm.start '{"name":"beta"}' >/dev/null
+  [[ $(vm_state alpha) == running && $(vm_state beta) == running ]] || fail "the VMs do not run: $(api_query vm.list)"
+  vm_ssh 'virsh -c qemu:///system domiflist alpha; virsh -c qemu:///system domiflist beta' | grep -c hsi-internal | grep -q 2 || fail "the VMs are not both on hsi-internal"
+  plan_refused vm.remove '{"name":"alpha","deleteDisk":false}' "shut it down first"
+
+  # The screen: a ticket, then the WebSocket relays the VNC banner.
+  reply=$(api vm.consoleTicket '{"name":"alpha"}')
+  cat > "$VM_DIR/ws.py" <<'PY'
+import base64, json, os, socket, ssl, sys
+ticket = json.loads(sys.argv[1])["ticket"]
+s = ssl._create_unverified_context().wrap_socket(socket.create_connection(("127.0.0.1", 9001), timeout=10), server_hostname="127.0.0.1")
+key = base64.b64encode(os.urandom(16)).decode()
+s.sendall(("GET /vm-console?ticket=%s HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+           "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: binary\r\n\r\n" % (ticket, key)).encode())
+data = b""
+while b"\r\n\r\n" not in data:
+    data += s.recv(4096)
+head, rest = data.split(b"\r\n\r\n", 1)
+assert b" 101 " in head.split(b"\r\n")[0], head
+while len(rest) < 14:
+    more = s.recv(4096)
+    if not more:
+        break
+    rest += more
+print(rest[2:14].decode(errors="replace"))
+PY
+  vm_put "$VM_DIR/ws.py" /root/ws.py
+  vm_ssh "python3 /root/ws.py '$reply'" | grep -q 'RFB 003.00' || fail "the screen relay did not bring the VNC banner"
+  vm_ssh "python3 /root/ws.py '$reply'" 2>&1 | grep -q 'RFB' && fail "a screen ticket worked twice"
+  log "Screen relayed through the WebSocket; a ticket works once"
+
+  apply_plan vm.autostart '{"name":"beta","on":true}' >/dev/null
+  vm_ssh 'virsh -c qemu:///system dominfo beta' | grep -q 'Autostart: *enable' || fail "beta does not start with the server"
+  apply_plan vm.network '{"name":"alpha","internal":false}' >/dev/null
+  vm_ssh 'virsh -c qemu:///system domiflist alpha' | grep -q hsi-internal && fail "alpha is still on the internal network"
+  apply_plan vm.destroy '{"name":"alpha"}' >/dev/null
+  apply_plan vm.destroy '{"name":"beta"}' >/dev/null
+  [[ $(vm_state alpha) == "shut off" ]] || fail "alpha is not off"
+  apply_plan vm.remove '{"name":"alpha","deleteDisk":false}' >/dev/null
+  apply_plan vm.remove '{"name":"beta","deleteDisk":true}' >/dev/null
+  vm_ssh 'test -s /srv/vmdata/vms/alpha.qcow2 && ! test -e /srv/vmdata/vms/beta.qcow2' || fail "remove did not keep alpha's disk and delete beta's"
+  [[ $(vm_state alpha) == missing && $(vm_state beta) == missing ]] || fail "the VMs are still listed"
+  log "Started, forced off and removed, disks kept or deleted as asked"
+
+  # The bridge: not confirmed, NetworkManager takes it back; then kept.
+  list=$(api_query vm.list)
+  iface=$(python3 -c 'import json,sys; n=json.loads(sys.argv[1])["network"]; assert n["canBridge"] and not n["bridge"], n; print(n["iface"])' "$list") \
+    || fail "HSI cannot make the bridge: $list"
+  apply_plan network.bridge "{\"device\":\"$iface\"}" >/dev/null
+  sleep 5
+  vm_ssh 'ip -4 -o addr show br0' | grep -q '10.0.2.15/' || fail "br0 does not hold the address"
+  log "br0 made, not confirmed: waiting for NetworkManager to take it back"
+  sleep 130
+  vm_wait_ssh 300
+  vm_ssh 'test -e /sys/class/net/br0' && fail "br0 is still there after the timeout"
+  vm_ssh "ip -4 -o addr show $iface" | grep -q '10.0.2.15/' || fail "$iface did not get its address back"
+  reply=$(apply_plan network.bridge "{\"device\":\"$iface\"}")
+  checkpoint=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["checkpoint"])' "$reply")
+  api network.confirm "{\"checkpoint\":\"$checkpoint\"}" >/dev/null
+  sleep 5
+  api_query vm.list | python3 -c 'import json,sys; n=json.load(sys.stdin)["network"]; assert n["bridge"]=="br0", n' || fail "VMs do not see the bridge"
+  log "Bridge rolled back when not confirmed, kept when confirmed"
+}
+
 case "$scenario" in
   fresh)
     install_build
@@ -1402,6 +1503,15 @@ case "$scenario" in
     # The quota option and its enforcement survive the reboot.
     vm_ssh 'findmnt -n -o OPTIONS /srv/vm-mirror | grep -q usrquota && runuser -u vmquota -- dd if=/dev/urandom of=/srv/vm-mirror/quota-dir/after-boot bs=1M count=8 status=none conv=fsync 2>/dev/null; [ ! -s /srv/vm-mirror/quota-dir/after-boot ] || [ "$(stat -c %s /srv/vm-mirror/quota-dir/after-boot)" -lt 8388608 ]' \
       || fail "the quota of vmquota is not enforced after a reboot"
+    ;;
+  vms)
+    network_to_networkmanager
+    vm_apt_install libvirt-daemon-system libvirt-clients qemu-system-x86 qemu-utils ovmf swtpm || fail "could not install libvirt and QEMU"
+    install_build
+    expect_running "$version"
+    api_setup
+    vms_scenario
+    expect_running "$version"
     ;;
   network)
     network_to_networkmanager
