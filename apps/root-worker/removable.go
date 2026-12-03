@@ -397,16 +397,16 @@ func removableTick(prev map[string]usbDrive, settings removableSettings) map[str
 	for _, d := range drives {
 		now[d.Name] = d
 	}
-	gone := false
 	for name, d := range prev {
 		if _, ok := now[name]; !ok {
-			gone = true
 			removablePublish("events.removable.removed", usbEventOf(d, nil))
 		}
 	}
-	if gone || prev == nil {
-		cleanupUsbMounts()
-	}
+	// Every look: a drive pulled without eject, or a filesystem unmounted
+	// from its disk card, leaves no mount or empty folder behind.
+	usbMu.Lock()
+	cleanupUsbMounts()
+	usbMu.Unlock()
 	for _, d := range drives {
 		_, known := prev[d.Name]
 		if prev != nil && !known {
