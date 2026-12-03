@@ -18,6 +18,7 @@ import { migrateNotificationStorage } from './services/notification-connectors'
 import { startDeliveryQueue } from './services/notification-queue'
 import { startUpdateWatch } from './services/update-watch'
 import { startRemovableEvents } from './services/removable-events'
+import { startVmEvents } from './services/vm-events'
 import { updateStateDir, readCurrentVersion } from './trpc/routers/update'
 import { log } from './utils/log'
 import type { Server as HttpsServer } from 'node:https'
@@ -91,6 +92,7 @@ const start = async () => {
     void migrateRsyncPlans()
     startTlsWatch()
     startRemovableEvents()
+    startVmEvents()
     startJobReconcile()
     startSmbJournal(prisma, () => syncSharesBestEffort(prisma), log)
     void startEventSubscriber(app.log).catch(err => {

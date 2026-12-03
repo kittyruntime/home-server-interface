@@ -1,0 +1,14 @@
+Id:             3
+Name:           apps
+UUID:           1c3a6f8e-1a2b-4c5d-8e9f-0a1b2c3d4e5f
+OS Type:        hvm
+State:          running
+CPU(s):         2
+CPU time:       12.3s
+Max memory:     4194304 KiB
+Used memory:    4194304 KiB
+Persistent:     yes
+Autostart:      enable
+Managed save:   no
+Security model: apparmor
+Security DOI:   0

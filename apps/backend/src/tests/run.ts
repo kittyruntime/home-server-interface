@@ -1386,7 +1386,7 @@ await testVolumeGuard()
 const sp = await import('../services/storage-plan')
 
 async function testStoragePlanAudit() {
-  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 77 && sp.PLAN_OPS.includes('firewall.apply') && sp.PLAN_OPS.includes('volume.userquota') && sp.PLAN_OPS.includes('volume.unlock') && sp.PLAN_OPS.includes('zfs.key.load') && sp.PLAN_OPS.includes('zfs.userquota') && sp.PLAN_OPS.includes('disk.spindown') && sp.PLAN_OPS.includes('zfs.replication.save') && sp.PLAN_OPS.includes('mount.remote.remove') && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
+  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 86 && sp.PLAN_OPS.includes('firewall.apply') && sp.PLAN_OPS.includes('volume.userquota') && sp.PLAN_OPS.includes('volume.unlock') && sp.PLAN_OPS.includes('zfs.key.load') && sp.PLAN_OPS.includes('zfs.userquota') && sp.PLAN_OPS.includes('disk.spindown') && sp.PLAN_OPS.includes('zfs.replication.save') && sp.PLAN_OPS.includes('mount.remote.remove') && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
   const meta = sp.planAuditMeta('format',
     [{ kind: 'run', target: '/dev/sdb1', summary: 'Create ext4', command: ['mkfs.ext4', '-F', '/dev/sdb1'], destructive: true },
       { kind: 'update', target: '/etc/mdadm/mdadm.conf', summary: 'Add ARRAY', diff: '+ARRAY' }],
@@ -5185,3 +5185,56 @@ async function testRemovableEvents() {
   for (const op of ['removable.mount', 'removable.eject']) assert.ok((sp.PLAN_OPS as readonly string[]).includes(op), op)
 }
 await testRemovableEvents()
+
+async function testVmPlanInputs() {
+  const { checkPlanInput } = await import('../trpc/routers/storage')
+  const ok = { name: 'apps', iso: '/srv/iso/debian.iso', cpus: 2, memoryMiB: 2048, diskGiB: 20, mountPoint: '/srv/data', desktop: false, network: 'local', internal: false }
+  assert.equal(checkPlanInput('vm.create', ok).success, true)
+  for (const bad of [{ name: 'a b' }, { memoryMiB: 256 }, { network: 'wifi' }, { iso: 'debian.iso' }, { cpus: 0 }])
+    assert.equal(checkPlanInput('vm.create', { ...ok, ...bad }).success, false, JSON.stringify(bad))
+  assert.equal(checkPlanInput('vm.start', { name: 'apps' }).success, true)
+  assert.equal(checkPlanInput('vm.remove', { name: 'apps', deleteDisk: true }).success, true)
+  assert.equal(checkPlanInput('vm.network', { name: 'apps', internal: 'yes' }).success, false)
+  assert.equal(checkPlanInput('network.bridge', { device: 'eth0' }).success, true)
+  assert.equal(checkPlanInput('network.bridge', { device: 'eth0; rm' }).success, false)
+}
+await testVmPlanInputs()
+
+async function testVmOpsAdminOnly() {
+  const { storageRouter } = await import('../trpc/routers/storage')
+  const member = storageRouter.createCaller({ user: { userId: 'm', isAdmin: false, capabilities: ['storage'] }, prisma: { auditLog: { create: async () => ({}) } }, req: { ip: '127.0.0.1', headers: {} } } as any)
+  for (const op of ['vm.start', 'vm.create', 'vm.remove', 'network.bridge'] as const) {
+    await assert.rejects(() => member.plan({ op, input: {} }), (e: any) => e.code === 'FORBIDDEN', op)
+    await assert.rejects(() => member.execute({ op, input: {}, fingerprint: 'f' }), (e: any) => e.code === 'FORBIDDEN', op)
+  }
+}
+await testVmOpsAdminOnly()
+
+async function testVmConsoleTicket() {
+  const vc = await import('../services/vm-console')
+  const t0 = 1_000_000
+  const a = vc.issueTicket('a', 'u1', t0)
+  assert.match(a, /^[0-9a-f]{64}$/)
+  assert.deepEqual(vc.takeTicket(a, t0 + 1000), { name: 'a', userId: 'u1' })
+  assert.equal(vc.takeTicket(a, t0 + 2000), null, 'a ticket works once')
+  const late = vc.issueTicket('b', 'u1', t0)
+  assert.equal(vc.takeTicket(late, t0 + 31_000), null, 'a ticket lasts 30 s')
+  assert.equal(vc.takeTicket('nope', t0), null)
+}
+await testVmConsoleTicket()
+
+async function testVmEvents() {
+  const ve = await import('../services/vm-events')
+  const at = new Date('2026-12-03T10:00:00Z')
+  const crashed = ve.vmNotice('events.vm.crashed', { name: 'apps' }, at)
+  assert.equal(crashed?.severity, 'warning')
+  assert.equal(crashed?.source, 'vm')
+  assert.equal(crashed?.target, 'apps')
+  assert.equal(crashed?.message, 'VM apps stopped unexpectedly')
+  assert.equal(ve.vmNotice('events.vm.started', { name: 'apps' }, at)?.severity, 'info')
+  assert.equal(ve.vmNotice('events.vm.started', { name: 'apps' }, at)?.message, 'VM apps started')
+  assert.equal(ve.vmNotice('events.vm.stopped', { name: 'apps' }, at)?.message, 'VM apps stopped')
+  assert.equal(ve.vmNotice('events.vm.other', { name: 'apps' }, at), null)
+  assert.equal(ve.vmNotice('events.vm.started', {}, at), null)
+}
+await testVmEvents()

@@ -1,7 +1,7 @@
 import { ref, reactive } from 'vue'
 import { randomId } from './uuid'
 
-export type AppId = 'files' | 'apps' | 'settings' | 'storage' | 'monitor' | 'sharing' | 'assistant' | 'file-preview' | 'activity'
+export type AppId = 'files' | 'apps' | 'settings' | 'storage' | 'monitor' | 'vms' | 'sharing' | 'assistant' | 'file-preview' | 'activity'
 export type SettingsSection = 'profile' | 'users' | 'places' | 'permissions' | 'groups' | 'updates' | 'alerting' | 'notifications' | 'secure'
 
 export interface FilePreviewPayload {
@@ -30,7 +30,7 @@ export interface DesktopWindow {
 // English names; i18n/labels.ts puts them in the interface language.
 export const APP_LABEL = reactive<Record<AppId, string>>({
   'files': 'Files', 'apps': 'Apps', 'settings': 'Settings', 'storage': 'Storage',
-  'monitor': 'Monitor', 'sharing': 'Sharing', 'assistant': 'Assistant', 'file-preview': 'Preview', 'activity': 'Activity',
+  'monitor': 'Monitor', 'vms': 'VMs', 'sharing': 'Sharing', 'assistant': 'Assistant', 'file-preview': 'Preview', 'activity': 'Activity',
 })
 
 const STORAGE_KEY = 'desktop'
@@ -46,6 +46,7 @@ const DEFAULT_SIZE: Record<AppId, { w: number; h: number }> = {
   'settings': { w: 860, h: 560 },
   'storage': { w: 900, h: 580 },
   'monitor': { w: 860, h: 580 },
+  'vms': { w: 900, h: 600 },
   'sharing': { w: 860, h: 560 },
   'assistant': { w: 820, h: 600 },
   'file-preview': { w: 760, h: 560 },

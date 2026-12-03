@@ -114,6 +114,8 @@ const zLuksPassphrase = z.string().min(8).max(512).regex(/^[^\n\r\0]*$/)
 const zLuksMount = z.string().min(2).max(255).regex(/^\/[^\s#]+$/)
 const zVolumeMount = z.string().min(2).max(255).regex(/^\/[^\s#]+$/)
 
+const zVmName = z.string().regex(/^[A-Za-z0-9._-]{1,40}$/, 'A VM name is 1 to 40 letters, digits, dots, dashes or underscores')
+
 const PLAN_INPUTS = {
   'format': z.object({
     // Bare name (sda1, md0) or relative LVM path (ubuntu-vg/ubuntu-lv)
@@ -258,6 +260,26 @@ const PLAN_INPUTS = {
   'volume.forgetKey': z.object({ mountpoint: zLuksMount }),
   'removable.mount': z.object({ device: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/, 'Invalid device') }),
   'removable.eject': z.object({ disk: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/, 'Invalid disk') }),
+  // Virtual machines (vm_plans.go): admins only.
+  'vm.create': z.object({
+    name:       zVmName,
+    iso:        z.string().regex(/^\//, 'The ISO path must be absolute').max(4096),
+    cpus:       z.number().int().min(1).max(256),
+    memoryMiB:  z.number().int().min(512).max(1_048_576),
+    diskGiB:    z.number().int().min(1).max(65_536),
+    mountPoint: z.string().regex(/^\//).max(4096),
+    desktop:    z.boolean().default(false),
+    network:    z.enum(['local', 'nat']),
+    internal:   z.boolean().default(false),
+  }),
+  'vm.start':     z.object({ name: zVmName }),
+  'vm.shutdown':  z.object({ name: zVmName }),
+  'vm.destroy':   z.object({ name: zVmName }),
+  'vm.reboot':    z.object({ name: zVmName }),
+  'vm.autostart': z.object({ name: zVmName, on: z.boolean() }),
+  'vm.remove':    z.object({ name: zVmName, deleteDisk: z.boolean().default(false) }),
+  'vm.network':   z.object({ name: zVmName, internal: z.boolean() }),
+  'network.bridge': z.object({ device: z.string().regex(/^[A-Za-z0-9._-]{1,15}$/, 'Invalid interface') }),
   // Quotas per account on an ext4/XFS volume (remounted once to turn them on).
   'volume.quota.enable': z.object({ mountpoint: zVolumeMount }),
   'volume.userquota': z.object({ mountpoint: zVolumeMount, user: z.string().regex(/^[a-z_][a-z0-9_-]{0,31}$/), bytes: z.number().int().min(0) }),
@@ -317,12 +339,20 @@ const PLAN_INPUTS = {
   }),
 } satisfies Record<PlanOp, z.ZodTypeAny>
 
+/** Validates a plan operation's input (tests and callers outside tRPC). */
+export function checkPlanInput(op: PlanOp, raw: unknown) {
+  return PLAN_INPUTS[op].safeParse(raw)
+}
+
 // The worker input for an operation: validated, and for a mount the owner is
 // resolved to an HSI user's Linux name (never an arbitrary system account).
 async function workerInput(ctx: Context & { user: { userId: string } }, op: PlanOp, raw: unknown): Promise<Record<string, unknown>> {
   // The server's hostname and time zone (#12): admins only.
   if (op === 'system.identity' && !ctx.user?.isAdmin)
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can change the server identity' })
+  // A VM, or the bridge VMs use, reaches the whole server: admins only.
+  if ((op.startsWith('vm.') || op === 'network.bridge') && !ctx.user?.isAdmin)
+    throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can manage virtual machines' })
   if (op === 'network.ipv4' && !ctx.user?.isAdmin)
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can change the network' })
   if (op === 'firewall.apply' && !ctx.user?.isAdmin)

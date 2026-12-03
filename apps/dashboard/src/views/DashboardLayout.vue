@@ -20,7 +20,8 @@ import { showAppsView } from '../lib/apps-view'
 // Dashboard + Files stay eager (default view / most-used); the rest split into
 // their own chunks and load when their app is first opened.
 import type AppsPanelT from '../components/apps/AppsPanel.vue'
-import { ActivityPanel, AppsPanel, AssistantPanel, FileBrowserPanel, MonitorPanel, SettingsPanel, SharingPanel, StoragePanel, prefetchPanel, prefetchPanels } from '../lib/panels'
+import { newVmRequest, vmsAvailable } from '../lib/vms'
+import { ActivityPanel, AppsPanel, AssistantPanel, FileBrowserPanel, MonitorPanel, VmsPanel, SettingsPanel, SharingPanel, StoragePanel, prefetchPanel, prefetchPanels } from '../lib/panels'
 import AccountMenu from '../components/AccountMenu.vue'
 import ActivityPopover from '../components/ActivityPopover.vue'
 import BellIndicator from '../components/activity/BellIndicator.vue'
@@ -144,6 +145,7 @@ const activeAppLabel = computed(() => {
   if (activeApp.value === 'apps') return t('uis.views.DashboardLayout.apps')
   if (activeApp.value === 'storage') return t('uis.views.DashboardLayout.storage')
   if (activeApp.value === 'monitor') return t('uis.views.DashboardLayout.monitor')
+  if (activeApp.value === 'vms') return t('apps.vms')
   if (activeApp.value === 'sharing') return t('uis.views.DashboardLayout.sharing')
   if (activeApp.value === 'assistant') return t('apps.assistant')
   if (activeApp.value === 'activity') return t('apps.activity')
@@ -466,6 +468,10 @@ onUnmounted(() => {
               <PlusIcon />
               {{ t('ui.views.DashboardLayout.newApp') }}
             </Button>
+            <Button v-if="activeApp === 'vms' && isAdmin && vmsAvailable" size="xs" @click="newVmRequest++">
+              <PlusIcon />
+              {{ t('vms.newVm') }}
+            </Button>
           </header>
 
           <!-- Content: the keyed wrapper (not the panels: FileBrowserPanel is
@@ -479,6 +485,7 @@ onUnmounted(() => {
                 <SettingsPanel v-else-if="activeApp === 'settings'" class="h-full" :focusSection="settingsSection" />
                 <StoragePanel v-else-if="activeApp === 'storage'" class="h-full" />
                 <MonitorPanel v-else-if="activeApp === 'monitor'" class="h-full" />
+                <VmsPanel v-else-if="activeApp === 'vms'" class="h-full" />
                 <SharingPanel v-else-if="activeApp === 'sharing'" class="h-full" />
                 <AssistantPanel v-else-if="activeApp === 'assistant'" class="h-full" />
                 <ActivityPanel v-else-if="activeApp === 'activity'" class="h-full" />

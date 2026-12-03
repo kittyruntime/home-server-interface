@@ -1,0 +1,12 @@
+<domain type='qemu'>
+  <name>old</name>
+  <memory unit='MiB'>1024</memory>
+  <vcpu>1</vcpu>
+  <os><type arch='x86_64'>hvm</type></os>
+  <devices>
+    <disk type='file' device='disk'><source file='/var/lib/libvirt/images/a.img'/><target dev='hda'/></disk>
+    <disk type='file' device='disk'><source file='/var/lib/libvirt/images/b.img'/><target dev='hdb'/></disk>
+    <interface type='user'><mac address='52:54:00:aa:bb:04'/></interface>
+    <graphics type='spice' autoport='yes'/>
+  </devices>
+</domain>

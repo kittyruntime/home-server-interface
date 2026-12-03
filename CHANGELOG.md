@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Virtual machines: a VMs app (admins) runs libvirt/KVM machines. Create one
+  from an ISO found on the data volumes (CPUs, memory, a disk that takes room
+  only as it is written, a "recent desktop OS" switch for UEFI, Secure Boot,
+  a TPM and the VirtIO drivers), put it on the local network (bridge or
+  macvtap), a private NAT network, and an internal network only VMs share;
+  start, shut down, restart or force it off, start it with the server, and use
+  its screen in the browser. HSI can create the network bridge, kept only once
+  confirmed. Each VM stays a standard libvirt configuration, changed by hand
+  with virsh edit. libvirt, QEMU, OVMF and swtpm are new optional packages.
+
 ## [1.99.8] - 2026-12-03
 
 ### Added

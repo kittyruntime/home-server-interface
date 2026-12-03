@@ -1,0 +1,107 @@
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { trpc } from './trpc'
+
+// Virtual machines (root worker, vm.go): read from libvirt, changed through
+// the vm.* plans. Simple actions run in one click, like a USB mount.
+
+export type VmList = Awaited<ReturnType<typeof trpc.vm.list.query>>
+export type Vm = VmList['vms'][number]
+export type VmAction = 'start' | 'shutdown' | 'reboot' | 'destroy' | 'screen'
+export type VmOp = 'vm.start' | 'vm.shutdown' | 'vm.reboot' | 'vm.destroy' | 'vm.autostart' | 'vm.network'
+
+export const INTERNAL_NETWORK = 'hsi-internal'
+
+/** Bumped by the New VM button (shell header or window title); the VMs
+ *  panel opens its create dialog when it changes. */
+export const newVmRequest = ref(0)
+/** VMs can run here (libvirt and KVM answer): the New VM button shows then. */
+export const vmsAvailable = ref(false)
+
+/** What can be done with a VM in its state; the screen only with VNC. */
+export function vmActions(v: Vm): VmAction[] {
+  switch (v.state) {
+    case 'running':
+      return [...(v.vnc ? ['screen' as const] : []), 'shutdown', 'reboot', 'destroy']
+    case 'shut off':
+    case 'crashed':
+      return ['start']
+    case 'paused':
+    case 'in shutdown':
+      return ['destroy']
+    default:
+      return []
+  }
+}
+
+/** The main network: the first NIC that is not on the internal network. */
+export function vmNetworkLabel(v: Vm): 'local' | 'nat' | 'internal' | 'other' | 'none' {
+  if (!v.nics.length) return 'none'
+  const main = v.nics.find(n => !(n.kind === 'network' && n.source === INTERNAL_NETWORK))
+  if (!main) return 'internal'
+  if (main.kind === 'bridge' || main.kind === 'direct') return 'local'
+  if (main.kind === 'network' && main.source === 'default') return 'nat'
+  return 'other'
+}
+
+/** Previewed and applied at once; the audit log still records it. */
+export async function runVmOp(op: VmOp, input: Record<string, unknown>): Promise<void> {
+  const preview = await trpc.storage.plan.mutate({ op, input })
+  const res = await trpc.storage.execute.mutate({ op, input, fingerprint: preview.fingerprint })
+  if (!res.ok) throw new Error(res.error || 'failed')
+}
+
+/** The VMs, read again every few seconds while the app is open. */
+export function useVms(everyMs = 5000) {
+  const data = ref<VmList | null>(null)
+  const error = ref('')
+  let timer: ReturnType<typeof setInterval> | undefined
+  async function refresh() {
+    try {
+      data.value = await trpc.vm.list.query()
+      vmsAvailable.value = data.value.availability.available
+      error.value = ''
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : String(e)
+    }
+  }
+  onMounted(() => {
+    void refresh()
+    timer = setInterval(() => { if (document.visibilityState === 'visible') void refresh() }, everyMs)
+  })
+  onBeforeUnmount(() => clearInterval(timer))
+  return { data, error, refresh }
+}
+
+// ── The create form ─────────────────────────────────────────────────────────
+
+export type VmForm = {
+  name: string; iso: string; cpus: number; memoryGiB: number; diskGiB: number; mountPoint: string
+  desktop: boolean; network: 'local' | 'nat'; internal: boolean
+}
+
+export const defaultForm = (): VmForm => ({
+  name: '', iso: '', cpus: 2, memoryGiB: 4, diskGiB: 32, mountPoint: '', desktop: false, network: 'local', internal: false,
+})
+
+export type VmFormProblem = 'name' | 'nameTaken' | 'iso' | 'cpus' | 'memory' | 'disk' | 'volume'
+
+/** What is wrong in the form, in the order of its fields. */
+export function validateCreate(f: VmForm, host: { cpus: number; memoryMiB: number }, taken: string[]): VmFormProblem[] {
+  const out: VmFormProblem[] = []
+  if (!/^[A-Za-z0-9._-]{1,40}$/.test(f.name)) out.push('name')
+  else if (taken.includes(f.name)) out.push('nameTaken')
+  if (!f.iso.startsWith('/')) out.push('iso')
+  if (!Number.isInteger(f.cpus) || f.cpus < 1 || f.cpus > host.cpus) out.push('cpus')
+  const mib = Math.round(f.memoryGiB * 1024)
+  if (!(mib >= 512 && mib <= host.memoryMiB)) out.push('memory')
+  if (!Number.isInteger(f.diskGiB) || f.diskGiB < 1) out.push('disk')
+  if (!f.mountPoint.startsWith('/')) out.push('volume')
+  return out
+}
+
+export function createInput(f: VmForm) {
+  return {
+    name: f.name, iso: f.iso, cpus: f.cpus, memoryMiB: Math.round(f.memoryGiB * 1024), diskGiB: f.diskGiB,
+    mountPoint: f.mountPoint, desktop: f.desktop, network: f.network, internal: f.internal,
+  }
+}

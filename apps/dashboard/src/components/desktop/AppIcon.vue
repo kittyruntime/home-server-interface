@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { ActivityIcon, BellIcon, BotIcon, ContainerIcon, FileTextIcon, FolderIcon, HardDriveIcon, SettingsIcon, Share2Icon } from '@lucide/vue'
+import { MonitorIcon, ActivityIcon, BellIcon, BotIcon, ContainerIcon, FileTextIcon, FolderIcon, HardDriveIcon, SettingsIcon, Share2Icon } from '@lucide/vue'
 import type { AppId } from '../../lib/desktop'
 
 // The glyph of an app (dock, launchpad, window title bars, sidebar), from the
@@ -11,6 +11,7 @@ const ICONS: Record<AppId, Component> = {
   'settings': SettingsIcon,
   'storage': HardDriveIcon,
   'monitor': ActivityIcon,
+  'vms': MonitorIcon,
   'sharing': Share2Icon,
   'assistant': BotIcon,
   'file-preview': FileTextIcon,

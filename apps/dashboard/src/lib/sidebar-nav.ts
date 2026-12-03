@@ -18,6 +18,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'apps',      label: tr('lib.sidebar_nav.apps', 'Apps') },
   { id: 'storage',   label: tr('lib.sidebar_nav.storage', 'Storage'),   adminOnly: true, capability: 'storage' },
   { id: 'monitor',   label: tr('lib.sidebar_nav.monitor', 'Monitor'),   adminOnly: true },
+  { id: 'vms',       label: tr('lib.sidebar_nav.vms', 'VMs'),           adminOnly: true },
   // Everyone: admins manage SMB there, others see their own shares.
   { id: 'sharing',   label: tr('lib.sidebar_nav.sharing', 'Sharing') },
   // Shown to admins, who set it up, and to whoever may use it.

@@ -31,6 +31,7 @@ const allApps: { id: AppId; adminOnly: boolean; capability?: string }[] = [
   { id: 'apps',    adminOnly: false },
   { id: 'storage', adminOnly: true, capability: 'storage' },
   { id: 'monitor', adminOnly: true },
+  { id: 'vms', adminOnly: true },
   { id: 'sharing', adminOnly: false },
   { id: 'assistant', adminOnly: true, capability: 'assistant' },
   { id: 'settings', adminOnly: false },

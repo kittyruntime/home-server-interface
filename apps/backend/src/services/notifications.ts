@@ -13,7 +13,7 @@ export interface NotificationEvent {
   // job.failed: a one-off failure (e.g. a backup run) with nothing to clear later.
   // update.failed: an HSI update that did not end on the requested version.
   // device.attached: a USB drive plugged in, mounted on its own, or unplugged.
-  type: 'alert.raised' | 'alert.cleared' | 'job.failed' | 'update.failed' | 'device.attached'
+  type: 'alert.raised' | 'alert.cleared' | 'job.failed' | 'update.failed' | 'device.attached' | 'vm.started' | 'vm.stopped' | 'vm.crashed'
   severity: Severity
   source: string
   target: string

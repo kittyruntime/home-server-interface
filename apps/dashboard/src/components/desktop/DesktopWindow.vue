@@ -6,6 +6,7 @@ import { ref, computed, onUnmounted, onMounted, provide, watch, defineAsyncCompo
 import { useDesktop, APP_LABEL, type DesktopWindow } from '../../lib/desktop'
 import { modalHostKey } from '../../lib/modal-host'
 import { windowChromeKey } from '../../lib/window-chrome'
+import { newVmRequest, vmsAvailable } from '../../lib/vms'
 import AppIcon from './AppIcon.vue'
 import { useAuth } from '../../lib/auth'
 import { useConfirm } from '../../lib/confirm'
@@ -14,7 +15,7 @@ import { downloadUrl } from '../../lib/file-url'
 import type AppsPanelT from '../apps/AppsPanel.vue'
 import type SettingsPanelT from '../SettingsPanel.vue'
 import { Badge } from '@/components/ui/badge'
-import { ActivityPanel, AppsPanel, AssistantPanel, FileBrowserPanel, MonitorPanel, SettingsPanel, SharingPanel, StoragePanel } from '../../lib/panels'
+import { ActivityPanel, AppsPanel, AssistantPanel, FileBrowserPanel, MonitorPanel, VmsPanel, SettingsPanel, SharingPanel, StoragePanel } from '../../lib/panels'
 
 // A preview window opens from the file browser, which has loaded it already.
 const FilePreviewBody = defineAsyncComponent(() => import('../file-browser/preview/FilePreviewBody.vue'))
@@ -190,6 +191,14 @@ function onMaximizeClick() {
           <PlusIcon class="w-3.5 h-3.5" aria-hidden="true" />
         </Button>
         <Button variant="ghost" size="icon-xs"
+          v-if="win.appId === 'vms' && isAdmin && vmsAvailable"
+          @click="newVmRequest++"
+          :tooltip="t('vms.newVm')" :aria-label="t('vms.newVm')"
+          class="text-base-content/75 hover:text-base-content"
+        >
+          <PlusIcon class="w-3.5 h-3.5" aria-hidden="true" />
+        </Button>
+        <Button variant="ghost" size="icon-xs"
           v-if="win.appId === 'file-preview' && win.dirty"
           @click="filePreviewRef?.save()"
           :tooltip="t('ui.desktop.DesktopWindow.save')" :aria-label="t('ui.desktop.DesktopWindow.save')"
@@ -229,6 +238,7 @@ function onMaximizeClick() {
       <SettingsPanel v-else-if="win.appId === 'settings'" ref="settingsPanelRef" class="h-full" :focusSection="win.focusSection ?? null" />
       <StoragePanel v-else-if="win.appId === 'storage'" class="h-full" @dirty="setDirty(win.id, $event)" />
       <MonitorPanel v-else-if="win.appId === 'monitor'" class="h-full" />
+      <VmsPanel v-else-if="win.appId === 'vms'" class="h-full" />
       <SharingPanel v-else-if="win.appId === 'sharing'" class="h-full" />
       <AssistantPanel v-else-if="win.appId === 'assistant'" class="h-full" />
       <ActivityPanel v-else-if="win.appId === 'activity'" class="h-full" />

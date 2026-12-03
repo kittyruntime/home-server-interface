@@ -23,6 +23,7 @@ export default defineConfig({
       '/containers': 'http://localhost:9001',
       '/system': 'http://localhost:9001',
       '/assistant': 'http://localhost:9001',
+      '/vm-console': { target: 'ws://localhost:9001', ws: true },
     },
   },
 })

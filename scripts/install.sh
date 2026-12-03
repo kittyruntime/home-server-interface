@@ -932,6 +932,7 @@ OPTIONAL_DEPS=(
   "mkfs.fat:dosfstools:FAT32 formatting"
   "ffprobe:ffmpeg:media details in Files"
   "ntfs-3g:ntfs-3g:NTFS USB drives"
+  "virsh:libvirt-daemon-system libvirt-clients qemu-system-x86 qemu-utils ovmf swtpm:virtual machines"
 )
 
 ensure_dependencies() {
@@ -998,13 +999,16 @@ ensure_optional_dependencies() {
   esac
 
   if (( ${#chosen[@]} > 0 )); then
-    info "Installing: apt-get install -y ${chosen[*]}"
+    # An entry may name several packages (virtual machines need six).
+    local flat=() parts
+    for i in "${chosen[@]}"; do read -ra parts <<<"$i"; flat+=("${parts[@]}"); done
+    info "Installing: apt-get install -y ${flat[*]}"
     # Optional: a failure is reported, the install goes on.
     if DEBIAN_FRONTEND=noninteractive apt-get update -qq \
-      && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${chosen[@]}" >/dev/null; then
-      success "Installed: ${chosen[*]}"
+      && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${flat[@]}" >/dev/null; then
+      success "Installed: ${flat[*]}"
     else
-      warn "Could not install ${chosen[*]}: install them later with apt-get install ${chosen[*]}"
+      warn "Could not install ${flat[*]}: install them later with apt-get install ${flat[*]}"
     fi
   fi
   for i in "${!pkgs[@]}"; do

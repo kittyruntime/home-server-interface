@@ -13,7 +13,7 @@
       "ignoreDependencies": ["@prisma/client", "better-sqlite3"]
     },
     "apps/dashboard": {
-      "entry": ["tests/*.test.ts"],
+      "entry": ["tests/*.test.ts", "src/**/*.d.ts"],
       "project": ["src/**/*.{ts,vue}", "tests/**/*.ts"],
       "ignoreDependencies": ["daisyui", "tailwindcss"]
     },

@@ -57,6 +57,7 @@ export default {
     apps: 'Applications',
     storage: 'Stockage',
     monitor: 'Supervision',
+    vms: 'VM',
     sharing: 'Partage',
     assistant: 'Assistant',
     settings: 'Réglages',
