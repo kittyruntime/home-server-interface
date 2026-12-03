@@ -45,6 +45,9 @@ func withVMHost(t *testing.T, h *vmHost) {
 	oldU := hostHasUEFI
 	t.Cleanup(func() { hostHasUEFI = oldU })
 	hostHasUEFI = func() bool { return true }
+	oldMk := hostMkdirAll
+	t.Cleanup(func() { hostMkdirAll = oldMk })
+	hostMkdirAll = func(string) error { return nil }
 	hostProcMounts = func() string { return h.mounts }
 	hostCPUs = func() int { return 8 }
 	hostMemMiB = func() int { return 16384 }
