@@ -2,11 +2,14 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"encoding/xml"
 	"os"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	nats "github.com/nats-io/nats.go"
 )
@@ -287,4 +290,100 @@ func handleVMList(nc *nats.Conn, msg *nats.Msg) {
 		"availability": avail, "vms": vms,
 		"host": map[string]int{"cpus": runtime.NumCPU(), "memoryMiB": hostMemoryMiB()},
 	})
+}
+
+// vncPort: the TCP port of a running VM's VNC screen (on 127.0.0.1).
+func vncPort(name string) (int, *fsError) {
+	if !reVMName.MatchString(name) {
+		return 0, &fsError{Code: "ERR", Message: "invalid VM name"}
+	}
+	noScreen := &fsError{Code: "ENOVNC", Message: name + " has no screen to show (it is off, or has no VNC display)"}
+	out, err := hostVirsh("vncdisplay", name)
+	if err != nil {
+		return 0, noScreen
+	}
+	d := strings.TrimSpace(string(out))
+	_, n, ok := strings.Cut(d, ":")
+	disp, convErr := strconv.Atoi(n)
+	if !ok || convErr != nil || disp < 0 {
+		return 0, noScreen
+	}
+	return 5900 + disp, nil
+}
+
+func handleVMVNC(nc *nats.Conn, msg *nats.Msg) {
+	var req struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(msg.Data, &req); err != nil {
+		replyErr(nc, msg.Reply, badRequest(err))
+		return
+	}
+	port, fe := vncPort(req.Name)
+	if fe != nil {
+		replyErr(nc, msg.Reply, fe)
+		return
+	}
+	replyOk(nc, msg.Reply, map[string]int{"port": port})
+}
+
+// parseVirshStates reads the `virsh list --all` table: name -> state.
+func parseVirshStates(out string) map[string]string {
+	states := map[string]string{}
+	past := false
+	for _, l := range strings.Split(out, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "---") {
+			past = true
+			continue
+		}
+		if f := strings.Fields(l); past && len(f) >= 3 {
+			states[f[1]] = strings.Join(f[2:], " ")
+		}
+	}
+	return states
+}
+
+var vmPublish = func(subject string, payload any) {}
+
+// vmTick compares the VMs' states with the previous look and publishes what
+// changed (nothing on the first look).
+func vmTick(prev map[string]string) map[string]string {
+	out, err := hostVirsh("list", "--all")
+	if err != nil {
+		return prev
+	}
+	now := parseVirshStates(string(out))
+	if prev == nil {
+		return now
+	}
+	names := make([]string, 0, len(now))
+	for n := range now {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		was, state := prev[n], now[n]
+		if was == "" || was == state {
+			continue
+		}
+		switch {
+		case state == "running":
+			vmPublish("events.vm.started", map[string]string{"name": n})
+		case state == "crashed":
+			vmPublish("events.vm.crashed", map[string]string{"name": n})
+		case state == "shut off" && was != "crashed":
+			vmPublish("events.vm.stopped", map[string]string{"name": n})
+		}
+	}
+	return now
+}
+
+func watchVMs(every time.Duration) {
+	var prev map[string]string
+	for {
+		if vmAvailable().Available {
+			prev = vmTick(prev)
+		}
+		time.Sleep(every)
+	}
 }

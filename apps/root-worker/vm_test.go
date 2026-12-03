@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -89,5 +90,48 @@ func TestVMAvailable(t *testing.T) {
 	hostHasKVM = func() bool { return true }
 	if a := vmAvailable(); !a.Available || a.Missing != "" {
 		t.Errorf("all there = %+v", a)
+	}
+}
+
+func TestVNCPort(t *testing.T) {
+	old := hostVirsh
+	t.Cleanup(func() { hostVirsh = old })
+	hostVirsh = func(args ...string) ([]byte, error) { return []byte("127.0.0.1:3\n\n"), nil }
+	if p, fe := vncPort("apps"); fe != nil || p != 5903 {
+		t.Errorf("port = %d %v", p, fe)
+	}
+	hostVirsh = func(args ...string) ([]byte, error) { return []byte("\n"), nil }
+	if _, fe := vncPort("apps"); fe == nil || fe.Code != "ENOVNC" {
+		t.Errorf("no screen = %+v", fe)
+	}
+	hostVirsh = func(args ...string) ([]byte, error) { return nil, errors.New("domain is not running") }
+	if _, fe := vncPort("apps"); fe == nil || fe.Code != "ENOVNC" {
+		t.Errorf("not running = %+v", fe)
+	}
+	if _, fe := vncPort("../x"); fe == nil {
+		t.Errorf("a bad name was accepted")
+	}
+}
+
+func TestVMTick(t *testing.T) {
+	oldV, oldP := hostVirsh, vmPublish
+	t.Cleanup(func() { hostVirsh, vmPublish = oldV, oldP })
+	var events []string
+	vmPublish = func(subject string, payload any) {
+		events = append(events, subject+" "+payload.(map[string]string)["name"])
+	}
+	table := " Id   Name   State\n------------------------\n 1    apps   running\n -    desk   shut off\n\n"
+	hostVirsh = func(args ...string) ([]byte, error) { return []byte(table), nil }
+	prev := vmTick(nil)
+	if len(events) != 0 || prev["apps"] != "running" || prev["desk"] != "shut off" {
+		t.Fatalf("first look: %v %v", events, prev)
+	}
+	table = " Id   Name   State\n------------------------\n -    apps   shut off\n 2    desk   running\n"
+	prev = vmTick(prev)
+	table = " Id   Name   State\n------------------------\n -    apps   shut off\n 2    desk   crashed\n"
+	vmTick(prev)
+	want := "events.vm.stopped apps,events.vm.started desk,events.vm.crashed desk"
+	if got := strings.Join(events, ","); got != want {
+		t.Errorf("events %q, want %q", got, want)
 	}
 }
