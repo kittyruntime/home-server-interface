@@ -15,7 +15,8 @@ sidebar:
   in a bar at the bottom of the screen.
 - **Desktop mode**: turn it on from the account menu (your avatar). Apps open
   in windows you can move, resize, maximize (or double-click the title bar),
-  minimize to the dock and close. The **Launchpad**, in the dock, lists every
+  minimize to the dock and close. Files has no title bar: its toolbar holds the
+  window buttons, and its empty part moves the window. The **Launchpad**, in the dock, lists every
   app. Your [boards](/home-server-interface/guide/features/dashboard/) stay
   behind the windows, and **Change wallpaper…** sets a color or an image of
   your own. Desktop mode is a choice of each device, so a phone can stay on
