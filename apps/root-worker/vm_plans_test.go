@@ -47,7 +47,7 @@ func withVMHost(t *testing.T, h *vmHost) {
 	hostIPRoute = func() ([]byte, error) { return []byte(`[{"dev":"enp3s0"}]`), nil }
 }
 
-const vmMounts = "/dev/sdb1 /srv/data ext4 rw 0 0\ntank/media /srv/media zfs rw 0 0\n/dev/vda1 / ext4 rw 0 0\n"
+const vmMounts = "/dev/sdb1 /srv/data ext4 rw 0 0\ntank/media /srv/media zfs rw 0 0\n/dev/vda1 / ext4 rw 0 0\n/dev/sdc1 /srv/iso ext4 rw 0 0\n"
 
 func createInput(over map[string]any) json.RawMessage {
 	in := map[string]any{"name": "apps", "iso": "/srv/iso/debian.iso", "cpus": 2, "memoryMiB": 2048, "diskGiB": 20,
@@ -198,11 +198,16 @@ func TestPlanVMNetworkToggle(t *testing.T) {
 func TestVMISOProblem(t *testing.T) {
 	old := hostRegularFile
 	t.Cleanup(func() { hostRegularFile = old })
-	files := map[string]string{"/srv/iso/debian.iso": "/srv/iso/debian.iso", "/srv/iso/link.iso": "/etc/shadow", "/srv/iso/Disk.ISO": "/srv/iso/Disk.ISO"}
+	oldM := hostProcMounts
+	t.Cleanup(func() { hostProcMounts = oldM })
+	hostProcMounts = func() string { return "/dev/vda1 / ext4 rw 0 0\n/dev/sdb1 /srv ext4 rw 0 0\n" }
+	files := map[string]string{"/srv/iso/debian.iso": "/srv/iso/debian.iso", "/srv/iso/link.iso": "/etc/shadow", "/srv/iso/Disk.ISO": "/srv/iso/Disk.ISO",
+		"/root/x.iso": "/root/x.iso", "/var/tmp/x.iso": "/var/tmp/x.iso"}
 	hostRegularFile = func(p string) (string, bool) { r, ok := files[p]; return r, ok }
 	for path, ok := range map[string]bool{
 		"/srv/iso/debian.iso": true, "/srv/iso/Disk.ISO": true,
 		"/srv/iso/link.iso": false, "/dev/sda": false, "relative.iso": false, "/srv/iso/none.iso": false, "/etc/shadow": false,
+		"/root/x.iso": false, "/var/tmp/x.iso": false,
 	} {
 		if got := vmISOProblem(path) == ""; got != ok {
 			t.Errorf("%s: ok %v, want %v (%s)", path, got, ok, vmISOProblem(path))
@@ -239,5 +244,23 @@ func TestPlanVMRemoveDeletesOnlyItsOwnDisks(t *testing.T) {
 	}
 	if kept != 3 {
 		t.Errorf("the kept disks are not said: %d info steps", kept)
+	}
+}
+
+func TestPlanVMCreateUsesTheResolvedISO(t *testing.T) {
+	withVMHost(t, &vmHost{exists: map[string]bool{"/srv/iso/debian.iso": true}, mounts: vmMounts + "/dev/sdc1 /srv/iso ext4 rw 0 0\n"})
+	hostRegularFile = func(p string) (string, bool) {
+		if p == "/srv/iso/latest.iso" {
+			return "/srv/iso/debian-13.iso", true
+		}
+		return p, false
+	}
+	p, fe := planVMCreate(createInput(map[string]any{"iso": "/srv/iso/latest.iso"}))
+	if fe != nil {
+		t.Fatal(fe.Message)
+	}
+	x := p.Steps[len(p.Steps)-1].Diff
+	if !strings.Contains(x, "<source file='/srv/iso/debian-13.iso'/>") || strings.Contains(x, "latest.iso") {
+		t.Errorf("the VM does not point at the resolved ISO:\n%s", x)
 	}
 }
