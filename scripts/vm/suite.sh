@@ -1461,7 +1461,6 @@ case "$scenario" in
     twofactor_feature
     push_feature
     firewall_feature
-    usb_feature
     files_feature
     smb_feature
     nfs_feature
@@ -1569,6 +1568,19 @@ case "$scenario" in
     expect_mirror; expect_mirror_data; expect_account_data
     vm_reboot
     expect_running "$version"; expect_mirror; expect_mirror_data
+    ;;
+  usb)
+    # Debian's cloud kernel has no USB drivers: the standard one replaces it.
+    log "Switching to Debian's standard kernel"
+    vm_apt_install linux-image-amd64 || fail "could not install the standard kernel"
+    vm_ssh 'echo "linux-base linux-base/removing-running-kernel boolean false" | debconf-set-selections && DEBIAN_FRONTEND=noninteractive apt-get purge -y -qq $(dpkg-query -W -f="\${Package}\n" "linux-image-*cloud*") >/dev/null && update-grub >/dev/null 2>&1' \
+      || fail "could not remove the cloud kernel"
+    vm_reboot
+    [[ $(vm_ssh 'uname -r') != *cloud* ]] || fail "the VM still runs the cloud kernel"
+    install_build
+    expect_running "$version"
+    api_setup
+    usb_feature
     ;;
   zfs)
     log "Installing ZFS (zfs-dkms builds the module for this kernel)"
