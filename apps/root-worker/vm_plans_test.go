@@ -18,9 +18,9 @@ type vmHost struct {
 
 func withVMHost(t *testing.T, h *vmHost) {
 	t.Helper()
-	oldV, oldE, oldM, oldC, oldMem, oldR := hostVirsh, hostExists, hostProcMounts, hostCPUs, hostMemMiB, hostIPRoute
+	oldV, oldE, oldM, oldC, oldMem, oldR, oldF := hostVirsh, hostExists, hostProcMounts, hostCPUs, hostMemMiB, hostIPRoute, hostRegularFile
 	t.Cleanup(func() {
-		hostVirsh, hostExists, hostProcMounts, hostCPUs, hostMemMiB, hostIPRoute = oldV, oldE, oldM, oldC, oldMem, oldR
+		hostVirsh, hostExists, hostProcMounts, hostCPUs, hostMemMiB, hostIPRoute, hostRegularFile = oldV, oldE, oldM, oldC, oldMem, oldR, oldF
 	})
 	hostVirsh = func(args ...string) ([]byte, error) {
 		switch args[0] {
@@ -40,6 +40,7 @@ func withVMHost(t *testing.T, h *vmHost) {
 		return nil, nil
 	}
 	hostExists = func(p string) bool { return h.exists[p] }
+	hostRegularFile = func(p string) (string, bool) { return p, h.exists[p] }
 	hostProcMounts = func() string { return h.mounts }
 	hostCPUs = func() int { return 8 }
 	hostMemMiB = func() int { return 16384 }
@@ -191,5 +192,20 @@ func TestPlanVMNetworkToggle(t *testing.T) {
 	}
 	if _, fe := planVMNetwork([]byte(`{"name":"desktop","internal":true}`)); fe == nil {
 		t.Errorf("already on the internal network: accepted")
+	}
+}
+
+func TestVMISOProblem(t *testing.T) {
+	old := hostRegularFile
+	t.Cleanup(func() { hostRegularFile = old })
+	files := map[string]string{"/srv/iso/debian.iso": "/srv/iso/debian.iso", "/srv/iso/link.iso": "/etc/shadow", "/srv/iso/Disk.ISO": "/srv/iso/Disk.ISO"}
+	hostRegularFile = func(p string) (string, bool) { r, ok := files[p]; return r, ok }
+	for path, ok := range map[string]bool{
+		"/srv/iso/debian.iso": true, "/srv/iso/Disk.ISO": true,
+		"/srv/iso/link.iso": false, "/dev/sda": false, "relative.iso": false, "/srv/iso/none.iso": false, "/etc/shadow": false,
+	} {
+		if got := vmISOProblem(path) == ""; got != ok {
+			t.Errorf("%s: ok %v, want %v (%s)", path, got, ok, vmISOProblem(path))
+		}
 	}
 }

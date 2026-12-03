@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -18,7 +19,43 @@ var (
 
 	hostCPUs   = runtime.NumCPU
 	hostMemMiB = hostMemoryMiB
+
+	// The path a file resolves to, when it is a regular file.
+	hostRegularFile = func(p string) (string, bool) {
+		r, err := filepath.EvalSymlinks(p)
+		if err != nil {
+			return "", false
+		}
+		fi, err := os.Stat(r)
+		return r, err == nil && fi.Mode().IsRegular()
+	}
 )
+
+// Where an ISO never comes from: the system's own folders. A VM's CD is
+// readable from inside the guest, so it must be a data file.
+var vmISOForbidden = []string{"/dev", "/proc", "/sys", "/etc", "/root", "/boot", "/run", "/var/lib", "/usr", "/opt/hsi"}
+
+// vmISOProblem says why a path cannot be a VM's ISO, "" when it can: an
+// absolute path to a regular .iso file (symlinks resolved) outside the
+// system's folders.
+func vmISOProblem(p string) string {
+	if !filepath.IsAbs(p) {
+		return "The ISO path must be absolute"
+	}
+	r, ok := hostRegularFile(p)
+	if !ok {
+		return "The ISO " + p + " is not a file on the server"
+	}
+	if !strings.EqualFold(filepath.Ext(r), ".iso") {
+		return "The ISO must be a .iso file"
+	}
+	for _, dir := range vmISOForbidden {
+		if r == dir || strings.HasPrefix(r, dir+"/") {
+			return "The ISO cannot come from " + dir
+		}
+	}
+	return ""
+}
 
 type vmNameInput struct {
 	Name string `json:"name"`
@@ -81,8 +118,8 @@ func planVMCreate(raw json.RawMessage) (*opPlan, *fsError) {
 		return bad(fmt.Sprintf("Memory: 512 MiB to %d MiB", hostMemMiB()))
 	case in.DiskGiB < 1:
 		return bad("The disk needs at least 1 GiB")
-	case !filepath.IsAbs(in.ISO) || !hostExists(in.ISO):
-		return bad("The ISO " + in.ISO + " is not on the server")
+	case vmISOProblem(in.ISO) != "":
+		return bad(vmISOProblem(in.ISO))
 	}
 	if _, exists := vmState(in.Name); exists {
 		return nil, &fsError{Code: "EEXIST", Message: "A VM named " + in.Name + " already exists"}
