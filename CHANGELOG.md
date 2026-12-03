@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.99.8] - 2026-12-03
+
 ### Added
 
 - USB drives: a key or disk plugged into the server is announced and listed
@@ -2831,7 +2833,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.7...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.8...HEAD
+[1.99.8]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.7...v1.99.8
 [1.99.7]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.6...v1.99.7
 [1.99.6]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.5...v1.99.6
 [1.99.5]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.4...v1.99.5
