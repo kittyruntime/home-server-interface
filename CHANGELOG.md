@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.99.9] - 2026-12-03
+
 ### Added
 
 - Virtual machines: a VMs app (admins) runs libvirt/KVM machines. Create one
@@ -2845,7 +2847,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.8...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.9...HEAD
+[1.99.9]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.8...v1.99.9
 [1.99.8]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.7...v1.99.8
 [1.99.7]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.6...v1.99.7
 [1.99.6]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.5...v1.99.6
