@@ -89,6 +89,7 @@ var planBuilders = map[string]func(json.RawMessage) (*opPlan, *fsError){
 	"vm.autostart":           planVMAutostart,
 	"vm.remove":              planVMRemove,
 	"vm.network":             planVMNetwork,
+	"network.bridge":         planNetworkBridge,
 	"storage.accept":         planStorageAccept,
 	"system.identity":        planSystemIdentity,
 	"firewall.apply":         planFirewallApply,
