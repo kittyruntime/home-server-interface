@@ -288,3 +288,31 @@ func TestPlanRemovableEjectRefusesAStorageMember(t *testing.T) {
 		t.Fatalf("got %+v", fe)
 	}
 }
+
+func TestPlanRemovableMountCreatesTheShareGroup(t *testing.T) {
+	h := &usbHost{lsblk: usbLsblk}
+	withUsbHost(t, h)
+	made := false
+	hostLookupGroup = func(string) (int, bool) { return 1600, made }
+	runArgv = func(argv []string) ([]byte, error) {
+		h.ran = append(h.ran, argv)
+		if argv[0] == "groupadd" {
+			made = true
+		}
+		return nil, nil
+	}
+	p, fe := planRemovableMount([]byte(`{"device":"sdb1"}`))
+	if fe != nil {
+		t.Fatal(fe.Message)
+	}
+	if _, ok, _ := p.execute(); !ok {
+		t.Fatal("mount failed")
+	}
+	got := []string{}
+	for _, a := range h.ran {
+		got = append(got, strings.Join(a, " "))
+	}
+	if len(got) != 2 || got[0] != "groupadd -f hsi-share" || !strings.Contains(got[1], "gid=1600,") {
+		t.Fatalf("ran %q", got)
+	}
+}

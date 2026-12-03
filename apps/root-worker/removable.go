@@ -154,19 +154,23 @@ func usbMountName(label, dev string, taken func(string) bool) string {
 // usbMountOptions: filesystems without Unix owners (FAT, exFAT, NTFS) are
 // given to the hsi-share group so HSI users can write; the others keep the
 // owners stored on the drive. NTFS uses the kernel driver when it exists.
+func usbNeedsOwner(fstype string) bool {
+	return fstype == "vfat" || fstype == "exfat" || fstype == "ntfs"
+}
+
 func usbMountOptions(fstype string, shareGID int, haveNtfs3 bool) (string, string) {
 	opts := "nosuid,nodev"
 	owned := fmt.Sprintf("%s,uid=0,gid=%d,dmask=0002,fmask=0113", opts, shareGID)
-	switch fstype {
-	case "vfat", "exfat":
-		return fstype, owned
-	case "ntfs":
+	if !usbNeedsOwner(fstype) {
+		return fstype, opts
+	}
+	if fstype == "ntfs" {
 		if haveNtfs3 {
 			return "ntfs3", owned
 		}
 		return "ntfs-3g", owned
 	}
-	return fstype, opts
+	return fstype, owned
 }
 
 // ── Settings ─────────────────────────────────────────────────────────────────
@@ -291,16 +295,39 @@ func planRemovableMount(raw json.RawMessage) (*opPlan, *fsError) {
 		return hostExists(p) || strings.Contains(mounts, " "+p+" ")
 	})
 	mp := filepath.Join(usbMountRoot, name)
-	gid, ok := hostLookupGroup("hsi-share")
+	ntfs3 := part.FsType == "ntfs" && hostHasNtfs3()
+	mountArgv := func(gid int) []string {
+		fstype, opts := usbMountOptions(part.FsType, gid, ntfs3)
+		return []string{"mount", "-t", fstype, "-o", opts, part.Path, mp}
+	}
+	var steps []planStep
+	gid, ok := hostLookupGroup(shareGroup)
+	if !usbNeedsOwner(part.FsType) {
+		ok = true // ext4, XFS, Btrfs keep the owners stored on the drive
+	}
 	if !ok {
-		gid = 0
+		// The share group is made with the first Place or share; a drive
+		// mounted before that still belongs to it.
+		steps = append(steps, cmdStep(shareGroup, "Create the "+shareGroup+" group, which owns the drive's files", []string{"groupadd", "-f", shareGroup}))
 	}
-	fstype, opts := usbMountOptions(part.FsType, gid, part.FsType == "ntfs" && hostHasNtfs3())
-	steps := []planStep{
-		{Kind: "create", Target: mp, Summary: "Create the folder " + mp,
+	mount := cmdStep(mp, "Mount "+part.Path+" on "+mp, mountArgv(gid))
+	if !ok {
+		// Its number is known once the group exists.
+		mount.run = func() (string, error) {
+			gid, found := hostLookupGroup(shareGroup)
+			if !found {
+				return "", fmt.Errorf("the %s group does not exist", shareGroup)
+			}
+			if out, err := runArgv(mountArgv(gid)); err != nil {
+				return "", cmdError{cmdErrMessage(out, err)}
+			}
+			return "", nil
+		}
+	}
+	steps = append(steps,
+		planStep{Kind: "create", Target: mp, Summary: "Create the folder " + mp,
 			run: func() (string, error) { return "", hostMkdirAll(mp) }},
-		cmdStep(mp, "Mount "+part.Path+" on "+mp, []string{"mount", "-t", fstype, "-o", opts, part.Path, mp}),
-	}
+		mount)
 	obs := map[string]string{"device": part.Path + " " + part.FsType + " " + part.UUID}
 	return &opPlan{Op: "removable.mount", Steps: steps, Observed: obs, Reply: map[string]any{"mountpoint": mp}}, nil
 }
