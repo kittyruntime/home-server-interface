@@ -19,6 +19,7 @@ import ExpandVolumeDialog from './dialogs/ExpandVolumeDialog.vue'
 import DescriptionCard from './DescriptionCard.vue'
 import VolumeLuksCard from './VolumeLuksCard.vue'
 import VolumeQuotaCard from './VolumeQuotaCard.vue'
+import ZfsSpaceCard from './ZfsSpaceCard.vue'
 import { expansionLine } from './expand'
 import { useAuth } from '../../lib/auth'
 import { Badge } from '@/components/ui/badge'
@@ -230,6 +231,8 @@ const luks = computed(() => {
           </li>
         </ul>
         <DescriptionCard v-if="volume.mountPoint" :mount-point="volume.mountPoint" @changed="afterChange" />
+
+        <ZfsSpaceCard v-if="volume.engine === 'zfs' && volume.device" :dataset="volume.device" />
 
         <div>
           <h3 class="eyebrow mb-2">{{ t('ui.storage.VolumePage.usedBy') }}</h3>

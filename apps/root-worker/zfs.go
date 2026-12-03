@@ -74,6 +74,18 @@ type zfsDataset struct {
 	EncryptionRoot string `json:"encryptionRoot,omitempty"`
 	KeyStatus      string `json:"keyStatus,omitempty"`
 	KeyKept        bool   `json:"keyKept"`
+	// Where the used space goes (usedby*), nil when zfs did not say.
+	Space *zfsSpace `json:"space,omitempty"`
+}
+
+// zfsSpace splits a dataset's used space: its own data, the blocks only its
+// snapshots still hold (all of them together), its child datasets, and its
+// refreservation.
+type zfsSpace struct {
+	Dataset        int64 `json:"dataset"`
+	Snapshots      int64 `json:"snapshots"`
+	Children       int64 `json:"children"`
+	RefReservation int64 `json:"refReservation"`
 }
 
 // zfsImportable is a pool found on the disks by zpool import, not imported.
@@ -402,7 +414,8 @@ func parseZpoolImport(out string) []zfsImportable {
 
 // parseZfsList reads `zfs list -Hp -t filesystem -o
 // name,used,available,quota,mountpoint,mounted,compression,compressratio,canmount,
-// encryption,keystatus,encryptionroot,keylocation`.
+// encryption,keystatus,encryptionroot,keylocation,usedbydataset,usedbysnapshots,
+// usedbychildren,usedbyrefreservation`.
 func parseZfsList(out string) []zfsDataset {
 	var ds []zfsDataset
 	for _, line := range strings.Split(out, "\n") {
@@ -426,6 +439,9 @@ func parseZfsList(out string) []zfsDataset {
 		if len(f) > 12 && f[9] != "off" && f[9] != "-" {
 			d.Encrypted, d.KeyStatus, d.EncryptionRoot = true, f[10], f[11]
 			d.KeyKept = strings.TrimSpace(f[12]) == "file://"+zfsKeyPath(d.EncryptionRoot)
+		}
+		if len(f) > 16 {
+			d.Space = &zfsSpace{Dataset: atoi64(f[13]), Snapshots: atoi64(f[14]), Children: atoi64(f[15]), RefReservation: atoi64(f[16])}
 		}
 	}
 	return ds
@@ -579,7 +595,7 @@ func zfsSnapshot() zfsInfo {
 			}
 		}
 	}
-	if out, err := hostOutput("zfs", "list", "-Hp", "-t", "filesystem", "-o", "name,used,available,quota,mountpoint,mounted,compression,compressratio,canmount,encryption,keystatus,encryptionroot,keylocation"); err == nil {
+	if out, err := hostOutput("zfs", "list", "-Hp", "-t", "filesystem", "-o", "name,used,available,quota,mountpoint,mounted,compression,compressratio,canmount,encryption,keystatus,encryptionroot,keylocation,usedbydataset,usedbysnapshots,usedbychildren,usedbyrefreservation"); err == nil {
 		info.Datasets = parseZfsList(string(out))
 	}
 	if info.Datasets == nil {

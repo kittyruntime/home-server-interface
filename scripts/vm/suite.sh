@@ -1662,6 +1662,15 @@ case "$scenario" in
     python3 -c 'import json,sys; r=json.loads(sys.argv[1])["tasks"]["trim"]["results"]; assert r and any(x["device"]=="tank" for x in r) and all(x["status"]!="error" for x in r), r' "$out" \
       || fail "the TRIM results are wrong: $out"
     log "TRIM run through HSI"
+    # Where the space goes: a deleted file a snapshot still holds counts on
+    # the dataset's snapshots, as zfs itself says.
+    vm_ssh 'zfs create tank/spacet && head -c 16777216 /dev/urandom > /srv/tank/spacet/big && zfs snapshot tank/spacet@s && rm /srv/tank/spacet/big && sync && zpool sync tank' \
+      || fail "could not prepare tank/spacet"
+    want=$(vm_ssh 'zfs get -Hp -o value usedbysnapshots tank/spacet')
+    api_query storage.zfs.list | python3 -c 'import json,sys; w=int(sys.argv[1]); d=[x for x in json.load(sys.stdin)["datasets"] if x["name"]=="tank/spacet"]; assert d and d[0]["space"]["snapshots"]==w and w>=16*2**20, (d, w)' "$want" \
+      || fail "the space breakdown of tank/spacet does not show what its snapshot holds"
+    vm_ssh 'zfs destroy -r tank/spacet'
+    log "Space breakdown read"
     # Lot 4: a snapshot taken by hand; a deleted file found in it and restored
     # next to where it was; a later change undone by a roll back; a schedule
     # taken by the hourly maintenance, which never deletes the manual one.

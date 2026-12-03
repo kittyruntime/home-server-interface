@@ -53,6 +53,16 @@ mirror, [raidz](/home-server-interface/guide/features/storage-glossary/#raidz)1,
 point `none` or `legacy`, and container datasets (`canmount=off` or `noauto`),
 are listed under **Datasets** but are not volumes.
 
+### Where the space goes
+
+The page of a dataset volume splits what it uses into one bar: the dataset's
+own data, what its snapshots still hold, its child datasets and its
+reservation (`usedbydataset`, `usedbysnapshots`, `usedbychildren`,
+`usedbyrefreservation`). The available space and the quota are shown beside
+it. Deleted files free nothing while a snapshot still holds their blocks: that
+space is counted on the snapshots. It is the total of all of them; deleting a
+single snapshot may free less.
+
 ## Watched pools
 
 HSI watches the pools it imported, and the pools you choose to watch (**Watch

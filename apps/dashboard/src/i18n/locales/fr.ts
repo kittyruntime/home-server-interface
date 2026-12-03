@@ -113,6 +113,18 @@ export default {
       locked: 'Chiffré, verrouillé : son dossier reste vide jusqu’au déverrouillage.',
       notKept: 'Sa phrase de passe est demandée après chaque démarrage.',
     },
+    zfsSpace: {
+      heading: 'Où part l’espace',
+      counted: '{size} comptabilisés',
+      dataset: 'Ce dataset',
+      snapshots: 'Ses snapshots',
+      children: 'Datasets enfants',
+      refReservation: 'Réservé',
+      snapshotsHint: 'Supprimer des fichiers ne libère rien tant qu’un snapshot retient leurs blocs. C’est le total de tous ses snapshots : en supprimer un seul peut libérer moins.',
+      available: 'Disponible',
+      quota: 'Quota',
+      noQuota: 'Aucun',
+    },
     volumeQuota: {
       heading: 'Quotas par compte',
       off: 'Désactivés : chaque compte peut remplir le volume. Les activer remonte le volume une fois.',

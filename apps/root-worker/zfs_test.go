@@ -126,6 +126,24 @@ func TestParseZfsList(t *testing.T) {
 	}
 }
 
+func TestParseZfsListSpaceBreakdown(t *testing.T) {
+	line := "tank/media\t1342177280000\t500\t0\t/tank/media\tyes\tlz4\t1.00x\ton\toff\t-\t-\tnone\t858993459200\t322122547200\t107374182400\t53687091200\n"
+	ds := parseZfsList(line)
+	if len(ds) != 1 {
+		t.Fatalf("datasets = %d", len(ds))
+	}
+	sp := ds[0].Space
+	if sp == nil || sp.Dataset != 858993459200 || sp.Snapshots != 322122547200 || sp.Children != 107374182400 || sp.RefReservation != 53687091200 {
+		t.Errorf("space = %+v", sp)
+	}
+	if ds[0].Encrypted {
+		t.Errorf("encryption off reads unencrypted")
+	}
+	if old := parseZfsList(zfsFixture(t, "zfs-list.txt")); old[1].Space != nil {
+		t.Errorf("a list without the usedby columns has no breakdown")
+	}
+}
+
 func TestZfsDatasetIsVolume(t *testing.T) {
 	for mp, want := range map[string]bool{"/tank/media": true, "none": false, "legacy": false, "-": false, "": false} {
 		if got := zfsDatasetIsVolume(zfsDataset{MountPoint: mp, CanMount: "on"}); got != want {
