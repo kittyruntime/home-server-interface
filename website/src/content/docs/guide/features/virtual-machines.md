@@ -33,7 +33,8 @@ Without them, the app says what is missing and offers nothing else.
   Put one there with Files. System folders (`/etc`, `/root`, `/usr`...) are
   refused;
 - **Recent desktop OS**: UEFI with Secure Boot and a TPM 2.0, as recent desktop
-  systems require. The VirtIO drivers ISO is attached as a second CD when it is
+  systems require. It needs the `ovmf` package; without it, VMs start with
+  BIOS and this switch says to install it. The VirtIO drivers ISO is attached as a second CD when it is
   at `/usr/share/virtio-win/virtio-win.iso`, for installers that need drivers
   to see the disk;
 - the **CPUs**, the **memory** and the **disk** size. The disk takes room only

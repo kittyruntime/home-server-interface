@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Virtual machines: a server without UEFI firmware (the ovmf package) creates
+  VMs that start with BIOS instead of failing; the "recent desktop OS" switch,
+  which needs UEFI, says to install ovmf. The VM is defined before its disk is
+  made, so a refused definition no longer leaves a disk behind.
+
 ## [1.99.10] - 2026-12-03
 
 ### Fixed
