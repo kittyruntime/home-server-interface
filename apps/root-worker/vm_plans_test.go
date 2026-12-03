@@ -78,7 +78,10 @@ func TestPlanVMCreateLinux(t *testing.T) {
 		t.Fatal(fe.Message)
 	}
 	got := stepLines(p)
-	for _, want := range []string{"mkdir -p /srv/data/vms", "qemu-img create -f qcow2 /srv/data/vms/apps.qcow2 20G", "virsh -c qemu:///system define <file>"} {
+	if strings.Contains(got, "mkdir") {
+		t.Errorf("the disk's folder is no step of its own:\n%s", got)
+	}
+	for _, want := range []string{"qemu-img create -f qcow2 /srv/data/vms/apps.qcow2 20G", "virsh -c qemu:///system define <file>"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
 		}
@@ -279,7 +282,7 @@ func TestPlanVMCreateOnTheSystemDisk(t *testing.T) {
 		t.Fatal(fe.Message)
 	}
 	got := stepLines(p)
-	for _, want := range []string{"mkdir -p /var/lib/libvirt/images", "qemu-img create -f qcow2 /var/lib/libvirt/images/apps.qcow2 20G"} {
+	for _, want := range []string{"qemu-img create -f qcow2 /var/lib/libvirt/images/apps.qcow2 20G"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
 		}

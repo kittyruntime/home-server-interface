@@ -212,9 +212,16 @@ func planVMCreate(raw json.RawMessage) (*opPlan, *fsError) {
 		if hostExists(spec.DiskPath) {
 			return nil, &fsError{Code: "EEXIST", Message: "The disk " + spec.DiskPath + " already exists"}
 		}
-		disk = append(disk,
-			cmdStep(dir, "Create the folder "+dir, []string{"mkdir", "-p", dir}),
-			cmdStep(spec.DiskPath, "Create the disk, "+size+" at most", []string{"qemu-img", "create", "-f", "qcow2", spec.DiskPath, size}))
+		// Its folder is made when missing: a detail, not a step of its own.
+		mk := cmdStep(spec.DiskPath, "Create the disk, "+size+" at most", []string{"qemu-img", "create", "-f", "qcow2", spec.DiskPath, size})
+		create := mk.run
+		mk.run = func() (string, error) {
+			if err := hostMkdirAll(dir); err != nil {
+				return "", err
+			}
+			return create()
+		}
+		disk = append(disk, mk)
 	}
 	virtio := ""
 	if in.Desktop && hostExists(vmVirtioISO) {
