@@ -174,8 +174,10 @@ PY
 # vm_usb_plug <id> <image>: plugs a raw image in as a USB drive (serial
 # HSI-<id>); vm_usb_unplug <id> pulls it out.
 vm_usb_plug() {
-  vm_monitor "drive_add 0 if=none,id=$1,format=raw,file=$2" >/dev/null
-  vm_monitor "device_add usb-storage,bus=xhci.0,drive=$1,id=dev-$1,serial=HSI-$1,removable=on" >/dev/null
+  local out
+  out=$(vm_monitor "drive_add 0 if=none,id=$1,format=raw,file=$2"; vm_monitor "device_add usb-storage,bus=xhci.0,drive=$1,id=dev-$1,serial=HSI-$1,removable=on")
+  grep -qiE "error|could not|failed" <<<"$out" && fail "QEMU refused the USB drive: $out"
+  return 0
 }
 vm_usb_unplug() { vm_monitor "device_del dev-$1" >/dev/null; }
 

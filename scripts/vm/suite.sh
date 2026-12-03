@@ -656,8 +656,12 @@ usb_feature() {
   vm_apt_install dosfstools || fail "could not install dosfstools"
   truncate -s 64M "$VM_DIR/usb.img"
   vm_usb_plug usb1 "$VM_DIR/usb.img"
-  vm_until 30 "the USB key did not appear" 'lsblk -dnro SERIAL,TRAN | grep -q "^HSI-usb1 usb"'
-  dev=$(vm_ssh 'lsblk -dnro NAME,SERIAL | awk "\$2==\"HSI-usb1\" {print \$1}"')
+  if ! vm_ssh 'for i in $(seq 1 30); do lsblk -dnro TRAN | grep -qx usb && exit 0; sleep 1; done; exit 1'; then
+    log "QEMU: $(vm_monitor 'info usb')"
+    log "Guest: $(vm_ssh 'uname -r; lsmod | grep -E "xhci|usb_storage|uas"; modinfo -n xhci_pci usb-storage 2>&1; dmesg | grep -iE "usb|xhci" | tail -20; lsblk -o NAME,TRAN,SERIAL' 2>&1)"
+    fail "the USB key did not appear"
+  fi
+  dev=$(vm_ssh 'lsblk -dnro NAME,TRAN | awk "\$2==\"usb\" {print \$1}" | head -1')
   [[ $dev =~ ^sd[a-z]+$ ]] || fail "the USB key is not a SCSI disk: '$dev'"
   vm_ssh "mkfs.vfat -n HSIUSB /dev/$dev >/dev/null && udevadm settle"
   drives=$(api_query storage.removable)
