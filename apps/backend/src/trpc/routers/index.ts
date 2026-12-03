@@ -9,6 +9,7 @@ import { permissionRouter } from './permission'
 import { tasksRouter } from './tasks'
 import { containerRouter } from './container'
 import { systemRouter } from './system'
+import { vmRouter } from './vm'
 import { storageRouter } from './storage'
 import { updateRouter } from './update'
 import { wallpaperRouter } from './wallpaper'
@@ -48,6 +49,7 @@ export const appRouter = router({
   apps: appsRouter,
   system: systemRouter,
   storage: storageRouter,
+  vm: vmRouter,
   update: updateRouter,
   wallpaper: wallpaperRouter,
   audit: auditRouter,

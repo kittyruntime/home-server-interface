@@ -129,7 +129,8 @@ vm_start() {
             -device "virtio-blk-pci,drive=data$i,serial=HSI-DATA-$i")
   done
   [[ -w /dev/kvm ]] || fail "/dev/kvm is not usable: the VM tests need hardware virtualization"
-  qemu-system-x86_64 -enable-kvm -m "$VM_MEMORY" -smp "$VM_CPUS" \
+  # VM_CPU=host passes the CPU features through, nested virtualization included.
+  qemu-system-x86_64 -enable-kvm ${VM_CPU:+-cpu "$VM_CPU"} -m "$VM_MEMORY" -smp "$VM_CPUS" \
     -drive "file=$VM_DIR/system.qcow2,if=none,id=system,format=qcow2" \
     -device virtio-blk-pci,drive=system,bootindex=0 \
     -drive "file=$VM_DIR/seed.iso,if=virtio,format=raw,readonly=on" \

@@ -95,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [fresh, update, storage, network, recovery, features, restore, faults, interrupted, zfs, usb]
+        scenario: [fresh, update, storage, network, recovery, features, restore, faults, interrupted, zfs, usb, vms]
     steps:
       - uses: actions/checkout@v7
 

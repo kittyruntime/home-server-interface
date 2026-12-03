@@ -16,6 +16,7 @@ export const PLAN_OPS = [
   'volume.expand', 'storage.reapply', 'removable.mount', 'removable.eject', 'storage.accept', 'system.identity', 'network.ipv4', 'firewall.apply',
   'tls.enable', 'tls.useLocal', 'tls.import', 'tls.proxy', 'tls.standardPorts',
   'backup.plan.save', 'backup.plan.remove', 'backup.repository.save', 'backup.repository.remove', 'backup.restore',
+  'vm.create', 'vm.start', 'vm.shutdown', 'vm.destroy', 'vm.reboot', 'vm.autostart', 'vm.remove', 'vm.network', 'network.bridge',
 ] as const
 
 export type PlanOp = typeof PLAN_OPS[number]

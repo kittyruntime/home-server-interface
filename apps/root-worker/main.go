@@ -1293,6 +1293,9 @@ func main() {
 		"root.storage.volumes":           handleVolumes,
 		"root.removable.list":            handleRemovableList,
 		"root.removable.settings":        handleRemovableSettings,
+		"root.vm.list":                   handleVMList,
+		"root.vm.vnc":                    handleVMVNC,
+		"root.vm.isos":                   handleVMISOs,
 		"root.plan.preview":              handlePlanPreview,
 		"root.plan.apply":                handlePlanApply,
 		"root.fs.read-chunk":             handleReadChunk,
@@ -1351,6 +1354,10 @@ func main() {
 		}
 	}
 	go watchRemovable(3 * time.Second)
+
+	// Virtual machines: started, stopped and crashed, as libvirt says.
+	vmPublish = removablePublish
+	go watchVMs(5 * time.Second)
 
 	// Expansions waiting for a reshape to end (#7).
 	go func() {

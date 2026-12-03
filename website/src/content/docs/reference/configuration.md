@@ -99,6 +99,7 @@ reports them. An update started from HSI never asks: it only reports them.
 | `xfsprogs`, `btrfs-progs`, `dosfstools` | XFS, Btrfs and FAT32 formatting |
 | `ffmpeg` | Media details in Files |
 | `ntfs-3g` | NTFS USB drives, when the kernel has no NTFS driver |
+| `libvirt-daemon-system`, `libvirt-clients`, `qemu-system-x86`, `qemu-utils`, `ovmf`, `swtpm` | Virtual machines |
 
 `curl` and root access are needed before the installer can run: use
 `curl … | sudo bash`, or `curl … | bash` from a root shell when `sudo` is not installed.
