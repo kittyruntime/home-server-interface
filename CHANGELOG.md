@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Virtual machines: the review of a new VM no longer lists the creation of the
+  disk's folder as a step; it is made with the disk when missing.
+
 ## [1.99.11] - 2026-12-03
 
 ### Fixed
