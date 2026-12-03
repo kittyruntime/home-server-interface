@@ -47,7 +47,7 @@ func TestUsbMountNameSanitizesAndSuffixes(t *testing.T) {
 	cases := []struct{ label, dev, want string }{
 		{"KINGSTON", "sdb1", "KINGSTON"},
 		{"My Photos/2024", "sdb1", "My_Photos_2024"},
-		{"Clé", "sdb1", "Cl_"},
+		{"Cl\u00e9", "sdb1", "Cl_"},
 		{"", "sdb1", "sdb1"},
 		{"..", "sdb1", "sdb1"},
 		{"___", "sdb1", "sdb1"},

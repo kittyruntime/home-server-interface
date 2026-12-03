@@ -14,6 +14,7 @@ import { useNotifications } from '../../lib/notifications'
 import { useClipboard } from '../../lib/clipboard'
 import { copyText } from '../../lib/copy-text'
 import { useToast } from '../../lib/toast'
+import { ejectUsb, usbMounted, useUsbDrives } from '../../lib/usb'
 import { useUploads, runTransferBatch } from '../../lib/uploads'
 import { useDesktop } from '../../lib/desktop'
 import { pendingFolder, takeFolderFocus } from '../../lib/app-focus'
@@ -754,6 +755,21 @@ function openShare() {
 
 const toast = useToast()
 
+// USB drives mounted on the server (admins browse the whole server).
+const usb = useUsbDrives(5000, () => isAdmin.value)
+const usbList = computed(() => usbMounted(usb.drives.value))
+async function ejectUsbDrive(disk: string) {
+  const inside = usbList.value.some(u => u.disk === disk && !!currentPath.value && (currentPath.value === u.path || currentPath.value.startsWith(u.path + '/')))
+  try {
+    await ejectUsb(disk)
+    toast.success(t('usb.ejected', { name: usbList.value.find(u => u.disk === disk)?.name ?? disk }))
+    if (inside && listedPlaces.value.length) selectPlace(listedPlaces.value[0]!)
+  } catch (e: unknown) {
+    toast.error((e as { message?: string })?.message || t('usb.failed'))
+  }
+  void usb.refresh()
+}
+
 async function copySelectedPath() {
   const path = selectedEntries.value[0]?.path
   if (!path) return
@@ -965,6 +981,9 @@ watch(pendingFolder, path => {
       @open-settings="openSettings()"
       @open-trash="openTrash"
       @open-bookmark="openBookmark"
+      :usb-drives="usbList"
+      @open-usb="openBookmark"
+      @eject-usb="ejectUsbDrive"
       @drop-into="moveInto"
       @add-bookmarks="dirs => setBookmarks(dirs.reduce((list, d) => isBookmarked(list, d) ? list : toggleBookmark(list, d), bookmarks))"
       @rename-bookmark="renamingBookmark = $event"
