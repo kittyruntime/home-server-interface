@@ -15,6 +15,7 @@ import { useClipboard } from '../../lib/clipboard'
 import { copyText } from '../../lib/copy-text'
 import { useToast } from '../../lib/toast'
 import { ejectUsb, usbMounted, useUsbDrives } from '../../lib/usb'
+import { fsHasPermissions } from '../../lib/fs-kind'
 import { useUploads, runTransferBatch } from '../../lib/uploads'
 import { useDesktop } from '../../lib/desktop'
 import { pendingFolder, takeFolderFocus } from '../../lib/app-focus'
@@ -91,6 +92,10 @@ const propertiesEntry = ref<Entry | null>(null)
 const versionsOf = ref<{ path: string; kind: 'file' | 'dir' } | null>(null)
 // Previous versions are offered only where the folder's volume has snapshots.
 const versionsAvailable = ref(false)
+// The filesystem of the open folder: a FAT, exFAT or NTFS drive has no
+// permissions to edit.
+const folderFsType = ref<string | undefined>(undefined)
+const permissionsApply = computed(() => fsHasPermissions(folderFsType.value))
 let versionsSeq = 0
 watch(currentPath, async path => {
   const mine = ++versionsSeq
@@ -744,6 +749,7 @@ async function downloadSelected() {
 }
 
 function openPermissions() {
+  if (!permissionsApply.value) return
   if (selected.value.size !== 1) return
   permDialogPath.value = [...selected.value][0]!
 }
@@ -757,8 +763,11 @@ const toast = useToast()
 
 // USB drives mounted on the server (admins browse the whole server).
 const usb = useUsbDrives(5000, () => isAdmin.value)
-const usbList = computed(() => usbMounted(usb.drives.value))
+const usbList = computed(() => usbMounted(usb.drives.value, usb.root.value))
+const usbEjecting = ref('')
 async function ejectUsbDrive(disk: string) {
+  if (usbEjecting.value) return
+  usbEjecting.value = disk
   const inside = usbList.value.some(u => u.disk === disk && !!currentPath.value && (currentPath.value === u.path || currentPath.value.startsWith(u.path + '/')))
   try {
     await ejectUsb(disk)
@@ -766,6 +775,8 @@ async function ejectUsbDrive(disk: string) {
     if (inside && listedPlaces.value.length) selectPlace(listedPlaces.value[0]!)
   } catch (e: unknown) {
     toast.error((e as { message?: string })?.message || t('usb.failed'))
+  } finally {
+    usbEjecting.value = ''
   }
   void usb.refresh()
 }
@@ -982,6 +993,7 @@ watch(pendingFolder, path => {
       @open-trash="openTrash"
       @open-bookmark="openBookmark"
       :usb-drives="usbList"
+      :usb-ejecting="usbEjecting"
       @open-usb="openBookmark"
       @eject-usb="ejectUsbDrive"
       @drop-into="moveInto"
@@ -1040,6 +1052,7 @@ watch(pendingFolder, path => {
           @open="openEntry"
           @start-rename="startRename"
           @download="downloadSelected"
+          :permissions="permissionsApply"
           @open-permissions="openPermissions"
           @share="openShare"
           @delete="doDelete()"
@@ -1247,7 +1260,7 @@ watch(pendingFolder, path => {
               </ContextMenuItem>
               <template v-if="selected.size === 1">
                 <ContextMenuSeparator />
-                <ContextMenuItem @select="openPermissions()"><KeyRoundIcon /> {{ t('ui.files.FileBrowserPanel.permissions') }}</ContextMenuItem>
+                <ContextMenuItem v-if="permissionsApply" @select="openPermissions()"><KeyRoundIcon /> {{ t('ui.files.FileBrowserPanel.permissions') }}</ContextMenuItem>
                 <ContextMenuItem v-if="versionsAvailable" @select="versionsOf = { path: selectedEntries[0]!.path, kind: selectedEntries[0]!.type === 'dir' ? 'dir' : 'file' }"><HistoryIcon /> {{ t('files.versions.menu') }}</ContextMenuItem>
                 <ContextMenuItem @select="openProperties()"><InfoIcon /> {{ t('ui.files.FileBrowserPanel.properties') }}<ContextMenuShortcut>Alt+Enter</ContextMenuShortcut></ContextMenuItem>
               </template>
@@ -1269,7 +1282,7 @@ watch(pendingFolder, path => {
             </template>
           </ContextMenuContent>
         </ContextMenu>
-        <FolderStatusBar :path="currentPath" :items="displayEntries.length" :selected="selected.size" />
+        <FolderStatusBar :path="currentPath" :items="displayEntries.length" :selected="selected.size" @fs-type="v => folderFsType = v" />
       </template>
 
     </div>
@@ -1313,6 +1326,7 @@ watch(pendingFolder, path => {
   <FilePropertiesModal
     v-if="propertiesEntry"
     :entry="propertiesEntry"
+    :permissions="permissionsApply"
     @close="propertiesEntry = null"
     @open-permissions="path => { propertiesEntry = null; permDialogPath = path }"
   />
