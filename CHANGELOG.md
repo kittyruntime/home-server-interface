@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Virtual machines: whether UEFI firmware can be used is asked to libvirt
+  (for the machine HSI defines) instead of guessed from the firmware files, so
+  a server with only another variant no longer fails with "Unable to find
+  'efi' firmware"; if libvirt still refuses, an ordinary VM is defined again
+  with BIOS.
+
 ## [1.99.11] - 2026-12-03
 
 ### Fixed

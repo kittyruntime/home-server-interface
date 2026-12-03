@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 )
@@ -325,5 +326,45 @@ func TestPlanVMCreateDefinesBeforeTheDisk(t *testing.T) {
 	got := stepLines(p)
 	if strings.Index(got, " define ") > strings.Index(got, "qemu-img create") {
 		t.Errorf("the disk is made before the VM is defined: a failed define leaves it behind\n%s", got)
+	}
+}
+
+func TestDomcapsHasEFI(t *testing.T) {
+	if !domcapsHasEFI([]byte(vmFixture(t, "domcaps-efi.xml"))) {
+		t.Errorf("efi listed: UEFI usable")
+	}
+	if domcapsHasEFI([]byte(vmFixture(t, "domcaps-bios.xml"))) || domcapsHasEFI([]byte("<broken")) {
+		t.Errorf("no efi listed: no UEFI")
+	}
+}
+
+func TestPlanVMCreateFallsBackToBIOS(t *testing.T) {
+	withVMHost(t, &vmHost{exists: map[string]bool{"/srv/iso/debian.iso": true}, mounts: vmMounts})
+	var defined []string
+	oldR := runArgv
+	t.Cleanup(func() { runArgv = oldR })
+	runArgv = func(argv []string) ([]byte, error) {
+		if len(argv) > 3 && argv[3] == "define" {
+			b, _ := os.ReadFile(argv[4])
+			defined = append(defined, string(b))
+			if strings.Contains(string(b), "firmware='efi'") {
+				return []byte("error: operation failed: Unable to find 'efi' firmware that is compatible with the current configuration"), errors.New("exit status 1")
+			}
+		}
+		return nil, nil
+	}
+	p, fe := planVMCreate(createInput(nil))
+	if fe != nil {
+		t.Fatal(fe.Message)
+	}
+	_, ok, _ := p.execute()
+	if !ok || len(defined) != 2 || strings.Contains(defined[1], "firmware='efi'") {
+		t.Fatalf("ok %v, defined %d times; last uses efi: %v", ok, len(defined), len(defined) > 1 && strings.Contains(defined[1], "efi"))
+	}
+	defined = nil
+	p, _ = planVMCreate(createInput(map[string]any{"desktop": true}))
+	results, ok, _ := p.execute()
+	if ok || len(defined) != 1 || !strings.Contains(results[defineStep(p)].Error, "ovmf") {
+		t.Errorf("a recent desktop OS without usable UEFI: ok %v, %+v", ok, results)
 	}
 }

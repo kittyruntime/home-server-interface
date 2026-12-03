@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,15 +21,11 @@ var (
 	hostCPUs   = runtime.NumCPU
 	hostMemMiB = hostMemoryMiB
 
-	// UEFI firmware for VMs (the ovmf package): a descriptor QEMU publishes.
+	// UEFI firmware for VMs (the ovmf package), as libvirt sees it for the
+	// machine HSI defines (x86_64, q35).
 	hostHasUEFI = func() bool {
-		files, _ := filepath.Glob("/usr/share/qemu/firmware/*.json")
-		for _, f := range files {
-			if b, err := os.ReadFile(f); err == nil && strings.Contains(string(b), `"uefi"`) {
-				return true
-			}
-		}
-		return false
+		out, err := hostVirsh("domcapabilities", "--virttype", "kvm", "--arch", "x86_64", "--machine", "q35")
+		return err == nil && domcapsHasEFI(out)
 	}
 
 	// The path a file resolves to, when it is a regular file.
@@ -49,6 +46,30 @@ var (
 const vmSystemImages = "/var/lib/libvirt/images"
 
 var vmISOForbidden = []string{"/dev", "/proc", "/sys", "/etc", "/root", "/boot", "/run", "/var/lib", "/usr", "/opt/hsi"}
+
+// domcapsHasEFI reads `virsh domcapabilities`: "efi" among the firmware
+// libvirt can pick for this machine.
+func domcapsHasEFI(b []byte) bool {
+	var caps struct {
+		OS struct {
+			Enums []struct {
+				Name   string   `xml:"name,attr"`
+				Values []string `xml:"value"`
+			} `xml:"enum"`
+		} `xml:"os"`
+	}
+	if xml.Unmarshal(b, &caps) != nil {
+		return false
+	}
+	for _, e := range caps.OS.Enums {
+		for _, v := range e.Values {
+			if e.Name == "firmware" && strings.TrimSpace(v) == "efi" {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // vmISO resolves the path of a VM's ISO and says why it cannot be one, ""
 // when it can: an absolute path to a regular .iso file (symlinks resolved)
@@ -201,7 +222,25 @@ func planVMCreate(raw json.RawMessage) (*opPlan, *fsError) {
 	}
 	// libvirt checks the configuration first: a refused definition leaves no
 	// disk behind, and a disk that cannot be made takes the definition back.
-	steps = append(steps, virshDefineStep("define", in.Name, "Define the VM "+in.Name, vmDomainXML(spec, h, virtio)))
+	define := virshDefineStep("define", in.Name, "Define the VM "+in.Name, vmDomainXML(spec, h, virtio))
+	// libvirt may list UEFI firmware it then cannot match (another variant
+	// only): an ordinary VM is defined again with BIOS.
+	define.run = func() (string, error) {
+		err := virshDefine("define", vmDomainXML(spec, h, virtio))
+		if err == nil || !strings.Contains(err.Error(), "'efi' firmware") {
+			return "", err
+		}
+		if spec.Desktop {
+			return "", fmt.Errorf("no UEFI firmware libvirt can use: install the ovmf package")
+		}
+		bios := spec
+		bios.BIOS = true
+		if err := virshDefine("define", vmDomainXML(bios, h, virtio)); err != nil {
+			return "", err
+		}
+		return "No usable UEFI firmware: the VM starts with BIOS", nil
+	}
+	steps = append(steps, define)
 	for _, d := range disk {
 		run := d.run
 		d.run = func() (string, error) {
