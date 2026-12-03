@@ -33,12 +33,16 @@ var (
 
 // Where an ISO never comes from: the system's own folders. A VM's CD is
 // readable from inside the guest, so it must be a data file.
+// Where libvirt keeps VM disks and images on the system disk: VM disks go
+// there when the server has no data volume, and ISOs may sit there.
+const vmSystemImages = "/var/lib/libvirt/images"
+
 var vmISOForbidden = []string{"/dev", "/proc", "/sys", "/etc", "/root", "/boot", "/run", "/var/lib", "/usr", "/opt/hsi"}
 
 // vmISO resolves the path of a VM's ISO and says why it cannot be one, ""
 // when it can: an absolute path to a regular .iso file (symlinks resolved)
-// on a data volume, outside the system's folders. The VM is given the
-// resolved path, never the link.
+// outside the system's folders (libvirt's images folder aside). The VM is
+// given the resolved path, never the link.
 func vmISO(p string) (resolved, problem string) {
 	if !filepath.IsAbs(p) {
 		return "", "The ISO path must be absolute"
@@ -50,17 +54,15 @@ func vmISO(p string) (resolved, problem string) {
 	if !strings.EqualFold(filepath.Ext(r), ".iso") {
 		return "", "The ISO must be a .iso file"
 	}
+	if strings.HasPrefix(r, vmSystemImages+"/") {
+		return r, ""
+	}
 	for _, dir := range vmISOForbidden {
 		if r == dir || strings.HasPrefix(r, dir+"/") {
 			return "", "The ISO cannot come from " + dir
 		}
 	}
-	for _, root := range vmISORoots(hostProcMounts()) {
-		if root != "/" && strings.HasPrefix(r, strings.TrimSuffix(root, "/")+"/") {
-			return r, ""
-		}
-	}
-	return "", "The ISO must be on a data volume"
+	return r, ""
 }
 
 func vmISOProblem(p string) string {
@@ -139,7 +141,8 @@ func planVMCreate(raw json.RawMessage) (*opPlan, *fsError) {
 	}
 	mp := filepath.Clean(in.MountPoint)
 	source, fstype, mounted := mountSource(mp)
-	if !mounted || criticalMountPoints[mp] {
+	onSystem := mp == vmSystemImages
+	if !onSystem && (!mounted || criticalMountPoints[mp]) {
 		return bad(mp + " is not a volume")
 	}
 	h := hostDefaultRoute()
@@ -156,7 +159,7 @@ func planVMCreate(raw json.RawMessage) (*opPlan, *fsError) {
 		steps = append(steps, ensureNetworkSteps(vmInternalNetwork)...)
 	}
 	size := fmt.Sprintf("%dG", in.DiskGiB)
-	if fstype == "zfs" {
+	if fstype == "zfs" && !onSystem {
 		zvol := source + "/vms-" + in.Name
 		spec.DiskPath, spec.DiskFormat = "/dev/zvol/"+zvol, "raw"
 		if hostExists(spec.DiskPath) {
@@ -165,6 +168,9 @@ func planVMCreate(raw json.RawMessage) (*opPlan, *fsError) {
 		steps = append(steps, cmdStep(zvol, "Create the disk, a sparse zvol of "+size, []string{"zfs", "create", "-s", "-V", size, zvol}))
 	} else {
 		dir := filepath.Join(mp, "vms")
+		if onSystem {
+			dir = vmSystemImages
+		}
 		spec.DiskPath, spec.DiskFormat = filepath.Join(dir, in.Name+".qcow2"), "qcow2"
 		if hostExists(spec.DiskPath) {
 			return nil, &fsError{Code: "EEXIST", Message: "The disk " + spec.DiskPath + " already exists"}
@@ -252,7 +258,7 @@ func vmOwnDisk(name, path string) bool {
 	if zvol, ok := strings.CutPrefix(path, "/dev/zvol/"); ok {
 		return filepath.Base(zvol) == "vms-"+name
 	}
-	return filepath.Base(path) == name+".qcow2" && filepath.Base(filepath.Dir(path)) == "vms"
+	return filepath.Base(path) == name+".qcow2" && (filepath.Base(filepath.Dir(path)) == "vms" || filepath.Dir(path) == vmSystemImages)
 }
 
 func planVMRemove(raw json.RawMessage) (*opPlan, *fsError) {

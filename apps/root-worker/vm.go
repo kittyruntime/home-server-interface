@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	nats "github.com/nats-io/nats.go"
@@ -416,6 +417,23 @@ func vmISORoots(mounts string) []string {
 	return roots
 }
 
+// Folders of the system disk where ISOs usually are, searched too: a server
+// may have no data volume.
+var vmISOExtraDirs = []string{"/mnt", "/srv", "/media", "/home", vmSystemImages}
+
+// vmISOSearchRoots: the data volumes and the usual folders, once each.
+func vmISOSearchRoots(mounts string) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, r := range append(vmISORoots(mounts), vmISOExtraDirs...) {
+		if !seen[r] {
+			seen[r] = true
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // findISOs lists the .iso files under the roots, down to maxDepth folders,
 // hidden folders skipped, at most max of them, sorted.
 func findISOs(roots []string, maxDepth, max int) []string {
@@ -444,7 +462,14 @@ func findISOs(roots []string, maxDepth, max int) []string {
 		walk(strings.TrimSuffix(r, "/"), 1)
 	}
 	sort.Strings(found)
-	return found
+	// Nested roots (a volume under /srv) find a file twice.
+	uniq := found[:0]
+	for i, f := range found {
+		if i == 0 || f != found[i-1] {
+			uniq = append(uniq, f)
+		}
+	}
+	return uniq
 }
 
 func filepathExt(name string) string {
@@ -455,7 +480,18 @@ func filepathExt(name string) string {
 }
 
 func handleVMISOs(nc *nats.Conn, msg *nats.Msg) {
-	replyOk(nc, msg.Reply, map[string]any{"isos": findISOs(vmISORoots(hostProcMounts()), 3, 200), "virtio": hostExists(vmVirtioISO)})
+	free := uint64(0)
+	for _, dir := range []string{vmSystemImages, "/var/lib", "/"} {
+		var st syscall.Statfs_t
+		if syscall.Statfs(dir, &st) == nil {
+			free = st.Bavail * uint64(st.Bsize)
+			break
+		}
+	}
+	replyOk(nc, msg.Reply, map[string]any{
+		"isos": findISOs(vmISOSearchRoots(hostProcMounts()), 3, 200), "virtio": hostExists(vmVirtioISO),
+		"system": map[string]any{"path": vmSystemImages, "free": free},
+	})
 }
 
 // vmNetwork is what the VMs page says about the server's network: whether a

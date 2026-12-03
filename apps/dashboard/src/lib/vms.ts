@@ -105,3 +105,31 @@ export function createInput(f: VmForm) {
     mountPoint: f.mountPoint, desktop: f.desktop, network: f.network, internal: f.internal,
   }
 }
+
+// ── The ISO picker ──────────────────────────────────────────────────────────
+
+/** Where VM disks go on the system disk (libvirt's own folder). */
+export const SYSTEM_IMAGES = '/var/lib/libvirt/images'
+
+type Entry = { name: string; path: string; type: 'dir' | 'file'; size: number | null; mtime: string }
+
+/** A folder's folders and .iso files, folders first, hidden ones left out. */
+export function isoEntries<T extends Entry>(entries: T[]): T[] {
+  const by = (a: T, b: T) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+  const visible = entries.filter(e => !e.name.startsWith('.'))
+  return [
+    ...visible.filter(e => e.type === 'dir').sort(by),
+    ...visible.filter(e => e.type === 'file' && e.name.toLowerCase().endsWith('.iso')).sort(by),
+  ]
+}
+
+export function parentDir(path: string): string {
+  const i = path.replace(/\/+$/, '').lastIndexOf('/')
+  return i <= 0 ? '/' : path.slice(0, i)
+}
+
+/** The folder the picker opens on: the chosen ISO's, the first one found's, or /. */
+export function isoStartDir(chosen: string, found: string[]): string {
+  const p = chosen || found[0] || ''
+  return p ? parentDir(p) : '/'
+}

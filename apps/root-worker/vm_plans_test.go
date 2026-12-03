@@ -202,12 +202,15 @@ func TestVMISOProblem(t *testing.T) {
 	t.Cleanup(func() { hostProcMounts = oldM })
 	hostProcMounts = func() string { return "/dev/vda1 / ext4 rw 0 0\n/dev/sdb1 /srv ext4 rw 0 0\n" }
 	files := map[string]string{"/srv/iso/debian.iso": "/srv/iso/debian.iso", "/srv/iso/link.iso": "/etc/shadow", "/srv/iso/Disk.ISO": "/srv/iso/Disk.ISO",
-		"/root/x.iso": "/root/x.iso", "/var/tmp/x.iso": "/var/tmp/x.iso"}
+		"/root/x.iso": "/root/x.iso", "/mnt/isos/slitaz.iso": "/mnt/isos/slitaz.iso",
+		"/var/lib/libvirt/images/x.iso": "/var/lib/libvirt/images/x.iso", "/var/lib/hsi/x.iso": "/var/lib/hsi/x.iso"}
 	hostRegularFile = func(p string) (string, bool) { r, ok := files[p]; return r, ok }
 	for path, ok := range map[string]bool{
 		"/srv/iso/debian.iso": true, "/srv/iso/Disk.ISO": true,
 		"/srv/iso/link.iso": false, "/dev/sda": false, "relative.iso": false, "/srv/iso/none.iso": false, "/etc/shadow": false,
-		"/root/x.iso": false, "/var/tmp/x.iso": false,
+		"/root/x.iso": false, "/var/lib/hsi/x.iso": false,
+		// A folder of the system disk is fine: a server may have no other disk.
+		"/mnt/isos/slitaz.iso": true, "/var/lib/libvirt/images/x.iso": true,
 	} {
 		if got := vmISOProblem(path) == ""; got != ok {
 			t.Errorf("%s: ok %v, want %v (%s)", path, got, ok, vmISOProblem(path))
@@ -262,5 +265,22 @@ func TestPlanVMCreateUsesTheResolvedISO(t *testing.T) {
 	x := p.Steps[len(p.Steps)-1].Diff
 	if !strings.Contains(x, "<source file='/srv/iso/debian-13.iso'/>") || strings.Contains(x, "latest.iso") {
 		t.Errorf("the VM does not point at the resolved ISO:\n%s", x)
+	}
+}
+
+func TestPlanVMCreateOnTheSystemDisk(t *testing.T) {
+	withVMHost(t, &vmHost{exists: map[string]bool{"/srv/iso/debian.iso": true}, mounts: vmMounts})
+	p, fe := planVMCreate(createInput(map[string]any{"mountPoint": vmSystemImages}))
+	if fe != nil {
+		t.Fatal(fe.Message)
+	}
+	got := stepLines(p)
+	for _, want := range []string{"mkdir -p /var/lib/libvirt/images", "qemu-img create -f qcow2 /var/lib/libvirt/images/apps.qcow2 20G"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in\n%s", want, got)
+		}
+	}
+	if !vmOwnDisk("apps", "/var/lib/libvirt/images/apps.qcow2") || vmOwnDisk("apps", "/var/lib/libvirt/images/other.qcow2") {
+		t.Errorf("the system disk's VM disks are HSI's own")
 	}
 }

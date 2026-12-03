@@ -1450,6 +1450,17 @@ PY
   [[ $(vm_state alpha) == missing && $(vm_state beta) == missing ]] || fail "the VMs are still listed"
   log "Started, forced off and removed, disks kept or deleted as asked"
 
+  # A server with no data volume: an ISO in a folder of the system disk, the
+  # VM disk in libvirt's images folder.
+  vm_ssh 'mkdir -p /mnt/isos && cp /srv/vmdata/iso/tiny.iso /mnt/isos/sys.iso' || fail "could not put an ISO on the system disk"
+  out=$(api_query vm.isos)
+  grep -q '/mnt/isos/sys.iso' <<<"$out" || fail "an ISO in /mnt is not listed: $out"
+  apply_plan vm.create '{"name":"gamma","iso":"/mnt/isos/sys.iso","cpus":1,"memoryMiB":512,"diskGiB":1,"mountPoint":"/var/lib/libvirt/images","network":"nat"}' >/dev/null
+  vm_ssh 'test -s /var/lib/libvirt/images/gamma.qcow2' || fail "gamma's disk is not on the system disk"
+  apply_plan vm.remove '{"name":"gamma","deleteDisk":true}' >/dev/null
+  vm_ssh '! test -e /var/lib/libvirt/images/gamma.qcow2' || fail "gamma's disk was not deleted"
+  log "A VM on the system disk, from an ISO in a system disk folder"
+
   # The bridge: not confirmed, NetworkManager takes it back; then kept.
   list=$(api_query vm.list)
   iface=$(python3 -c 'import json,sys; n=json.loads(sys.argv[1])["network"]; assert n["canBridge"] and not n["bridge"], n; print(n["iface"])' "$list") \
