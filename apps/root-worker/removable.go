@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -31,6 +32,9 @@ type usbPart struct {
 	UUID       string `json:"uuid"`
 	Size       int64  `json:"size"`
 	MountPoint string `json:"mountpoint"`
+	// Why HSI cannot mount it: "fstype" (a format it does not mount here) or
+	// "ntfs-driver" (NTFS with neither ntfs3 nor ntfs-3g). Empty when it can.
+	Unsupported string `json:"unsupported,omitempty"`
 }
 
 type usbDrive struct {
@@ -158,6 +162,24 @@ func usbNeedsOwner(fstype string) bool {
 	return fstype == "vfat" || fstype == "exfat" || fstype == "ntfs"
 }
 
+// usbMountable are the formats a drive is mounted with here. Swap, and
+// formats Linux reads badly or not at all, are listed but never mounted.
+var usbMountable = map[string]bool{
+	"vfat": true, "exfat": true, "ntfs": true, "ext2": true, "ext3": true, "ext4": true,
+	"xfs": true, "btrfs": true, "iso9660": true, "udf": true,
+}
+
+// usbUnsupported says why a filesystem cannot be mounted, empty when it can.
+func usbUnsupported(fstype string, ntfs3, ntfs3g bool) string {
+	switch {
+	case !usbMountable[fstype]:
+		return "fstype"
+	case fstype == "ntfs" && !ntfs3 && !ntfs3g:
+		return "ntfs-driver"
+	}
+	return ""
+}
+
 func usbMountOptions(fstype string, shareGID int, haveNtfs3 bool) (string, string) {
 	opts := "nosuid,nodev"
 	owned := fmt.Sprintf("%s,uid=0,gid=%d,dmask=0002,fmask=0113", opts, shareGID)
@@ -215,6 +237,11 @@ var (
 		}
 		return command("modprobe", "-n", "ntfs3").Run() == nil
 	}
+	// The FUSE NTFS driver, from the optional ntfs-3g package.
+	hostHasNtfs3g = func() bool {
+		_, err := exec.LookPath("ntfs-3g")
+		return err == nil
+	}
 	hostRemoveDir = os.Remove // removes an empty directory only
 	hostMkdirAll  = func(p string) error { return os.MkdirAll(p, 0755) }
 	hostWriteSys  = func(p, v string) error { return os.WriteFile(p, []byte(v), 0200) }
@@ -237,7 +264,18 @@ func currentUsbDrives() ([]usbDrive, *fsError) {
 	if err != nil {
 		return nil, &fsError{Code: "ERR", Message: "lsblk failed: " + err.Error()}
 	}
-	return parseUsbDrives(out, hostSystemDevs()), nil
+	drives := parseUsbDrives(out, hostSystemDevs())
+	ntfsChecked, ntfs3, ntfs3g := false, false, false
+	for i := range drives {
+		for j := range drives[i].Parts {
+			p := &drives[i].Parts[j]
+			if p.FsType == "ntfs" && !ntfsChecked {
+				ntfsChecked, ntfs3, ntfs3g = true, hostHasNtfs3(), hostHasNtfs3g()
+			}
+			p.Unsupported = usbUnsupported(p.FsType, ntfs3, ntfs3g)
+		}
+	}
+	return drives, nil
 }
 
 func findUsbPart(drives []usbDrive, dev string) (usbDrive, usbPart, bool) {
@@ -285,6 +323,12 @@ func planRemovableMount(raw json.RawMessage) (*opPlan, *fsError) {
 	}
 	if part.MountPoint != "" {
 		return nil, &fsError{Code: "EBUSY", Message: part.Path + " is already mounted on " + part.MountPoint}
+	}
+	switch part.Unsupported {
+	case "fstype":
+		return nil, &fsError{Code: "ENOTSUP", Message: part.Path + " holds " + part.FsType + ", which HSI does not mount"}
+	case "ntfs-driver":
+		return nil, &fsError{Code: "ENOTSUP", Message: part.Path + " is NTFS: install the ntfs-3g package to mount it"}
 	}
 	if member, reason := hostMemberOf(req.Device); member {
 		return nil, &fsError{Code: "EBUSY", Message: reason}

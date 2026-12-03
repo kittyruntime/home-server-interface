@@ -89,7 +89,12 @@ other accounts a drive, create a Place on its folder.
 **Eject** unmounts the drive and powers it off: it can then be unplugged. A
 drive pulled out without eject is released by HSI and its folder removed, but
 what was still being written may be lost. NTFS uses the kernel driver, or
-`ntfs-3g` when the kernel has none.
+`ntfs-3g` when the kernel has none; with neither, the drive says to install
+`ntfs-3g` instead of offering **Mount**. Formats HSI does not mount (swap, for
+instance) are listed without a button, and a drive holding a volume has no
+**Eject**: unmount the volume first. **Open** shows a mounted drive in Files
+(admins). On a FAT, exFAT or NTFS drive, Files offers no **Permissions**:
+these formats have no owners or modes per file.
 
 ## Descriptions and drift
 
