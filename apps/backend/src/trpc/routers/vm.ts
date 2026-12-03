@@ -24,7 +24,7 @@ export const vmRouter = router({
   list: adminProcedure.query(() => requestSync<VmList>('root.vm.list', {}, 30_000)),
 
   // The ISO images on the data volumes, for the create form.
-  isos: adminProcedure.query(() => requestSync<{ isos: string[]; virtio: boolean; system: { path: string; free: number } }>('root.vm.isos', {}, 30_000)),
+  isos: adminProcedure.query(() => requestSync<{ isos: string[]; virtio: boolean; uefi: boolean; system: { path: string; free: number } }>('root.vm.isos', {}, 30_000)),
 
   // The screen opens a WebSocket, which carries no Authorization header: a
   // ticket for that VM, used once within 30 seconds, stands for the session.

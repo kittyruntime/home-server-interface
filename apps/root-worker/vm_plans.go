@@ -20,6 +20,17 @@ var (
 	hostCPUs   = runtime.NumCPU
 	hostMemMiB = hostMemoryMiB
 
+	// UEFI firmware for VMs (the ovmf package): a descriptor QEMU publishes.
+	hostHasUEFI = func() bool {
+		files, _ := filepath.Glob("/usr/share/qemu/firmware/*.json")
+		for _, f := range files {
+			if b, err := os.ReadFile(f); err == nil && strings.Contains(string(b), `"uefi"`) {
+				return true
+			}
+		}
+		return false
+	}
+
 	// The path a file resolves to, when it is a regular file.
 	hostRegularFile = func(p string) (string, bool) {
 		r, err := filepath.EvalSymlinks(p)
@@ -150,7 +161,11 @@ func planVMCreate(raw json.RawMessage) (*opPlan, *fsError) {
 		return bad("The server has no default route: the local network cannot be reached")
 	}
 
-	spec := vmSpec{Name: in.Name, ISO: iso, CPUs: in.CPUs, MemoryMiB: in.MemoryMiB, Desktop: in.Desktop, Network: in.Network, Internal: in.Internal}
+	uefi := hostHasUEFI()
+	if in.Desktop && !uefi {
+		return bad("A recent desktop OS needs UEFI firmware: install the ovmf package")
+	}
+	spec := vmSpec{Name: in.Name, ISO: iso, CPUs: in.CPUs, MemoryMiB: in.MemoryMiB, Desktop: in.Desktop, Network: in.Network, Internal: in.Internal, BIOS: !uefi}
 	var steps []planStep
 	if in.Network == "nat" {
 		steps = append(steps, ensureNetworkSteps("default")...)
@@ -159,13 +174,14 @@ func planVMCreate(raw json.RawMessage) (*opPlan, *fsError) {
 		steps = append(steps, ensureNetworkSteps(vmInternalNetwork)...)
 	}
 	size := fmt.Sprintf("%dG", in.DiskGiB)
+	var disk []planStep
 	if fstype == "zfs" && !onSystem {
 		zvol := source + "/vms-" + in.Name
 		spec.DiskPath, spec.DiskFormat = "/dev/zvol/"+zvol, "raw"
 		if hostExists(spec.DiskPath) {
 			return nil, &fsError{Code: "EEXIST", Message: "The zvol " + zvol + " already exists"}
 		}
-		steps = append(steps, cmdStep(zvol, "Create the disk, a sparse zvol of "+size, []string{"zfs", "create", "-s", "-V", size, zvol}))
+		disk = append(disk, cmdStep(zvol, "Create the disk, a sparse zvol of "+size, []string{"zfs", "create", "-s", "-V", size, zvol}))
 	} else {
 		dir := filepath.Join(mp, "vms")
 		if onSystem {
@@ -175,7 +191,7 @@ func planVMCreate(raw json.RawMessage) (*opPlan, *fsError) {
 		if hostExists(spec.DiskPath) {
 			return nil, &fsError{Code: "EEXIST", Message: "The disk " + spec.DiskPath + " already exists"}
 		}
-		steps = append(steps,
+		disk = append(disk,
 			cmdStep(dir, "Create the folder "+dir, []string{"mkdir", "-p", dir}),
 			cmdStep(spec.DiskPath, "Create the disk, "+size+" at most", []string{"qemu-img", "create", "-f", "qcow2", spec.DiskPath, size}))
 	}
@@ -183,7 +199,20 @@ func planVMCreate(raw json.RawMessage) (*opPlan, *fsError) {
 	if in.Desktop && hostExists(vmVirtioISO) {
 		virtio = vmVirtioISO
 	}
+	// libvirt checks the configuration first: a refused definition leaves no
+	// disk behind, and a disk that cannot be made takes the definition back.
 	steps = append(steps, virshDefineStep("define", in.Name, "Define the VM "+in.Name, vmDomainXML(spec, h, virtio)))
+	for _, d := range disk {
+		run := d.run
+		d.run = func() (string, error) {
+			detail, err := run()
+			if err != nil {
+				_, _ = runArgv(virshArgv("undefine", "--nvram", in.Name))
+			}
+			return detail, err
+		}
+		steps = append(steps, d)
+	}
 	return &opPlan{Op: "vm.create", Steps: steps, Reply: map[string]any{"name": in.Name}}, nil
 }
 

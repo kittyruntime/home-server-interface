@@ -99,6 +99,7 @@ export default {
     failed: 'L’action sur la VM a échoué',
   },
   vmCreate: {
+    noUefi: 'Demande le firmware UEFI, absent de ce serveur : installez le paquet ovmf. Les autres VM démarrent en BIOS en attendant.',
     browse: 'Parcourir…',
     change: 'Changer',
     noIso: 'Aucune image ISO choisie',

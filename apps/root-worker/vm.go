@@ -489,7 +489,7 @@ func handleVMISOs(nc *nats.Conn, msg *nats.Msg) {
 		}
 	}
 	replyOk(nc, msg.Reply, map[string]any{
-		"isos": findISOs(vmISOSearchRoots(hostProcMounts()), 3, 200), "virtio": hostExists(vmVirtioISO),
+		"isos": findISOs(vmISOSearchRoots(hostProcMounts()), 3, 200), "virtio": hostExists(vmVirtioISO), "uefi": hostHasUEFI(),
 		"system": map[string]any{"path": vmSystemImages, "free": free},
 	})
 }

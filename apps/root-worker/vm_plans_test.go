@@ -41,6 +41,9 @@ func withVMHost(t *testing.T, h *vmHost) {
 	}
 	hostExists = func(p string) bool { return h.exists[p] }
 	hostRegularFile = func(p string) (string, bool) { return p, h.exists[p] }
+	oldU := hostHasUEFI
+	t.Cleanup(func() { hostHasUEFI = oldU })
+	hostHasUEFI = func() bool { return true }
 	hostProcMounts = func() string { return h.mounts }
 	hostCPUs = func() int { return 8 }
 	hostMemMiB = func() int { return 16384 }
@@ -79,7 +82,7 @@ func TestPlanVMCreateLinux(t *testing.T) {
 			t.Errorf("missing %q in\n%s", want, got)
 		}
 	}
-	if !strings.Contains(p.Steps[len(p.Steps)-1].Diff, "<source dev='enp3s0' mode='bridge'/>") || p.Reply["name"] != "apps" {
+	if !strings.Contains(p.Steps[defineStep(p)].Diff, "<source dev='enp3s0' mode='bridge'/>") || p.Reply["name"] != "apps" {
 		t.Errorf("define step = %+v reply %v", p.Steps[len(p.Steps)-1], p.Reply)
 	}
 }
@@ -94,7 +97,7 @@ func TestPlanVMCreateZvol(t *testing.T) {
 	if !strings.Contains(got, "zfs create -s -V 20G tank/media/vms-apps") || strings.Contains(got, "qemu-img") {
 		t.Errorf("zvol steps:\n%s", got)
 	}
-	if !strings.Contains(p.Steps[len(p.Steps)-1].Diff, "<source dev='/dev/zvol/tank/media/vms-apps'/>") {
+	if !strings.Contains(p.Steps[defineStep(p)].Diff, "<source dev='/dev/zvol/tank/media/vms-apps'/>") {
 		t.Errorf("zvol disk not in the XML")
 	}
 }
@@ -262,7 +265,7 @@ func TestPlanVMCreateUsesTheResolvedISO(t *testing.T) {
 	if fe != nil {
 		t.Fatal(fe.Message)
 	}
-	x := p.Steps[len(p.Steps)-1].Diff
+	x := p.Steps[defineStep(p)].Diff
 	if !strings.Contains(x, "<source file='/srv/iso/debian-13.iso'/>") || strings.Contains(x, "latest.iso") {
 		t.Errorf("the VM does not point at the resolved ISO:\n%s", x)
 	}
@@ -282,5 +285,45 @@ func TestPlanVMCreateOnTheSystemDisk(t *testing.T) {
 	}
 	if !vmOwnDisk("apps", "/var/lib/libvirt/images/apps.qcow2") || vmOwnDisk("apps", "/var/lib/libvirt/images/other.qcow2") {
 		t.Errorf("the system disk's VM disks are HSI's own")
+	}
+}
+
+func TestPlanVMCreateFirmware(t *testing.T) {
+	withVMHost(t, &vmHost{exists: map[string]bool{"/srv/iso/debian.iso": true}, mounts: vmMounts})
+	old := hostHasUEFI
+	t.Cleanup(func() { hostHasUEFI = old })
+	hostHasUEFI = func() bool { return false }
+	p, fe := planVMCreate(createInput(nil))
+	if fe != nil {
+		t.Fatal(fe.Message)
+	}
+	if x := p.Steps[defineStep(p)].Diff; strings.Contains(x, "firmware='efi'") {
+		t.Errorf("no UEFI firmware on the server: the VM must boot with BIOS")
+	}
+	if _, fe := planVMCreate(createInput(map[string]any{"desktop": true})); fe == nil || !strings.Contains(fe.Message, "ovmf") {
+		t.Errorf("a recent desktop OS without UEFI firmware: %+v", fe)
+	}
+	hostHasUEFI = func() bool { return true }
+	p, _ = planVMCreate(createInput(nil))
+	if !strings.Contains(p.Steps[defineStep(p)].Diff, "firmware='efi'") {
+		t.Errorf("UEFI firmware there: the VM boots with UEFI")
+	}
+}
+
+func defineStep(p *opPlan) int {
+	for i, s := range p.Steps {
+		if strings.Contains(strings.Join(s.Command, " "), " define ") {
+			return i
+		}
+	}
+	return -1
+}
+
+func TestPlanVMCreateDefinesBeforeTheDisk(t *testing.T) {
+	withVMHost(t, &vmHost{exists: map[string]bool{"/srv/iso/debian.iso": true}, mounts: vmMounts})
+	p, _ := planVMCreate(createInput(nil))
+	got := stepLines(p)
+	if strings.Index(got, " define ") > strings.Index(got, "qemu-img create") {
+		t.Errorf("the disk is made before the VM is defined: a failed define leaves it behind\n%s", got)
 	}
 }

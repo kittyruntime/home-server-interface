@@ -29,6 +29,7 @@ const err = ref('')
 
 const isos = ref<string[] | null>(null)
 const virtio = ref(true)
+const uefi = ref(true)
 const system = ref<{ path: string; free: number } | null>(null)
 const picking = ref(false)
 type Volume = Awaited<ReturnType<typeof trpc.storage.volumes.overview.query>>['volumes'][number]
@@ -39,6 +40,7 @@ onMounted(async () => {
   if (i.status === 'fulfilled') {
     isos.value = i.value.isos
     virtio.value = i.value.virtio
+    uefi.value = i.value.uefi
     system.value = i.value.system
     if (i.value.isos.length === 1) form.value.iso = i.value.isos[0]!
   } else {
@@ -119,12 +121,13 @@ async function review() {
           <p v-if="shown('iso')" class="mt-1 text-xs text-error">{{ problemText('iso') }}</p>
         </div>
 
-        <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-base-300 px-3 py-2.5">
-          <Switch class="mt-0.5" v-model="form.desktop" />
+        <label class="flex items-start gap-3 rounded-lg border border-base-300 px-3 py-2.5" :class="uefi ? 'cursor-pointer' : 'opacity-80'">
+          <Switch class="mt-0.5" v-model="form.desktop" :disabled="!uefi" />
           <span class="min-w-0">
             <span class="block text-sm font-medium text-base-content">{{ t('vmCreate.desktop') }}</span>
             <span class="block text-2xs text-base-content/70">{{ t('vmCreate.desktopHint') }}</span>
-            <span v-if="form.desktop && !virtio" class="mt-1 block text-2xs text-warning">{{ t('vmCreate.virtioMissing') }}</span>
+            <span v-if="!uefi" class="mt-1 block text-2xs text-warning">{{ t('vmCreate.noUefi') }}</span>
+            <span v-else-if="form.desktop && !virtio" class="mt-1 block text-2xs text-warning">{{ t('vmCreate.virtioMissing') }}</span>
           </span>
         </label>
 

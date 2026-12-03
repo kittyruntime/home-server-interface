@@ -98,6 +98,7 @@ export default {
     failed: 'The VM action failed',
   },
   vmCreate: {
+    noUefi: 'Needs the UEFI firmware, missing on this server: install the ovmf package. Other VMs start with BIOS meanwhile.',
     browse: 'Browse…',
     change: 'Change',
     noIso: 'No ISO image chosen',
