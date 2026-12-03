@@ -71,3 +71,37 @@ export function useVms(everyMs = 5000) {
   onBeforeUnmount(() => clearInterval(timer))
   return { data, error, refresh }
 }
+
+// ── The create form ─────────────────────────────────────────────────────────
+
+export type VmForm = {
+  name: string; iso: string; cpus: number; memoryGiB: number; diskGiB: number; mountPoint: string
+  desktop: boolean; network: 'local' | 'nat'; internal: boolean
+}
+
+export const defaultForm = (): VmForm => ({
+  name: '', iso: '', cpus: 2, memoryGiB: 4, diskGiB: 32, mountPoint: '', desktop: false, network: 'local', internal: false,
+})
+
+export type VmFormProblem = 'name' | 'nameTaken' | 'iso' | 'cpus' | 'memory' | 'disk' | 'volume'
+
+/** What is wrong in the form, in the order of its fields. */
+export function validateCreate(f: VmForm, host: { cpus: number; memoryMiB: number }, taken: string[]): VmFormProblem[] {
+  const out: VmFormProblem[] = []
+  if (!/^[A-Za-z0-9._-]{1,40}$/.test(f.name)) out.push('name')
+  else if (taken.includes(f.name)) out.push('nameTaken')
+  if (!f.iso.startsWith('/')) out.push('iso')
+  if (!Number.isInteger(f.cpus) || f.cpus < 1 || f.cpus > host.cpus) out.push('cpus')
+  const mib = Math.round(f.memoryGiB * 1024)
+  if (!(mib >= 512 && mib <= host.memoryMiB)) out.push('memory')
+  if (!Number.isInteger(f.diskGiB) || f.diskGiB < 1) out.push('disk')
+  if (!f.mountPoint.startsWith('/')) out.push('volume')
+  return out
+}
+
+export function createInput(f: VmForm) {
+  return {
+    name: f.name, iso: f.iso, cpus: f.cpus, memoryMiB: Math.round(f.memoryGiB * 1024), diskGiB: f.diskGiB,
+    mountPoint: f.mountPoint, desktop: f.desktop, network: f.network, internal: f.internal,
+  }
+}

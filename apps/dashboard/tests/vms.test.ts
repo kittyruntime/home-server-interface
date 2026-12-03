@@ -24,3 +24,28 @@ test('vmNetworkLabel names the main network', () => {
   assert.equal(vmNetworkLabel(vm({ nics: [] })), 'none')
   assert.equal(vmNetworkLabel(vm({ nics: [{ kind: 'network', source: 'hsi-internal', model: '', mac: '' }] })), 'internal')
 })
+
+import { createInput, validateCreate, defaultForm } from '../src/lib/vms.ts'
+
+const host = { cpus: 8, memoryMiB: 16384 }
+
+test('validateCreate names each field that is wrong', () => {
+  const ok = { ...defaultForm(), name: 'apps', iso: '/srv/iso/d.iso', mountPoint: '/srv/data' }
+  assert.deepEqual(validateCreate(ok, host, []), [])
+  assert.deepEqual(validateCreate({ ...ok, name: 'a b' }, host, []), ['name'])
+  assert.deepEqual(validateCreate(ok, host, ['apps']), ['nameTaken'])
+  assert.deepEqual(validateCreate({ ...ok, memoryGiB: 0.25 }, host, []), ['memory'])
+  assert.deepEqual(validateCreate({ ...ok, memoryGiB: 17 }, host, []), ['memory'])
+  assert.deepEqual(validateCreate({ ...ok, cpus: 9 }, host, []), ['cpus'])
+  assert.deepEqual(validateCreate({ ...ok, iso: '' }, host, []), ['iso'])
+  assert.deepEqual(validateCreate({ ...ok, mountPoint: '' }, host, []), ['volume'])
+  assert.deepEqual(validateCreate({ ...ok, diskGiB: 0 }, host, []), ['disk'])
+})
+
+test('createInput turns the form into the plan input', () => {
+  const f = { ...defaultForm(), name: 'apps', iso: '/srv/iso/d.iso', mountPoint: '/srv/data', memoryGiB: 2.5 }
+  assert.deepEqual(createInput(f), {
+    name: 'apps', iso: '/srv/iso/d.iso', cpus: 2, memoryMiB: 2560, diskGiB: 32, mountPoint: '/srv/data',
+    desktop: false, network: 'local', internal: false,
+  })
+})

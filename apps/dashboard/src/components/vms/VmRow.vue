@@ -31,6 +31,12 @@ const actions = computed(() => vmActions(props.vm))
 const primary = computed(() => actions.value.filter(a => a !== 'destroy' && a !== 'reboot'))
 const secondary = computed(() => actions.value.filter(a => a === 'reboot' || a === 'destroy'))
 const network = computed(() => vmNetworkLabel(props.vm))
+const meta = computed(() => [
+  t('vms.cpus', { n: props.vm.cpus }, props.vm.cpus),
+  t('vms.memory', { size: fmtBytes(props.vm.memoryMiB * 1024 * 1024) }),
+  t(`vms.network.${network.value}`) + (props.vm.internal && network.value !== 'internal' ? ` ${t('vms.internalBadge')}` : ''),
+  ...(props.vm.desktop ? [t('vms.desktop')] : []),
+])
 const busyHere = computed(() => props.busy.startsWith(`${props.vm.name}:`))
 
 function run(a: VmAction) {
@@ -53,10 +59,7 @@ function run(a: VmAction) {
           </span>
         </div>
         <p class="mt-0.5 flex flex-wrap gap-x-1.5 text-xs text-base-content/70">
-          <span class="whitespace-nowrap">{{ t('vms.cpus', { n: vm.cpus }, vm.cpus) }}</span>
-          <span class="whitespace-nowrap">· {{ t('vms.memory', { size: fmtBytes(vm.memoryMiB * 1024 * 1024) }) }}</span>
-          <span class="whitespace-nowrap">· {{ t(`vms.network.${network}`) }}<template v-if="vm.internal && network !== 'internal'"> {{ t('vms.internalBadge') }}</template></span>
-          <span v-if="vm.desktop" class="whitespace-nowrap">· {{ t('vms.desktop') }}</span>
+          <span v-for="(m, i) in meta" :key="i" class="whitespace-nowrap">{{ m }}<span v-if="i < meta.length - 1" aria-hidden="true"> ·</span></span>
         </p>
         <p v-if="vm.state === 'running'" class="mt-0.5 font-mono text-2xs text-base-content/70">
           <template v-if="vm.addresses.length">{{ vm.addresses.join(' · ') }}</template>
@@ -95,6 +98,6 @@ function run(a: VmAction) {
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
-    <p v-if="vm.state === 'running' && !vm.vnc" class="basis-full text-2xs text-base-content/70">{{ t('vms.noScreen') }}</p>
+    <p v-if="vm.state === 'running' && !vm.vnc" class="-mt-1.5 basis-full pl-12 text-2xs text-base-content/70">{{ t('vms.noScreen') }}</p>
   </li>
 </template>

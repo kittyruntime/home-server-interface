@@ -286,8 +286,12 @@ func handleVMList(nc *nats.Conn, msg *nats.Msg) {
 		}
 		vms = list
 	}
+	net := vmNetwork{}
+	if avail.Available {
+		net = vmHostNetwork()
+	}
 	replyOk(nc, msg.Reply, map[string]any{
-		"availability": avail, "vms": vms,
+		"availability": avail, "vms": vms, "network": net,
 		"host": map[string]int{"cpus": runtime.NumCPU(), "memoryMiB": hostMemoryMiB()},
 	})
 }
@@ -386,4 +390,100 @@ func watchVMs(every time.Duration) {
 		}
 		time.Sleep(every)
 	}
+}
+
+// Filesystems a data volume (or a USB drive, a remote share) can be.
+var vmISOFsTypes = map[string]bool{
+	"ext2": true, "ext3": true, "ext4": true, "xfs": true, "btrfs": true, "zfs": true,
+	"vfat": true, "exfat": true, "ntfs": true, "ntfs3": true, "fuseblk": true, "nfs": true, "nfs4": true, "cifs": true,
+}
+
+// vmISORoots: the mount points ISO images are looked for under, data
+// volumes only (never the system's own mounts).
+func vmISORoots(mounts string) []string {
+	roots := []string{}
+	for _, l := range strings.Split(mounts, "\n") {
+		f := strings.Fields(l)
+		if len(f) < 3 || !vmISOFsTypes[f[2]] || criticalMountPoints[f[1]] {
+			continue
+		}
+		roots = append(roots, f[1])
+	}
+	return roots
+}
+
+// findISOs lists the .iso files under the roots, down to maxDepth folders,
+// hidden folders skipped, at most max of them, sorted.
+func findISOs(roots []string, maxDepth, max int) []string {
+	found := []string{}
+	var walk func(dir string, depth int)
+	walk = func(dir string, depth int) {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return
+		}
+		for _, e := range entries {
+			if len(found) >= max || strings.HasPrefix(e.Name(), ".") {
+				continue
+			}
+			p := dir + "/" + e.Name()
+			if e.IsDir() {
+				if depth < maxDepth {
+					walk(p, depth+1)
+				}
+			} else if e.Type().IsRegular() && strings.EqualFold(filepathExt(e.Name()), ".iso") {
+				found = append(found, p)
+			}
+		}
+	}
+	for _, r := range roots {
+		walk(strings.TrimSuffix(r, "/"), 1)
+	}
+	sort.Strings(found)
+	return found
+}
+
+func filepathExt(name string) string {
+	if i := strings.LastIndex(name, "."); i >= 0 {
+		return name[i:]
+	}
+	return ""
+}
+
+func handleVMISOs(nc *nats.Conn, msg *nats.Msg) {
+	replyOk(nc, msg.Reply, map[string]any{"isos": findISOs(vmISORoots(hostProcMounts()), 3, 200), "virtio": hostExists(vmVirtioISO)})
+}
+
+// vmNetwork is what the VMs page says about the server's network: whether a
+// bridge holds it, and whether HSI can make one (NetworkManager manages the
+// interface).
+type vmNetwork struct {
+	Bridge    string `json:"bridge"`
+	Iface     string `json:"iface"`
+	CanBridge bool   `json:"canBridge"`
+	// Why it cannot: "unmanaged", "container", "noroute"; "" when it can or a bridge exists.
+	Why string `json:"why"`
+}
+
+func vmHostNetwork() vmNetwork {
+	h := hostDefaultRoute()
+	n := vmNetwork{Bridge: h.Bridge, Iface: h.Iface}
+	switch {
+	case h.Bridge != "":
+	case h.Iface == "":
+		n.Why = "noroute"
+	default:
+		st := readNetworkStatus()
+		if st.Container != "" {
+			n.Why = "container"
+			break
+		}
+		n.Why = "unmanaged"
+		for _, i := range st.Interfaces {
+			if i.Device == h.Iface && i.Managed && i.UUID != "" && st.Unavailable == "" {
+				n.CanBridge, n.Why = true, ""
+			}
+		}
+	}
+	return n
 }

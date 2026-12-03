@@ -135,3 +135,51 @@ func TestVMTick(t *testing.T) {
 		t.Errorf("events %q, want %q", got, want)
 	}
 }
+
+func TestVMISORoots(t *testing.T) {
+	mounts := "/dev/vda1 / ext4 rw 0 0\nproc /proc proc rw 0 0\n/dev/sdb1 /srv/data ext4 rw 0 0\ntank/media /srv/media zfs rw 0 0\n/dev/sdc1 /media/hsi/KEY vfat rw 0 0\ntmpfs /run tmpfs rw 0 0\n/dev/vda2 /boot ext4 rw 0 0\n"
+	if got := vmISORoots(mounts); !reflect.DeepEqual(got, []string{"/srv/data", "/srv/media", "/media/hsi/KEY"}) {
+		t.Errorf("roots = %q", got)
+	}
+}
+
+func TestFindISOs(t *testing.T) {
+	root := t.TempDir()
+	for _, p := range []string{"iso/debian.iso", "iso/Disk.ISO", "a/b/c/deep.iso", "a/b/ok.iso", "notes.txt", ".hidden/x.iso"} {
+		full := filepath.Join(root, p)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := findISOs([]string{root}, 3, 200)
+	want := []string{filepath.Join(root, "a/b/ok.iso"), filepath.Join(root, "iso/Disk.ISO"), filepath.Join(root, "iso/debian.iso")}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("isos = %q, want %q", got, want)
+	}
+	if got := findISOs([]string{root}, 3, 1); len(got) != 1 {
+		t.Errorf("the limit holds: %q", got)
+	}
+}
+
+func TestVMHostNetwork(t *testing.T) {
+	stubNetworkManager(t, "")
+	oldR, oldE := hostIPRoute, hostExists
+	t.Cleanup(func() { hostIPRoute, hostExists = oldR, oldE })
+	hostExists = func(string) bool { return false }
+	hostIPRoute = func() ([]byte, error) { return []byte(`[{"dev":"eth0"}]`), nil }
+	if n := vmHostNetwork(); n.Bridge != "" || n.Iface != "eth0" || !n.CanBridge {
+		t.Errorf("managed eth0 = %+v", n)
+	}
+	hostIPRoute = func() ([]byte, error) { return []byte(`[{"dev":"lo"}]`), nil }
+	if n := vmHostNetwork(); n.CanBridge || n.Why != "unmanaged" {
+		t.Errorf("unmanaged = %+v", n)
+	}
+	hostIPRoute = func() ([]byte, error) { return []byte(`[{"dev":"br0"}]`), nil }
+	hostExists = func(p string) bool { return p == "/sys/class/net/br0/bridge" }
+	if n := vmHostNetwork(); n.Bridge != "br0" || n.CanBridge {
+		t.Errorf("bridged = %+v", n)
+	}
+}

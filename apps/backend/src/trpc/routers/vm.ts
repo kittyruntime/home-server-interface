@@ -16,10 +16,15 @@ export type VmList = {
   availability: { available: boolean; missing: '' | 'virsh' | 'libvirtd' | 'kvm' }
   vms: Vm[]
   host: { cpus: number; memoryMiB: number }
+  /** The server's network: a bridge holding it, or whether HSI can make one. */
+  network: { bridge: string; iface: string; canBridge: boolean; why: '' | 'unmanaged' | 'container' | 'noroute' }
 }
 
 export const vmRouter = router({
   list: adminProcedure.query(() => requestSync<VmList>('root.vm.list', {}, 30_000)),
+
+  // The ISO images on the data volumes, for the create form.
+  isos: adminProcedure.query(() => requestSync<{ isos: string[]; virtio: boolean }>('root.vm.isos', {}, 30_000)),
 
   // The screen opens a WebSocket, which carries no Authorization header: a
   // ticket for that VM, used once within 30 seconds, stands for the session.

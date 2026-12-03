@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MonitorPlayIcon, PlusIcon } from '@lucide/vue'
 import { Card } from '@/components/ui/card'
@@ -7,6 +7,10 @@ import { Button } from '@/components/ui/button'
 import EmptyState from '../ui/EmptyState.vue'
 import LoadingState from '../ui/LoadingState.vue'
 import VmRow from './VmRow.vue'
+import CreateVmDialog from './CreateVmDialog.vue'
+import RemoveVmDialog from './RemoveVmDialog.vue'
+import BridgeCard from './BridgeCard.vue'
+import VmScreen from './VmScreen.vue'
 import { useToast } from '../../lib/toast'
 import { newVmRequest, runVmOp, useVms, type Vm, type VmAction } from '../../lib/vms'
 
@@ -37,10 +41,12 @@ const onAction = (v: Vm, a: Exclude<VmAction, 'screen'>) => act(`${v.name}:${a}`
 const onAutostart = (v: Vm, on: boolean) => act(`${v.name}:autostart`, () => runVmOp('vm.autostart', { name: v.name, on }))
 const onInternal = (v: Vm, on: boolean) => act(`${v.name}:network`, () => runVmOp('vm.network', { name: v.name, internal: on }))
 
-// Filled by the create, remove and screen parts.
 const screenOf = ref<Vm | null>(null)
 const removing = ref<Vm | null>(null)
+const creating = ref(false)
 const openNew = () => { newVmRequest.value++ }
+// The New VM button lives in the shell header and the window title.
+watch(newVmRequest, () => { if (available.value) creating.value = true })
 </script>
 
 <template>
@@ -57,6 +63,7 @@ const openNew = () => { newVmRequest.value++ }
       </Card>
 
       <template v-else-if="data">
+        <BridgeCard :network="data.network" @changed="refresh" />
         <Card v-if="!vms.length" class="block py-0">
           <EmptyState :message="t('vms.empty')" :description="t('vms.emptyHint')">
             <template #icon><MonitorPlayIcon /></template>
@@ -72,8 +79,12 @@ const openNew = () => { newVmRequest.value++ }
               @internal="on => onInternal(v, on)" @remove="removing = v" />
           </ul>
         </Card>
-        <p v-if="vms.length" class="px-1 text-xs text-base-content/70">{{ t('vms.editHint', { name: '<vm>' }) }}</p>
+        <p v-if="vms.length" class="px-1 text-xs text-base-content/70">{{ t('vms.editHint') }}</p>
       </template>
     </div>
+    <CreateVmDialog v-if="creating && data" :host="data.host" :network="data.network" :taken="vms.map(v => v.name)"
+      @close="creating = false" @created="refresh" />
+    <RemoveVmDialog v-if="removing" :vm="removing" @close="removing = null" @removed="refresh" />
+    <VmScreen v-if="screenOf" :name="screenOf.name" @close="screenOf = null" />
   </div>
 </template>
