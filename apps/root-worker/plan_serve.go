@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	nats "github.com/nats-io/nats.go"
@@ -78,6 +79,8 @@ var planBuilders = map[string]func(json.RawMessage) (*opPlan, *fsError){
 	"volume.remove":          planVolumeRemove,
 	"volume.expand":          planVolumeExpand,
 	"storage.reapply":        planStorageReapply,
+	"removable.mount":        planRemovableMount,
+	"removable.eject":        planRemovableEject,
 	"storage.accept":         planStorageAccept,
 	"system.identity":        planSystemIdentity,
 	"firewall.apply":         planFirewallApply,
@@ -143,6 +146,11 @@ func applyPlan(op string, input json.RawMessage, fingerprint string) (*planApply
 		// must not rewrite smb.conf in between.
 		smbMu.Lock()
 		defer smbMu.Unlock()
+	}
+	if strings.HasPrefix(op, "removable.") {
+		// An automatic mount picks folder names too.
+		usbMu.Lock()
+		defer usbMu.Unlock()
 	}
 	p, fe := buildPlan(op, input)
 	if fe != nil {

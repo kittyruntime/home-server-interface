@@ -931,6 +931,7 @@ OPTIONAL_DEPS=(
   "mkfs.btrfs:btrfs-progs:Btrfs formatting"
   "mkfs.fat:dosfstools:FAT32 formatting"
   "ffprobe:ffmpeg:media details in Files"
+  "ntfs-3g:ntfs-3g:NTFS USB drives"
 )
 
 ensure_dependencies() {

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- USB drives: a key or disk plugged into the server is announced and listed
+  in Storage > Disks, mounted in one click (or automatically, a setting for
+  admins) under /media/hsi without touching fstab, shown in the Files sidebar
+  for admins, and ejected (unmounted and powered off). FAT, exFAT and NTFS are
+  writable by HSI accounts through the hsi-share group. A drive pulled without
+  eject is released and its folder removed. ntfs-3g is a new optional package.
+
 ## [1.99.7] - 2026-12-03
 
 ### Added

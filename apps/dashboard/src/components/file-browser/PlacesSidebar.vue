@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowDownIcon, ArrowUpIcon, BookmarkIcon, EllipsisIcon, InfoIcon, PencilIcon, SettingsIcon, Trash2Icon, XIcon } from '@lucide/vue'
+import { ArrowDownIcon, ArrowUpIcon, BookmarkIcon, EjectIcon, UsbIcon, EllipsisIcon, InfoIcon, PencilIcon, SettingsIcon, Trash2Icon, XIcon } from '@lucide/vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { bookmarkLabel, type Bookmark } from '../../lib/bookmarks'
 import { fileDrag, isInternalDrag, endFileDrag, useFolderDrop, type DropAction } from '../../lib/file-drag'
@@ -33,6 +33,8 @@ const props = defineProps<{
   /** Some place has a trash (#200), and the trash is open. */
   hasTrash?: boolean
   trashActive?: boolean
+  /** Filesystems of USB drives mounted under /media/hsi (admins). */
+  usbDrives?: Array<{ disk: string; name: string; path: string }>
 }>()
 
 // On a bookmarked folder the bookmark is the highlighted entry, not its place.
@@ -42,6 +44,7 @@ const placeActive = (id: string) => !props.settingsActive && !props.trashActive 
 const emit = defineEmits<{
   select: [place: Place]; openProperties: [place: Place]; openSettings: []; openTrash: []
   openBookmark: [path: string]; dropInto: [dir: string, paths: string[], action: DropAction]; addBookmarks: [dirs: string[]]; renameBookmark: [bookmark: Bookmark]; moveBookmark: [path: string, delta: -1 | 1]; removeBookmark: [path: string]
+  openUsb: [path: string]; ejectUsb: [disk: string]
 }>()
 
 // Items dragged onto a place or a bookmark move into it; folders dragged onto
@@ -132,6 +135,28 @@ function onBookmarkZoneDrop(e: DragEvent) {
                     <DropdownMenuItem @select="emit('removeBookmark', b.path)"><XIcon aria-hidden="true" /> {{ t('files.bookmarks.remove') }}</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <!-- USB drives mounted on the server -->
+        <SidebarGroup v-if="usbDrives?.length">
+          <SidebarGroupLabel>{{ t('usb.title') }}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu :aria-label="t('usb.title')">
+              <SidebarMenuItem v-for="u in usbDrives" :key="u.path">
+                <SidebarMenuButton :is-active="!settingsActive && !!currentPath && (currentPath === u.path || currentPath.startsWith(u.path + '/'))"
+                  :title="u.path"
+                  :class="folderDrop.over.value === u.path ? 'bg-primary/15 outline-2 -outline-offset-2 outline-primary' : ''"
+                  @click.stop="emit('openUsb', u.path)"
+                  @dragover="folderDrop.onDragOver(u.path, $event)" @dragleave="folderDrop.onDragLeave(u.path)" @drop="folderDrop.onDrop(u.path, $event)">
+                  <UsbIcon class="size-4 opacity-70" aria-hidden="true" />
+                  <span>{{ u.name }}</span>
+                </SidebarMenuButton>
+                <SidebarMenuAction :aria-label="t('usb.ejectAria', { name: u.name })" :title="t('usb.eject')" @click.stop="emit('ejectUsb', u.disk)">
+                  <EjectIcon aria-hidden="true" />
+                </SidebarMenuAction>
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
