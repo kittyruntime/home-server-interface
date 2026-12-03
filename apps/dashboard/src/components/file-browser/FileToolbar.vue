@@ -5,15 +5,26 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import Tip from '../ui/Tip.vue'
 import { Button } from '@/components/ui/button'
 import { ArrowLeftIcon, BookmarkIcon, EyeIcon, ChevronDownIcon, ClipboardPasteIcon, CopyIcon, DownloadIcon, FileTextIcon, FolderPlusIcon, KeyRoundIcon, LayoutGridIcon, ListIcon, MenuIcon, PencilIcon, PlusIcon, RefreshCwIcon, ScissorsIcon, SearchIcon, Share2Icon, Trash2Icon, UploadIcon, XIcon } from '@lucide/vue'
-import { computed, ref, nextTick, watch } from 'vue'
+import { computed, inject, ref, nextTick, watch } from 'vue'
 import { Input } from '@/components/ui/input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import SortMenu from './SortMenu.vue'
 import CopyPath from './CopyPath.vue'
 import { useFolderDrop, type DropAction } from '../../lib/file-drag'
+import { movesWindow, windowChromeKey } from '../../lib/window-chrome'
 
 const { t } = useI18n()
+
+// In a desktop window this bar is also the window's: it carries the window
+// controls, and its empty part moves the window (double click maximizes).
+const chrome = inject(windowChromeKey, null)
+function onBarPointerDown(e: PointerEvent) {
+  if (chrome && e.button === 0 && movesWindow(e.target as Element | null)) chrome.startDrag(e)
+}
+function onBarDblClick(e: MouseEvent) {
+  if (chrome && movesWindow(e.target as Element | null)) chrome.toggleMaximize()
+}
 
 type Entry = { name: string; path: string; type: 'dir' | 'file'; size: number | null; mtime: string }
 type Crumb = { label: string; path: string; clickable: boolean }
@@ -99,7 +110,8 @@ async function openSearch() {
   <!-- Laid out by its own width (container queries), not the screen's: a
        narrow window on a wide screen gets the phone layout, the path on its own
        row, instead of a path squeezed to a few letters. -->
-  <div class="@container flex-shrink-0 border-b border-base-300 bg-base-200" @click.stop>
+  <div class="@container flex-shrink-0 border-b border-base-300 bg-base-200" :class="chrome && 'select-none'" @click.stop
+    @pointerdown="onBarPointerDown" @dblclick="onBarDblClick">
     <div class="flex flex-wrap @3xl:flex-nowrap items-center gap-x-1.5 gap-y-1 px-3 py-2 @3xl:h-11">
       <!-- Mobile: places sidebar toggle -->
       <Button variant="ghost" size="icon-sm" @click="emit('toggleSidebar')" :tooltip="t('ui.files.FileToolbar.places')" :aria-label="t('ui.files.FileToolbar.togglePlacesSidebar')"
@@ -278,6 +290,8 @@ async function openSearch() {
           </div>
         </div>
       </div>
+      <div v-if="chrome" :ref="el => { chrome!.controls.value = el as HTMLElement | null }"
+        class="flex shrink-0 items-center border-l border-base-300 pl-1.5" />
     </div>
   </div>
 </template>

@@ -70,8 +70,8 @@ async function reset() {
 
 <template>
   <div class="flex h-full flex-col">
-    <!-- Toolbar: the boards, then edit and the board menu. -->
-    <div class="flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-base-300 px-4 py-3 sm:px-6">
+    <!-- Toolbar, also the app's header: the boards, then edit and the board menu. -->
+    <div class="flex min-h-11 flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-base-300 px-4 py-1.5 sm:px-6">
       <h3 class="sr-only">{{ t('ui.home.DashboardPanel.overview') }}</h3>
       <div v-if="!editing" role="tablist" class="-mx-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1" :aria-label="t('widgets.boards.label')">
         <button

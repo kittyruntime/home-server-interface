@@ -454,8 +454,9 @@ onUnmounted(() => {
         </div>
         <DesktopShell v-if="desktopMode && !isMobile" />
         <template v-else>
-          <!-- Top bar (hidden for files: FileToolbar acts as the header) -->
-          <header v-if="activeApp !== 'files'" class="h-11 flex items-center justify-between px-4 sm:px-6 border-b border-base-content/10 flex-shrink-0">
+          <!-- Top bar, for the apps without a bar of their own: Files (its
+             toolbar) and the dashboard (its boards) carry their own header. -->
+          <header v-if="activeApp !== 'files' && activeApp !== 'dashboard'" class="h-11 flex items-center justify-between px-4 sm:px-6 border-b border-base-content/10 flex-shrink-0">
             <span class="eyebrow">{{ activeAppLabel }}</span>
             <Button
               v-if="activeApp === 'apps' && isAdmin"

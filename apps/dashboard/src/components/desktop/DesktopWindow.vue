@@ -5,6 +5,7 @@ import { CheckIcon, CopyIcon, DownloadIcon, MinusIcon, PlusIcon, SquareIcon, XIc
 import { ref, computed, onUnmounted, onMounted, provide, watch, defineAsyncComponent } from 'vue'
 import { useDesktop, APP_LABEL, type DesktopWindow } from '../../lib/desktop'
 import { modalHostKey } from '../../lib/modal-host'
+import { windowChromeKey } from '../../lib/window-chrome'
 import AppIcon from './AppIcon.vue'
 import { useAuth } from '../../lib/auth'
 import { useConfirm } from '../../lib/confirm'
@@ -33,6 +34,14 @@ const { isAdmin } = useAuth()
    instead of covering the whole screen. */
 const bodyEl = ref<HTMLElement | null>(null)
 provide(modalHostKey, bodyEl)
+
+// Files has its own top bar: no title bar above it, the window controls go
+// at its end and its empty part moves the window.
+const unified = props.win.appId === 'files'
+const chromeControls = ref<HTMLElement | null>(null)
+const titleControls = ref<HTMLElement | null>(null)
+const controlsTarget = computed(() => (unified ? chromeControls.value : titleControls.value))
+if (unified) provide(windowChromeKey, { controls: chromeControls, startDrag, toggleMaximize: onMaximizeClick })
 
 const appsPanelRef = ref<InstanceType<typeof AppsPanelT> | null>(null)
 const settingsPanelRef = ref<InstanceType<typeof SettingsPanelT> | null>(null)
@@ -152,6 +161,7 @@ function onMaximizeClick() {
     @contextmenu.stop
   >
     <div
+      v-if="!unified"
       class="h-9 flex items-center justify-between px-3 border-b border-base-300 flex-shrink-0 select-none cursor-default"
       :class="focused ? 'text-base-content' : 'text-base-content/80'"
       @pointerdown="startDrag"
@@ -166,7 +176,11 @@ function onMaximizeClick() {
         <AppIcon :app="win.appId" :stroke-width="2" class="w-3.5 h-3.5 text-base-content/75 shrink-0" />
         <span class="eyebrow truncate text-base-content">{{ APP_LABEL[win.appId] }}</span>
       </div>
-      <div class="flex items-center gap-1 shrink-0" @pointerdown.stop>
+      <div ref="titleControls" class="contents" />
+    </div>
+
+    <Teleport v-if="controlsTarget" :to="controlsTarget">
+      <div class="flex items-center gap-1 shrink-0" @pointerdown.stop @dblclick.stop>
         <Button variant="ghost" size="icon-xs"
           v-if="win.appId === 'apps' && isAdmin"
           @click="appsPanelRef?.openNew()"
@@ -207,7 +221,7 @@ function onMaximizeClick() {
           <XIcon class="w-3.5 h-3.5" aria-hidden="true" />
         </Button>
       </div>
-    </div>
+    </Teleport>
 
     <div ref="bodyEl" class="frost-context relative flex-1 overflow-hidden">
       <FileBrowserPanel v-if="win.appId === 'files'" class="h-full" :desktopWindow="true" />
