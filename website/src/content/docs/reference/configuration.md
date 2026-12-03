@@ -98,6 +98,7 @@ reports them. An update started from HSI never asks: it only reports them.
 | `quota` | Quotas per account on ext4 and XFS volumes |
 | `xfsprogs`, `btrfs-progs`, `dosfstools` | XFS, Btrfs and FAT32 formatting |
 | `ffmpeg` | Media details in Files |
+| `ntfs-3g` | NTFS USB drives, when the kernel has no NTFS driver |
 
 `curl` and root access are needed before the installer can run: use
 `curl … | sudo bash`, or `curl … | bash` from a root shell when `sudo` is not installed.

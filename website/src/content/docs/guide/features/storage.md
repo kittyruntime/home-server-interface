@@ -73,6 +73,24 @@ through Files, SMB or SFTP, and Files shows the account's quota under the
 listing. It needs the `quota` package (`sudo apt install quota`). On ZFS, see
 [ZFS](/home-server-interface/guide/features/storage-zfs/#quotas-per-account).
 
+## USB drives
+
+A USB key or disk plugged into the server shows up in **Storage > Disks**
+under **USB drives**, and HSI sends a notification. **Mount** mounts a
+filesystem in one click under `/media/hsi/<label>`; nothing goes to fstab, so a
+drive missing at boot is simply not mounted. FAT, exFAT and NTFS have no Linux
+owners: HSI mounts them for the `hsi-share` group, so HSI accounts can write.
+ext4, XFS and Btrfs keep the owners stored on the drive.
+
+**Mount automatically** (admins) mounts every drive as soon as it is plugged
+in. Mounted drives are listed in Files, in the sidebar, for admins; to give
+other accounts a drive, create a Place on its folder.
+
+**Eject** unmounts the drive and powers it off: it can then be unplugged. A
+drive pulled out without eject is released by HSI and its folder removed, but
+what was still being written may be lost. NTFS uses the kernel driver, or
+`ntfs-3g` when the kernel has none.
+
 ## Descriptions and drift
 
 Each volume is described in `/etc/hsi/storage/`, readable without HSI: its disks by

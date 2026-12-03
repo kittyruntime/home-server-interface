@@ -134,6 +134,7 @@ vm_start() {
     -device virtio-blk-pci,drive=system,bootindex=0 \
     -drive "file=$VM_DIR/seed.iso,if=virtio,format=raw,readonly=on" \
     "${disks[@]}" \
+    -device qemu-xhci,id=xhci -monitor "unix:$VM_DIR/monitor.sock,server,nowait" \
     -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:${VM_SSH_PORT}-:22" \
     -display none -serial "file:$VM_DIR/console.log" \
     >>"$VM_DIR/qemu.log" 2>&1 &
@@ -142,6 +143,41 @@ vm_start() {
   kill -0 "$(cat "$VM_DIR/qemu.pid")" 2>/dev/null || { cat "$VM_DIR/qemu.log"; fail "QEMU exited"; }
   vm_wait_ssh 600
 }
+
+# vm_monitor <command>: runs a QEMU monitor (HMP) command and prints its output.
+vm_monitor() {
+  python3 - "$VM_DIR/monitor.sock" "$1" <<'PY'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX)
+s.connect(sys.argv[1])
+s.settimeout(2)
+def drain():
+    out = b""
+    try:
+        while True:
+            chunk = s.recv(4096)
+            if not chunk:
+                break
+            out += chunk
+            if out.endswith(b"(qemu) "):
+                break
+    except socket.timeout:
+        pass
+    return out
+drain()
+s.sendall(sys.argv[2].encode() + b"\n")
+time.sleep(0.5)
+print(drain().decode(errors="replace"))
+PY
+}
+
+# vm_usb_plug <id> <image>: plugs a raw image in as a USB drive (serial
+# HSI-<id>); vm_usb_unplug <id> pulls it out.
+vm_usb_plug() {
+  vm_monitor "drive_add 0 if=none,id=$1,format=raw,file=$2" >/dev/null
+  vm_monitor "device_add usb-storage,bus=xhci.0,drive=$1,id=dev-$1,serial=HSI-$1,removable=on" >/dev/null
+}
+vm_usb_unplug() { vm_monitor "device_del dev-$1" >/dev/null; }
 
 # Shuts the guest down and waits for QEMU to exit, so its disks can change.
 vm_poweroff() {

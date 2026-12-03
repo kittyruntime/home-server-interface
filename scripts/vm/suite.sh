@@ -646,6 +646,45 @@ quota_feature() {
   log "Quotas on, a limit set, read and enforced"
 }
 
+# usb_feature: a blank image plugged in as a USB key is announced, formatted
+# FAT, mounted in one click under /media/hsi and writable by an hsi-share
+# member, then ejected; with automount on it mounts by itself when plugged in
+# again, and pulled out without eject it is released.
+usb_feature() {
+  local dev drives
+  log "USB drives"
+  vm_apt_install dosfstools || fail "could not install dosfstools"
+  truncate -s 64M "$VM_DIR/usb.img"
+  vm_usb_plug usb1 "$VM_DIR/usb.img"
+  vm_until 30 "the USB key did not appear" 'lsblk -dnro SERIAL,TRAN | grep -q "^HSI-usb1 usb"'
+  dev=$(vm_ssh 'lsblk -dnro NAME,SERIAL | awk "\$2==\"HSI-usb1\" {print \$1}"')
+  [[ $dev =~ ^sd[a-z]+$ ]] || fail "the USB key is not a SCSI disk: '$dev'"
+  vm_ssh "mkfs.vfat -n HSIUSB /dev/$dev >/dev/null && udevadm settle"
+  drives=$(api_query storage.removable)
+  python3 -c 'import json,sys; d=json.loads(sys.argv[1]); k=[x for x in d["drives"] if x["name"]==sys.argv[2]]; assert k and k[0]["parts"] and k[0]["parts"][0]["fstype"]=="vfat" and k[0]["parts"][0]["label"]=="HSIUSB" and not d["automount"], d' "$drives" "$dev" \
+    || fail "the USB key is not listed: $drives"
+  vm_until 15 "no notification for the USB key" "curl -sk -H \"authorization: Bearer \$(cat /root/token)\" https://127.0.0.1:9001/trpc/notifications.list | grep -q 'USB drive'"
+  apply_plan removable.mount "{\"device\":\"$dev\"}" >/dev/null
+  vm_ssh 'findmnt -no FSTYPE,OPTIONS /media/hsi/HSIUSB | grep -q "^vfat .*gid=$(getent group hsi-share | cut -d: -f3)"' \
+    || fail "the USB key is not mounted on /media/hsi/HSIUSB for hsi-share: $(vm_ssh 'findmnt /media/hsi/HSIUSB')"
+  vm_ssh 'grep -q /media/hsi /etc/fstab' && fail "a USB key must not be written to fstab"
+  vm_ssh 'id usbtest >/dev/null 2>&1 || useradd -M -G hsi-share usbtest; runuser -u usbtest -- sh -c "echo hello > /media/hsi/HSIUSB/from-usbtest.txt"' \
+    || fail "an hsi-share member cannot write on the USB key"
+  apply_plan removable.eject "{\"disk\":\"$dev\"}" >/dev/null
+  vm_ssh "! findmnt /media/hsi/HSIUSB >/dev/null && test ! -e /media/hsi/HSIUSB && test ! -e /sys/block/$dev" \
+    || fail "the ejected USB key is still mounted or powered"
+  vm_usb_unplug usb1
+  log "USB key mounted, written and ejected"
+
+  api storage.removableSettings '{"automount":true}' >/dev/null
+  vm_usb_plug usb2 "$VM_DIR/usb.img"
+  vm_until 30 "the USB key was not mounted automatically" 'test -s /media/hsi/HSIUSB/from-usbtest.txt'
+  vm_usb_unplug usb2
+  vm_until 30 "the pulled USB key was not released" '! findmnt /media/hsi/HSIUSB && test ! -e /media/hsi/HSIUSB'
+  api storage.removableSettings '{"automount":false}' >/dev/null
+  log "USB key mounted automatically, released when pulled"
+}
+
 # firewall_feature: a client in a network namespace (veth 10.77.0.2) reaches a
 # test server on 8098 of this server; the firewall turned on refuses it, a
 # rule lets it in, rules not kept come back by themselves after the delay,
@@ -1418,6 +1457,7 @@ case "$scenario" in
     twofactor_feature
     push_feature
     firewall_feature
+    usb_feature
     files_feature
     smb_feature
     nfs_feature
