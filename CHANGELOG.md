@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Virtual machines: the ISO is chosen with a file picker instead of a typed
+  path, an ISO in a folder of the system disk (such as /mnt/isos) is accepted,
+  and a server with no data volume keeps VM disks on its system disk
+  (/var/lib/libvirt/images). Create no longer stays greyed out without a
+  reason: it says what is missing.
+
 ## [1.99.9] - 2026-12-03
 
 ### Added

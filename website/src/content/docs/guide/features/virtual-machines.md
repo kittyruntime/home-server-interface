@@ -27,15 +27,19 @@ Without them, the app says what is missing and offers nothing else.
 **New VM** (in the app's header) asks:
 
 - a **name**: letters, digits, dots, dashes and underscores;
-- the **ISO image** to install from: HSI lists the `.iso` files on the data
-  volumes (put one there with Files), or takes another path on the server;
+- the **ISO image** to install from: **Browse** opens the server's folders and
+  shows only `.iso` files; the images found on the data volumes and in `/mnt`,
+  `/srv`, `/media`, `/home` and `/var/lib/libvirt/images` are offered at once.
+  Put one there with Files. System folders (`/etc`, `/root`, `/usr`...) are
+  refused;
 - **Recent desktop OS**: UEFI with Secure Boot and a TPM 2.0, as recent desktop
   systems require. The VirtIO drivers ISO is attached as a second CD when it is
   at `/usr/share/virtio-win/virtio-win.iso`, for installers that need drivers
   to see the disk;
 - the **CPUs**, the **memory** and the **disk** size. The disk takes room only
-  as the VM writes: a `qcow2` file in a `vms` folder of the chosen volume, or a
-  sparse zvol on a ZFS volume;
+  as the VM writes: a `qcow2` file in a `vms` folder of the chosen volume, a
+  sparse zvol on a ZFS volume, or, on the **system disk**, a file in
+  `/var/lib/libvirt/images` (the choice on a server with no data volume);
 - the **network** (below).
 
 The review shows each step (networks, disk, definition) before anything is
