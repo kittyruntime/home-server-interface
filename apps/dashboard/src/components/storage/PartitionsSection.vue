@@ -18,6 +18,10 @@ import DeviceFormatWizard from './dialogs/DeviceFormatWizard.vue'
 import DeviceMountDialog from './dialogs/DeviceMountDialog.vue'
 import DeviceUnmountDialog from './dialogs/DeviceUnmountDialog.vue'
 import ConfirmDestroyDialog from './dialogs/ConfirmDestroyDialog.vue'
+import UsbDrivesCard from './UsbDrivesCard.vue'
+import { mountUsb, usbDiskOf, useUsbDrives } from '../../lib/usb'
+import { useToast } from '../../lib/toast'
+import { useAuth } from '../../lib/auth'
 
 // LVM > Partitions & formatting: the disks no array, volume group, pool or
 // the system uses, with the tools to partition, format, mount and unmount
@@ -25,6 +29,23 @@ import ConfirmDestroyDialog from './dialogs/ConfirmDestroyDialog.vue'
 const emit = defineEmits<{ navigate: [target: 'pools' | StorageLocation] }>()
 const { t } = useI18n()
 const { loading, error, devices, lvmLVs, refresh } = useStorageData()
+const usb = useUsbDrives()
+const { isAdmin } = useAuth()
+const toast = useToast()
+function usbChanged() { void usb.refresh(); void refresh() }
+
+// A filesystem on a USB drive mounts in one click under /media/hsi, never
+// through the volume dialog (fstab, /mnt).
+async function mountDevice(dev: BlockDev) {
+  if (!usbDiskOf(usb.drives.value, dev.name)) { openMount(dev); return }
+  try {
+    const path = await mountUsb(dev.name)
+    toast.success(t('usb.mounted', { name: dev.name, path }))
+  } catch (e: unknown) {
+    toast.error((e as { message?: string })?.message || t('usb.failed'))
+  }
+  usbChanged()
+}
 
 const smartCache = sharedSmart
 const smartOpen  = ref<Set<string>>(new Set())
@@ -131,6 +152,8 @@ function openUmount(dev: BlockDev) { umountDlg.value?.open(dev) }
       </Button>
     </div>
 
+    <UsbDrivesCard v-if="usb.loaded.value && (usb.drives.value.length || isAdmin)" :drives="usb.drives.value" :automount="usb.automount.value" @changed="usbChanged" />
+
     <LoadingState v-if="loading && !devices.length" variant="block" />
     <Alert variant="destructive" v-else-if="error" class="mt-4"><AlertDescription>{{ error }}</AlertDescription></Alert>
     <Card v-else-if="!disks.length" class="block gap-0 py-0 px-4 py-8 text-center text-sm text-base-content/70">
@@ -140,7 +163,7 @@ function openUmount(dev: BlockDev) { umountDlg.value?.open(dev) }
       <DiskCard v-for="d in disks" :key="d.name" :disk="d" :smart="smartCache[d.name]" :smart-open="smartOpen.has(d.name)"
         :devices="devices" :lvs="lvmLVs"
         @navigate="s => emit('navigate', s)" @toggle-smart="toggleSmart(d.name)"
-        @format="openFormat" @mount="openMount" @umount="openUmount"
+        @format="openFormat" @mount="mountDevice" @umount="openUmount"
         @part-init="dd => partInitDlg = { disk: dd, busy: false, err: '' }"
         @part-create="dd => partCreateDlg = { disk: dd, busy: false, err: '' }"
         @part-delete="(dd, p) => partDeleteDlg = { disk: dd, part: p, busy: false, err: '' }" />

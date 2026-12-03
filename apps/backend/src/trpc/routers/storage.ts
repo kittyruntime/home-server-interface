@@ -256,6 +256,8 @@ const PLAN_INPUTS = {
   'volume.unlock': z.object({ mountpoint: zLuksMount, passphrase: zLuksPassphrase, keep: z.boolean().default(false) }),
   'volume.lock': z.object({ mountpoint: zLuksMount }),
   'volume.forgetKey': z.object({ mountpoint: zLuksMount }),
+  'removable.mount': z.object({ device: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/, 'Invalid device') }),
+  'removable.eject': z.object({ disk: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/, 'Invalid disk') }),
   // Quotas per account on an ext4/XFS volume (remounted once to turn them on).
   'volume.quota.enable': z.object({ mountpoint: zVolumeMount }),
   'volume.userquota': z.object({ mountpoint: zVolumeMount, user: z.string().regex(/^[a-z_][a-z0-9_-]{0,31}$/), bytes: z.number().int().min(0) }),
@@ -496,6 +498,11 @@ function removeDeps(ctx: Context, timeout: number): VolumeRemoveDeps {
   }
 }
 
+type UsbDrive = {
+  name: string; path: string; model: string; serial: string; size: number
+  parts: Array<{ name: string; path: string; fstype: string; label: string; uuid: string; size: number; mountpoint: string }>
+}
+
 export const storageRouter = router({
   // Operation plans (#36): preview what a storage operation will do, then
   // apply exactly that plan. Mutations, so inputs never travel in URLs.
@@ -591,6 +598,12 @@ export const storageRouter = router({
         return { serial: input.serial, label }
       }),
   }),
+
+  // USB drives plugged into the server, and whether they mount on their own.
+  removable: storageProcedure.query(async () => requestSync<{ automount: boolean; root: string; drives: UsbDrive[] }>('root.removable.list', {}, 15_000)),
+  removableSettings: adminProcedure
+    .input(z.object({ automount: z.boolean() }))
+    .mutation(async ({ input }) => requestSync<{ automount: boolean }>('root.removable.settings', input, 15_000)),
 
   // Missing volume guard (#3): state of each HSI volume and its hold.
   volumes: router({

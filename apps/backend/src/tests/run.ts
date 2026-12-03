@@ -1386,7 +1386,7 @@ await testVolumeGuard()
 const sp = await import('../services/storage-plan')
 
 async function testStoragePlanAudit() {
-  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 75 && sp.PLAN_OPS.includes('firewall.apply') && sp.PLAN_OPS.includes('volume.userquota') && sp.PLAN_OPS.includes('volume.unlock') && sp.PLAN_OPS.includes('zfs.key.load') && sp.PLAN_OPS.includes('zfs.userquota') && sp.PLAN_OPS.includes('disk.spindown') && sp.PLAN_OPS.includes('zfs.replication.save') && sp.PLAN_OPS.includes('mount.remote.remove') && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
+  assert.ok(sp.PLAN_OPS.includes('format') && sp.PLAN_OPS.includes('raid.stop') && sp.PLAN_OPS.includes('storage.reapply') && sp.PLAN_OPS.includes('storage.accept') && sp.PLAN_OPS.includes('system.identity') && sp.PLAN_OPS.includes('network.ipv4') && sp.PLAN_OPS.length === 77 && sp.PLAN_OPS.includes('firewall.apply') && sp.PLAN_OPS.includes('volume.userquota') && sp.PLAN_OPS.includes('volume.unlock') && sp.PLAN_OPS.includes('zfs.key.load') && sp.PLAN_OPS.includes('zfs.userquota') && sp.PLAN_OPS.includes('disk.spindown') && sp.PLAN_OPS.includes('zfs.replication.save') && sp.PLAN_OPS.includes('mount.remote.remove') && sp.PLAN_OPS.includes('zfs.zvol.destroy') && sp.PLAN_OPS.includes('lvm.snapshot.rollback'))
   const meta = sp.planAuditMeta('format',
     [{ kind: 'run', target: '/dev/sdb1', summary: 'Create ext4', command: ['mkfs.ext4', '-F', '/dev/sdb1'], destructive: true },
       { kind: 'update', target: '/etc/mdadm/mdadm.conf', summary: 'Add ARRAY', diff: '+ARRAY' }],
@@ -5164,3 +5164,24 @@ async function testZfsDestroyBlocker() {
   assert.equal(zfsDestroyBlocker([], 'zfs.dataset.destroy', { name: 'tank/x' }, ds, [{ what: 'Place Top', path: '/srv/tank/y' }]), null, 'a Place outside the dataset')
 }
 await testZfsDestroyBlocker()
+
+async function testRemovableEvents() {
+  const re = await import('../services/removable-events')
+  const at = new Date('2026-12-03T10:00:00Z')
+  const added = re.removableNotice('events.removable.added', { drive: 'sdb', model: 'DataTraveler 3.0', labels: ['KINGSTON'] }, at)
+  assert.equal(added?.type, 'device.attached')
+  assert.equal(added?.severity, 'info')
+  assert.equal(added?.source, 'storage.usb')
+  assert.equal(added?.target, 'sdb')
+  assert.equal(added?.message, 'USB drive KINGSTON plugged in')
+  assert.equal(added?.time, at.toISOString())
+  assert.equal(re.removableNotice('events.removable.mounted', { drive: 'sdb', model: 'X', labels: [], mountpoints: ['/media/hsi/sdb1'] }, at)?.message,
+    'USB drive X mounted on /media/hsi/sdb1')
+  assert.equal(re.removableNotice('events.removable.removed', { drive: 'sdb', model: '', labels: [] }, at)?.message, 'USB drive sdb unplugged')
+  assert.equal(re.removableNotice('events.removable.other', { drive: 'sdb', model: '', labels: [] }, at), null)
+  assert.equal(re.removableNotice('events.removable.added', { nope: 1 }, at), null, 'a malformed event is dropped')
+
+  const sp = await import('../services/storage-plan')
+  for (const op of ['removable.mount', 'removable.eject']) assert.ok((sp.PLAN_OPS as readonly string[]).includes(op), op)
+}
+await testRemovableEvents()
