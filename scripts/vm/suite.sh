@@ -1375,7 +1375,7 @@ plan_refused() {
 }
 
 vms_scenario() {
-  local list nic iface reply checkpoint
+  local list iface reply checkpoint out
   log "Virtual machines"
   vm_ssh 'test -e /dev/kvm' || fail "no /dev/kvm in the test VM: nested virtualization is off on this runner"
   list=$(api_query vm.list)
@@ -1386,7 +1386,8 @@ vms_scenario() {
   # firmware, which is enough to run and show a screen).
   vm_ssh 'mkfs.ext4 -q -F /dev/disk/by-id/virtio-HSI-DATA-1 && mkdir -p /srv/vmdata && mount /dev/disk/by-id/virtio-HSI-DATA-1 /srv/vmdata && mkdir -p /srv/vmdata/iso && head -c 4194304 /dev/zero > /srv/vmdata/iso/tiny.iso' \
     || fail "could not prepare /srv/vmdata"
-  api_query vm.isos | grep -q '/srv/vmdata/iso/tiny.iso' || fail "the ISO on the data volume is not listed"
+  out=$(api_query vm.isos)
+  grep -q '/srv/vmdata/iso/tiny.iso' <<<"$out" || fail "the ISO on the data volume is not listed: $out"
   plan_refused vm.create '{"name":"bad","iso":"/etc/hostname","cpus":1,"memoryMiB":512,"diskGiB":1,"mountPoint":"/srv/vmdata","network":"nat"}' "iso"
 
   apply_plan vm.create '{"name":"alpha","iso":"/srv/vmdata/iso/tiny.iso","cpus":1,"memoryMiB":512,"diskGiB":2,"mountPoint":"/srv/vmdata","network":"nat","internal":true}' >/dev/null
@@ -1399,7 +1400,8 @@ vms_scenario() {
   apply_plan vm.start '{"name":"alpha"}' >/dev/null
   apply_plan vm.start '{"name":"beta"}' >/dev/null
   [[ $(vm_state alpha) == running && $(vm_state beta) == running ]] || fail "the VMs do not run: $(api_query vm.list)"
-  vm_ssh 'virsh -c qemu:///system domiflist alpha; virsh -c qemu:///system domiflist beta' | grep -c hsi-internal | grep -q 2 || fail "the VMs are not both on hsi-internal"
+  out=$(vm_ssh 'virsh -c qemu:///system domiflist alpha; virsh -c qemu:///system domiflist beta')
+  [[ $(grep -c hsi-internal <<<"$out") == 2 ]] || fail "the VMs are not both on hsi-internal: $out"
   plan_refused vm.remove '{"name":"alpha","deleteDisk":false}' "shut it down first"
 
   # The screen: a ticket, then the WebSocket relays the VNC banner.
@@ -1424,14 +1426,18 @@ while len(rest) < 14:
 print(rest[2:14].decode(errors="replace"))
 PY
   vm_put "$VM_DIR/ws.py" /root/ws.py
-  vm_ssh "python3 /root/ws.py '$reply'" | grep -q 'RFB 003.00' || fail "the screen relay did not bring the VNC banner"
-  vm_ssh "python3 /root/ws.py '$reply'" 2>&1 | grep -q 'RFB' && fail "a screen ticket worked twice"
+  out=$(vm_ssh "python3 /root/ws.py '$reply'")
+  grep -q 'RFB 003.00' <<<"$out" || fail "the screen relay did not bring the VNC banner: $out"
+  out=$(vm_ssh "python3 /root/ws.py '$reply'" 2>&1 || true)
+  grep -q 'RFB' <<<"$out" && fail "a screen ticket worked twice"
   log "Screen relayed through the WebSocket; a ticket works once"
 
   apply_plan vm.autostart '{"name":"beta","on":true}' >/dev/null
-  vm_ssh 'virsh -c qemu:///system dominfo beta' | grep -q 'Autostart: *enable' || fail "beta does not start with the server"
+  out=$(vm_ssh 'virsh -c qemu:///system dominfo beta')
+  grep -q 'Autostart: *enable' <<<"$out" || fail "beta does not start with the server: $out"
   apply_plan vm.network '{"name":"alpha","internal":false}' >/dev/null
-  vm_ssh 'virsh -c qemu:///system domiflist alpha' | grep -q hsi-internal && fail "alpha is still on the internal network"
+  out=$(vm_ssh 'virsh -c qemu:///system domiflist alpha')
+  grep -q hsi-internal <<<"$out" && fail "alpha is still on the internal network: $out"
   apply_plan vm.destroy '{"name":"alpha"}' >/dev/null
   apply_plan vm.destroy '{"name":"beta"}' >/dev/null
   [[ $(vm_state alpha) == "shut off" ]] || fail "alpha is not off"
@@ -1447,12 +1453,14 @@ PY
     || fail "HSI cannot make the bridge: $list"
   apply_plan network.bridge "{\"device\":\"$iface\"}" >/dev/null
   sleep 5
-  vm_ssh 'ip -4 -o addr show br0' | grep -q '10.0.2.15/' || fail "br0 does not hold the address"
+  out=$(vm_ssh 'ip -4 -o addr show br0' || true)
+  grep -q '10.0.2.15/' <<<"$out" || fail "br0 does not hold the address: $out"
   log "br0 made, not confirmed: waiting for NetworkManager to take it back"
   sleep 130
   vm_wait_ssh 300
   vm_ssh 'test -e /sys/class/net/br0' && fail "br0 is still there after the timeout"
-  vm_ssh "ip -4 -o addr show $iface" | grep -q '10.0.2.15/' || fail "$iface did not get its address back"
+  out=$(vm_ssh "ip -4 -o addr show $iface" || true)
+  grep -q '10.0.2.15/' <<<"$out" || fail "$iface did not get its address back: $out"
   reply=$(apply_plan network.bridge "{\"device\":\"$iface\"}")
   checkpoint=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["checkpoint"])' "$reply")
   api network.confirm "{\"checkpoint\":\"$checkpoint\"}" >/dev/null
