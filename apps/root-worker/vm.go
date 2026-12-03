@@ -392,10 +392,12 @@ func watchVMs(every time.Duration) {
 	}
 }
 
-// Filesystems a data volume (or a USB drive, a remote share) can be.
+// Filesystems a data volume (or a USB drive) can be. Remote shares are left
+// out: a share that hangs would hang the listing (its ISO can still be given
+// by path).
 var vmISOFsTypes = map[string]bool{
 	"ext2": true, "ext3": true, "ext4": true, "xfs": true, "btrfs": true, "zfs": true,
-	"vfat": true, "exfat": true, "ntfs": true, "ntfs3": true, "fuseblk": true, "nfs": true, "nfs4": true, "cifs": true,
+	"vfat": true, "exfat": true, "ntfs": true, "ntfs3": true, "fuseblk": true,
 }
 
 // vmISORoots: the mount points ISO images are looked for under, data

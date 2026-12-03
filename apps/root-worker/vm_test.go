@@ -137,7 +137,7 @@ func TestVMTick(t *testing.T) {
 }
 
 func TestVMISORoots(t *testing.T) {
-	mounts := "/dev/vda1 / ext4 rw 0 0\nproc /proc proc rw 0 0\n/dev/sdb1 /srv/data ext4 rw 0 0\ntank/media /srv/media zfs rw 0 0\n/dev/sdc1 /media/hsi/KEY vfat rw 0 0\ntmpfs /run tmpfs rw 0 0\n/dev/vda2 /boot ext4 rw 0 0\n"
+	mounts := "/dev/vda1 / ext4 rw 0 0\nnas:/isos /mnt/nas nfs4 rw 0 0\n//nas/iso /mnt/smb cifs rw 0 0\nproc /proc proc rw 0 0\n/dev/sdb1 /srv/data ext4 rw 0 0\ntank/media /srv/media zfs rw 0 0\n/dev/sdc1 /media/hsi/KEY vfat rw 0 0\ntmpfs /run tmpfs rw 0 0\n/dev/vda2 /boot ext4 rw 0 0\n"
 	if got := vmISORoots(mounts); !reflect.DeepEqual(got, []string{"/srv/data", "/srv/media", "/media/hsi/KEY"}) {
 		t.Errorf("roots = %q", got)
 	}

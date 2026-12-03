@@ -209,3 +209,35 @@ func TestVMISOProblem(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanVMRemoveDeletesOnlyItsOwnDisks(t *testing.T) {
+	x := `<domain><devices>
+  <disk type='file' device='disk'><source file='/srv/data/vms/apps.qcow2'/></disk>
+  <disk type='block' device='disk'><source dev='/dev/zvol/tank/media/photos-vol'/></disk>
+  <disk type='block' device='disk'><source dev='/dev/sdb'/></disk>
+  <disk type='file' device='disk'><source file='/srv/data/other/apps.qcow2'/></disk>
+</devices></domain>`
+	withVMHost(t, &vmHost{domains: map[string]string{"apps": "shut off"}, xml: map[string]string{"apps": x}})
+	p, fe := planVMRemove([]byte(`{"name":"apps","deleteDisk":true}`))
+	if fe != nil {
+		t.Fatal(fe.Message)
+	}
+	got := stepLines(p)
+	if !strings.Contains(got, "rm -f /srv/data/vms/apps.qcow2") {
+		t.Errorf("its own disk is not deleted:\n%s", got)
+	}
+	for _, kept := range []string{"photos-vol", "/dev/sdb", "/srv/data/other/apps.qcow2"} {
+		if strings.Contains(got, kept) {
+			t.Errorf("a disk HSI did not make is deleted (%s):\n%s", kept, got)
+		}
+	}
+	kept := 0
+	for _, st := range p.Steps {
+		if st.Kind == "info" {
+			kept++
+		}
+	}
+	if kept != 3 {
+		t.Errorf("the kept disks are not said: %d info steps", kept)
+	}
+}

@@ -233,6 +233,15 @@ func vmDomain(name string) (vmInfo, bool) {
 	return parseDomainXML(x), true
 }
 
+// vmOwnDisk: a disk HSI created for this VM, <volume>/vms/<name>.qcow2 or a
+// zvol <dataset>/vms-<name>. Only those are deleted with the VM.
+func vmOwnDisk(name, path string) bool {
+	if zvol, ok := strings.CutPrefix(path, "/dev/zvol/"); ok {
+		return filepath.Base(zvol) == "vms-"+name
+	}
+	return filepath.Base(path) == name+".qcow2" && filepath.Base(filepath.Dir(path)) == "vms"
+}
+
 func planVMRemove(raw json.RawMessage) (*opPlan, *fsError) {
 	var in struct {
 		Name       string `json:"name"`
@@ -255,6 +264,11 @@ func planVMRemove(raw json.RawMessage) (*opPlan, *fsError) {
 	if in.DeleteDisk {
 		for _, disk := range d.Disks {
 			if disk.Device != "disk" || disk.Path == "" {
+				continue
+			}
+			if !vmOwnDisk(in.Name, disk.Path) {
+				// Attached by hand (virsh edit): never HSI's to delete.
+				steps = append(steps, planStep{Kind: "info", Target: disk.Path, Summary: "Keep " + disk.Path + ": HSI did not create it"})
 				continue
 			}
 			var s planStep
