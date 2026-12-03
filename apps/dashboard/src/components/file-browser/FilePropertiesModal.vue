@@ -21,7 +21,9 @@ const { t, locale } = useI18n()
 type Entry = { name: string; path: string; type: 'file' | 'dir'; size: number | null; mtime: string }
 type Place = { id: string; name: string; path: string; icon?: string | null }
 
-const props = defineProps<{ entry?: Entry; place?: Place }>()
+const props = defineProps<{ entry?: Entry; place?: Place
+  /** Files here have owners and modes (not on a FAT, exFAT or NTFS drive). */
+  permissions?: boolean }>()
 const emit  = defineEmits<{ close: []; openPermissions: [path: string] }>()
 
 const { isAdmin } = useAuth()
@@ -224,7 +226,7 @@ onMounted(async () => {
             class="h-auto p-0 text-primary"
           >{{ t('ui.files.FilePropertiesModal.manageAccess') }}</Button>
           <Button variant="link"
-            v-else-if="isAdmin && !isPlace"
+            v-else-if="isAdmin && !isPlace && permissions !== false"
             @click="emit('openPermissions', targetPath)"
             class="h-auto p-0 text-primary"
           >{{ t('ui.files.FilePropertiesModal.edit') }}</Button>

@@ -232,7 +232,7 @@ const luks = computed(() => {
         </ul>
         <DescriptionCard v-if="volume.mountPoint" :mount-point="volume.mountPoint" @changed="afterChange" />
 
-        <ZfsSpaceCard v-if="volume.engine === 'zfs' && volume.device" :dataset="volume.device" />
+        <ZfsSpaceCard v-if="volume.engine === 'zfs' && volume.device" :dataset="volume.device" @open-snapshots="emit('navigate', 'snapshots')" />
 
         <div>
           <h3 class="eyebrow mb-2">{{ t('ui.storage.VolumePage.usedBy') }}</h3>

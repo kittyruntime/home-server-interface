@@ -316,3 +316,49 @@ func TestPlanRemovableMountCreatesTheShareGroup(t *testing.T) {
 		t.Fatalf("ran %q", got)
 	}
 }
+
+func TestUsbUnsupported(t *testing.T) {
+	for _, c := range []struct {
+		fs            string
+		ntfs3, ntfs3g bool
+		want          string
+	}{
+		{"vfat", false, false, ""}, {"exfat", false, false, ""}, {"ext4", false, false, ""}, {"btrfs", false, false, ""},
+		{"iso9660", false, false, ""}, {"swap", false, false, "fstype"}, {"apfs", false, false, "fstype"},
+		{"ntfs", false, false, "ntfs-driver"}, {"ntfs", true, false, ""}, {"ntfs", false, true, ""},
+	} {
+		if got := usbUnsupported(c.fs, c.ntfs3, c.ntfs3g); got != c.want {
+			t.Errorf("%s ntfs3=%v ntfs-3g=%v: %q, want %q", c.fs, c.ntfs3, c.ntfs3g, got, c.want)
+		}
+	}
+}
+
+const usbLsblkOdd = `{"blockdevices":[
+ {"name":"sdf","size":32000000000,"type":"disk","fstype":null,"mountpoint":null,"model":"Odd","serial":"O","label":null,"uuid":null,"rm":true,"tran":"usb",
+  "children":[{"name":"sdf1","size":1000000000,"type":"part","fstype":"swap","mountpoint":null,"model":null,"serial":null,"label":null,"uuid":"s1","rm":true,"tran":null},
+   {"name":"sdf2","size":31000000000,"type":"part","fstype":"ntfs","mountpoint":null,"model":null,"serial":null,"label":"DATA","uuid":"n1","rm":true,"tran":null}]}
+]}`
+
+func TestCurrentUsbDrivesSaysWhatCannotMount(t *testing.T) {
+	withUsbHost(t, &usbHost{lsblk: usbLsblkOdd})
+	hostHasNtfs3 = func() bool { return false }
+	old := hostHasNtfs3g
+	t.Cleanup(func() { hostHasNtfs3g = old })
+	hostHasNtfs3g = func() bool { return false }
+	drives, fe := currentUsbDrives()
+	if fe != nil || len(drives) != 1 || len(drives[0].Parts) != 2 {
+		t.Fatalf("drives = %+v %v", drives, fe)
+	}
+	if drives[0].Parts[0].Unsupported != "fstype" || drives[0].Parts[1].Unsupported != "ntfs-driver" {
+		t.Errorf("parts = %+v", drives[0].Parts)
+	}
+	for _, dev := range []string{"sdf1", "sdf2"} {
+		if _, fe := planRemovableMount([]byte(`{"device":"` + dev + `"}`)); fe == nil || fe.Code != "ENOTSUP" {
+			t.Errorf("%s: got %+v, want ENOTSUP", dev, fe)
+		}
+	}
+	hostHasNtfs3g = func() bool { return true }
+	if _, fe := planRemovableMount([]byte(`{"device":"sdf2"}`)); fe != nil {
+		t.Errorf("ntfs with ntfs-3g mounts: %v", fe.Message)
+	}
+}

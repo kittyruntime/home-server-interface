@@ -19,7 +19,7 @@ import DeviceMountDialog from './dialogs/DeviceMountDialog.vue'
 import DeviceUnmountDialog from './dialogs/DeviceUnmountDialog.vue'
 import ConfirmDestroyDialog from './dialogs/ConfirmDestroyDialog.vue'
 import UsbDrivesCard from './UsbDrivesCard.vue'
-import { mountUsb, usbDiskOf, useUsbDrives } from '../../lib/usb'
+import { mountUsb, unmountUsb, usbDiskOf, useUsbDrives } from '../../lib/usb'
 import { useToast } from '../../lib/toast'
 import { useAuth } from '../../lib/auth'
 
@@ -36,11 +36,26 @@ function usbChanged() { void usb.refresh(); void refresh() }
 
 // A filesystem on a USB drive mounts in one click under /media/hsi, never
 // through the volume dialog (fstab, /mnt).
+const usbLabel = (dev: BlockDev) => usb.drives.value.flatMap(d => d.parts).find(p => p.name === dev.name)?.label || dev.name
 async function mountDevice(dev: BlockDev) {
   if (!usbDiskOf(usb.drives.value, dev.name)) { openMount(dev); return }
   try {
     const path = await mountUsb(dev.name)
-    toast.success(t('usb.mounted', { name: dev.name, path }))
+    toast.success(t('usb.mounted', { name: usbLabel(dev), path }))
+  } catch (e: unknown) {
+    toast.error((e as { message?: string })?.message || t('usb.failed'))
+  }
+  usbChanged()
+}
+
+// One HSI mounted there unmounts in one click too: it has no fstab entry to
+// offer removing.
+const usbRoot = (path?: string | null) => !!path && (path === usb.root.value || path.startsWith(usb.root.value + '/'))
+async function unmountDevice(dev: BlockDev) {
+  if (!usbDiskOf(usb.drives.value, dev.name) || !usbRoot(dev.mountpoint)) { openUmount(dev); return }
+  try {
+    await unmountUsb(dev.mountpoint!)
+    toast.success(t('usb.unmounted', { name: usbLabel(dev) }))
   } catch (e: unknown) {
     toast.error((e as { message?: string })?.message || t('usb.failed'))
   }
@@ -152,7 +167,7 @@ function openUmount(dev: BlockDev) { umountDlg.value?.open(dev) }
       </Button>
     </div>
 
-    <UsbDrivesCard v-if="usb.loaded.value && (usb.drives.value.length || isAdmin)" :drives="usb.drives.value" :automount="usb.automount.value" @changed="usbChanged" />
+    <UsbDrivesCard v-if="usb.available.value && (usb.drives.value.length || isAdmin)" :drives="usb.drives.value" :automount="usb.automount.value" :root="usb.root.value" @changed="usbChanged" />
 
     <LoadingState v-if="loading && !devices.length" variant="block" />
     <Alert variant="destructive" v-else-if="error" class="mt-4"><AlertDescription>{{ error }}</AlertDescription></Alert>
@@ -163,7 +178,7 @@ function openUmount(dev: BlockDev) { umountDlg.value?.open(dev) }
       <DiskCard v-for="d in disks" :key="d.name" :disk="d" :smart="smartCache[d.name]" :smart-open="smartOpen.has(d.name)"
         :devices="devices" :lvs="lvmLVs"
         @navigate="s => emit('navigate', s)" @toggle-smart="toggleSmart(d.name)"
-        @format="openFormat" @mount="mountDevice" @umount="openUmount"
+        @format="openFormat" @mount="mountDevice" @umount="unmountDevice"
         @part-init="dd => partInitDlg = { disk: dd, busy: false, err: '' }"
         @part-create="dd => partCreateDlg = { disk: dd, busy: false, err: '' }"
         @part-delete="(dd, p) => partDeleteDlg = { disk: dd, part: p, busy: false, err: '' }" />

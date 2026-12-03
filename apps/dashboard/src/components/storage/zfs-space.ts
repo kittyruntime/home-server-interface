@@ -14,6 +14,9 @@ export function spaceBreakdown(space: ZfsSpace | undefined): { total: number; pa
   if (!space) return null
   const total = ORDER.reduce((n, k) => n + Math.max(0, space[k]), 0)
   if (total <= 0) return null
-  const parts = ORDER.filter(k => space[k] > 0).map(key => ({ key, bytes: space[key], pct: Math.round((space[key] / total) * 100) }))
+  const keys = ORDER.filter(k => space[k] > 0)
+  // A part beside others never reads 100% (0 reads "under 1%").
+  const top = keys.length > 1 ? 99 : 100
+  const parts = keys.map(key => ({ key, bytes: space[key], pct: Math.min(top, Math.round((space[key] / total) * 100)) }))
   return { total, parts }
 }

@@ -31,6 +31,8 @@ const props = defineProps<{
   clipboard: { paths: readonly string[]; mode: 'copy' | 'cut' } | null
   viewMode: 'list' | 'grid'
   sidebarOpen: boolean
+  /** Files here have owners and modes (not on a FAT, exFAT or NTFS drive). */
+  permissions?: boolean
 }>()
 
 // A file is shown (its preview), a folder is opened.
@@ -169,7 +171,7 @@ async function openSearch() {
           <Button variant="ghost" size="icon-sm" @click="emit('delete')" :tooltip="`${toTrash ? t('files.trash.moveToTrash') : t('ui.files.FileToolbar.delete')} (Del)`" :aria-label="toTrash ? t('files.trash.moveToTrash') : t('ui.files.FileToolbar.deleteSelection')" aria-keyshortcuts="Delete" class="text-base-content/70 hover:text-error hover:bg-error/10">
             <Trash2Icon class="w-4 h-4" aria-hidden="true" />
           </Button>
-          <Button variant="ghost" size="icon-sm" v-if="selectedCount === 1" @click="emit('openPermissions')" :tooltip="t('ui.files.FileToolbar.permissions')" :aria-label="t('ui.files.FileToolbar.editPermissions')" class="text-base-content/70">
+          <Button variant="ghost" size="icon-sm" v-if="selectedCount === 1 && permissions !== false" @click="emit('openPermissions')" :tooltip="t('ui.files.FileToolbar.permissions')" :aria-label="t('ui.files.FileToolbar.editPermissions')" class="text-base-content/70">
             <KeyRoundIcon class="w-4 h-4" aria-hidden="true" />
           </Button>
           <Separator orientation="vertical" class="data-[orientation=vertical]:h-3.5 mx-0.5 shrink-0" />

@@ -22,3 +22,8 @@ test('spaceBreakdown has nothing to show for an older worker or an empty dataset
   assert.equal(spaceBreakdown(undefined), null)
   assert.equal(spaceBreakdown({ dataset: 0, snapshots: 0, children: 0, refReservation: 0 }), null)
 })
+
+test('spaceBreakdown never shows 100% beside another part', () => {
+  const b = spaceBreakdown({ dataset: 2 * 1024 * GiB, snapshots: 3 * GiB, children: 0, refReservation: 0 })
+  assert.deepEqual(b?.parts.map(p => p.pct), [99, 0])
+})

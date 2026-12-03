@@ -8,6 +8,8 @@ import { formatBytes } from '../../lib/file-details'
 // disk the current folder lives on; on a ZFS dataset where the account has
 // its own quota, that quota instead.
 const props = defineProps<{ path: string | null; items: number; selected: number }>()
+// The filesystem type of the folder, for the actions that depend on it.
+const emit = defineEmits<{ fsType: [type: string | undefined] }>()
 const { t } = useI18n()
 
 type Usage = { total: number; free: number; fsType?: string; mountPoint?: string; source?: string }
@@ -18,15 +20,16 @@ let seq = 0
 
 watch(() => props.path, async path => {
   const mine = ++seq
-  if (!path) { usage.value = null; return }
+  if (!path) { usage.value = null; emit('fsType', undefined); return }
   try {
     const [u, q] = await Promise.all([trpc.fs.diskUsage.query({ path }), trpc.fs.quota.query({ path }).catch(() => null)])
     if (mine === seq) {
       usage.value = u
+      emit('fsType', u.fsType)
       quota.value = q?.userQuota ? { used: q.userUsed ?? 0, limit: q.userQuota } : null
     }
   } catch {
-    if (mine === seq) { usage.value = null; quota.value = null }
+    if (mine === seq) { usage.value = null; quota.value = null; emit('fsType', undefined) }
   }
 }, { immediate: true })
 

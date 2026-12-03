@@ -500,7 +500,8 @@ function removeDeps(ctx: Context, timeout: number): VolumeRemoveDeps {
 
 type UsbDrive = {
   name: string; path: string; model: string; serial: string; size: number
-  parts: Array<{ name: string; path: string; fstype: string; label: string; uuid: string; size: number; mountpoint: string }>
+  /** unsupported: why HSI cannot mount it (absent from older workers). */
+  parts: Array<{ name: string; path: string; fstype: string; label: string; uuid: string; size: number; mountpoint: string; unsupported?: 'fstype' | 'ntfs-driver' }>
 }
 
 export const storageRouter = router({

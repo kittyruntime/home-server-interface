@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { ArrowDownIcon, ArrowUpIcon, BookmarkIcon, EjectIcon, UsbIcon, EllipsisIcon, InfoIcon, PencilIcon, SettingsIcon, Trash2Icon, XIcon } from '@lucide/vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { bookmarkLabel, type Bookmark } from '../../lib/bookmarks'
+import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import { fileDrag, isInternalDrag, endFileDrag, useFolderDrop, type DropAction } from '../../lib/file-drag'
 import PlaceIcon from '../PlaceIcon.vue'
 import {
@@ -35,6 +36,8 @@ const props = defineProps<{
   trashActive?: boolean
   /** Filesystems of USB drives mounted under /media/hsi (admins). */
   usbDrives?: Array<{ disk: string; name: string; path: string }>
+  /** The drive being ejected. */
+  usbEjecting?: string
 }>()
 
 // On a bookmarked folder the bookmark is the highlighted entry, not its place.
@@ -154,8 +157,10 @@ function onBookmarkZoneDrop(e: DragEvent) {
                   <UsbIcon class="size-4 opacity-70" aria-hidden="true" />
                   <span>{{ u.name }}</span>
                 </SidebarMenuButton>
-                <SidebarMenuAction :aria-label="t('usb.ejectAria', { name: u.name })" :title="t('usb.eject')" @click.stop="emit('ejectUsb', u.disk)">
-                  <EjectIcon aria-hidden="true" />
+                <SidebarMenuAction :aria-label="t('usb.ejectAria', { name: u.name })" :title="t('usb.eject')" :disabled="!!usbEjecting"
+                  :class="usbEjecting === u.disk ? 'opacity-100' : ''" @click.stop="emit('ejectUsb', u.disk)">
+                  <LoadingSpinner v-if="usbEjecting === u.disk" />
+                  <EjectIcon v-else aria-hidden="true" />
                 </SidebarMenuAction>
               </SidebarMenuItem>
             </SidebarMenu>
