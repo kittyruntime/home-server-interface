@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its own data, what its snapshots still hold, its child datasets and its
   reservation, with the available space and the quota beside it.
 
+### Changed
+
+- One header row instead of two: the dashboard's boards are its header (no
+  app title above them), and the Files window on the desktop has no title bar:
+  its toolbar carries the window controls and moves the window.
+
 ## [1.99.7] - 2026-12-03
 
 ### Added
