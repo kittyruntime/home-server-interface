@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -96,5 +97,169 @@ func TestRemovableSettingsRoundTripAndDefault(t *testing.T) {
 	}
 	if s := loadRemovableSettings(); !s.Automount {
 		t.Fatal("automount not kept")
+	}
+}
+
+// usbHost swaps the host reads the USB plans and the watcher use.
+type usbHost struct {
+	lsblk   string
+	mounts  string
+	exists  map[string]bool
+	ran     [][]string
+	events  []string
+	removed []string
+}
+
+func withUsbHost(t *testing.T, h *usbHost) {
+	t.Helper()
+	oldL, oldM, oldE, oldR, oldS, oldMem, oldP, oldN, oldG, oldRm, oldW := hostUsbLsblk, hostProcMounts, hostExists, runArgv, hostSystemDevs, hostMemberOf, removablePublish, hostHasNtfs3, hostLookupGroup, hostRemoveDir, hostWriteSys
+	t.Cleanup(func() {
+		hostUsbLsblk, hostProcMounts, hostExists, runArgv, hostSystemDevs, hostMemberOf, removablePublish, hostHasNtfs3, hostLookupGroup, hostRemoveDir, hostWriteSys = oldL, oldM, oldE, oldR, oldS, oldMem, oldP, oldN, oldG, oldRm, oldW
+	})
+	hostUsbLsblk = func() ([]byte, error) { return []byte(h.lsblk), nil }
+	hostProcMounts = func() string { return h.mounts }
+	hostExists = func(p string) bool { return h.exists[p] }
+	runArgv = func(argv []string) ([]byte, error) { h.ran = append(h.ran, argv); return nil, nil }
+	hostSystemDevs = func() map[string]bool { return map[string]bool{"sdd": true, "sdd1": true} }
+	hostMemberOf = func(string) (bool, string) { return false, "" }
+	removablePublish = func(subject string, _ any) { h.events = append(h.events, subject) }
+	hostHasNtfs3 = func() bool { return true }
+	hostLookupGroup = func(string) (int, bool) { return 1500, true }
+	hostRemoveDir = func(p string) error { h.removed = append(h.removed, p); return nil }
+	hostWriteSys = func(p, v string) error { h.ran = append(h.ran, []string{"write", p, v}); return nil }
+	oldMk, oldDirs := hostMkdirAll, hostUsbDirs
+	t.Cleanup(func() { hostMkdirAll, hostUsbDirs = oldMk, oldDirs })
+	hostMkdirAll = func(string) error { return nil }
+	hostUsbDirs = func() []string { return nil }
+}
+
+func stepCommands(p *opPlan) []string {
+	out := []string{}
+	for _, s := range p.Steps {
+		out = append(out, strings.Join(s.Command, " "))
+	}
+	return out
+}
+
+func TestPlanRemovableMountVfat(t *testing.T) {
+	withUsbHost(t, &usbHost{lsblk: usbLsblk, exists: map[string]bool{"/media/hsi/KINGSTON": true}})
+	p, fe := planRemovableMount([]byte(`{"device":"sdb1"}`))
+	if fe != nil {
+		t.Fatal(fe.Message)
+	}
+	cmds := stepCommands(p)
+	want := "mount -t vfat -o nosuid,nodev,uid=0,gid=1500,dmask=0002,fmask=0113 /dev/sdb1 /media/hsi/KINGSTON-2"
+	if len(p.Steps) != 2 || p.Steps[0].Target != "/media/hsi/KINGSTON-2" || cmds[1] != want {
+		t.Fatalf("steps: %q", cmds)
+	}
+	if p.Reply["mountpoint"] != "/media/hsi/KINGSTON-2" {
+		t.Fatalf("reply: %v", p.Reply)
+	}
+	for _, s := range p.Steps {
+		if strings.Contains(s.Target, "fstab") || strings.Contains(strings.Join(s.Command, " "), "chattr") {
+			t.Fatalf("a USB drive never touches fstab or chattr: %+v", s)
+		}
+	}
+}
+
+func TestPlanRemovableMountRefusals(t *testing.T) {
+	withUsbHost(t, &usbHost{lsblk: usbLsblk})
+	for dev, code := range map[string]string{"sde": "ERR", "sdd1": "ERR", "vda1": "ERR", "sdc": "EBUSY", "../x": "ERR"} {
+		if _, fe := planRemovableMount([]byte(`{"device":"` + dev + `"}`)); fe == nil || fe.Code != code {
+			t.Errorf("%s: got %+v, want %s", dev, fe, code)
+		}
+	}
+}
+
+func TestPlanRemovableEject(t *testing.T) {
+	h := &usbHost{lsblk: usbLsblk, mounts: "/dev/sdb1 /media/hsi/KINGSTON vfat rw 0 0\n"}
+	withUsbHost(t, h)
+	h.lsblk = strings.Replace(usbLsblk, `"label":"KINGSTON","uuid":"1234-ABCD","rm":true,"tran":null}`, `"label":"KINGSTON","uuid":"1234-ABCD","rm":true,"tran":null,"mountpoint":"/media/hsi/KINGSTON"}`, 1)
+	h.lsblk = strings.Replace(h.lsblk, `"fstype":"vfat","mountpoint":null`, `"fstype":"vfat","mountpoint":"/media/hsi/KINGSTON"`, 1)
+	p, fe := planRemovableEject([]byte(`{"disk":"sdb"}`))
+	if fe != nil {
+		t.Fatal(fe.Message)
+	}
+	if _, ok, _ := p.execute(); !ok {
+		t.Fatal("eject failed")
+	}
+	got := []string{}
+	for _, a := range h.ran {
+		got = append(got, strings.Join(a, " "))
+	}
+	want := []string{"sync", "umount /media/hsi/KINGSTON", "write /sys/block/sdb/device/delete 1"}
+	if strings.Join(got, "|") != strings.Join(want, "|") || len(h.removed) != 1 || h.removed[0] != "/media/hsi/KINGSTON" {
+		t.Fatalf("ran %q removed %q", got, h.removed)
+	}
+}
+
+func TestPlanRemovableEjectRefusesAVolumeMountedElsewhere(t *testing.T) {
+	h := &usbHost{}
+	withUsbHost(t, h)
+	h.lsblk = strings.Replace(usbLsblk, `"fstype":"vfat","mountpoint":null`, `"fstype":"vfat","mountpoint":"/srv/usb"`, 1)
+	if _, fe := planRemovableEject([]byte(`{"disk":"sdb"}`)); fe == nil || fe.Code != "EBUSY" {
+		t.Fatalf("got %+v", fe)
+	}
+	if _, fe := planRemovableEject([]byte(`{"disk":"sde"}`)); fe == nil {
+		t.Fatal("a SATA disk is not ejected")
+	}
+}
+
+func TestRemovableTickAnnouncesAndCleansUp(t *testing.T) {
+	h := &usbHost{lsblk: `{"blockdevices":[]}`}
+	withUsbHost(t, h)
+	state := removableTick(nil, removableSettings{})
+	if len(h.events) != 0 {
+		t.Fatalf("no event at startup: %v", h.events)
+	}
+	h.lsblk = usbLsblk
+	state = removableTick(state, removableSettings{})
+	if strings.Join(h.events, ",") != "events.removable.added,events.removable.added" {
+		t.Fatalf("events: %v", h.events)
+	}
+	// sdc is pulled while mounted: the stale mount goes, with its folder.
+	h.events = nil
+	h.lsblk = `{"blockdevices":[]}`
+	h.mounts = "/dev/sdc /media/hsi/sdc exfat rw 0 0\n"
+	h.exists = map[string]bool{}
+	removableTick(state, removableSettings{})
+	got := []string{}
+	for _, a := range h.ran {
+		got = append(got, strings.Join(a, " "))
+	}
+	if strings.Join(got, "|") != "umount -l /media/hsi/sdc" || len(h.removed) != 1 || h.removed[0] != "/media/hsi/sdc" {
+		t.Fatalf("ran %q removed %q", got, h.removed)
+	}
+	if strings.Join(h.events, ",") != "events.removable.removed,events.removable.removed" {
+		t.Fatalf("events: %v", h.events)
+	}
+}
+
+func TestRemovableTickAutomounts(t *testing.T) {
+	h := &usbHost{lsblk: `{"blockdevices":[]}`}
+	withUsbHost(t, h)
+	state := removableTick(nil, removableSettings{Automount: true})
+	h.lsblk = usbLsblk
+	removableTick(state, removableSettings{Automount: true})
+	got := []string{}
+	for _, a := range h.ran {
+		got = append(got, strings.Join(a, " "))
+	}
+	// sdb1 is mounted; sdc was already mounted.
+	if len(got) != 1 || !strings.HasPrefix(got[0], "mount -t vfat") || !strings.HasSuffix(got[0], "/dev/sdb1 /media/hsi/KINGSTON") {
+		t.Fatalf("ran %q", got)
+	}
+	if !strings.Contains(strings.Join(h.events, ","), "events.removable.mounted") {
+		t.Fatalf("events: %v", h.events)
+	}
+}
+
+func TestCleanupUsbMountsRemovesOnlyUnmountedFolders(t *testing.T) {
+	h := &usbHost{mounts: "/dev/sdb1 /media/hsi/KINGSTON vfat rw 0 0\n", exists: map[string]bool{"/dev/sdb1": true}}
+	withUsbHost(t, h)
+	hostUsbDirs = func() []string { return []string{"/media/hsi/KINGSTON", "/media/hsi/old"} }
+	cleanupUsbMounts()
+	if len(h.ran) != 0 || strings.Join(h.removed, ",") != "/media/hsi/old" {
+		t.Fatalf("ran %q removed %q", h.ran, h.removed)
 	}
 }

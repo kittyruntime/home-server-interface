@@ -1291,6 +1291,8 @@ func main() {
 		"root.sys.port.check":            handleCheckPort,
 		"root.sys.reboot":                handleHostReboot,
 		"root.storage.volumes":           handleVolumes,
+		"root.removable.list":            handleRemovableList,
+		"root.removable.settings":        handleRemovableSettings,
 		"root.plan.preview":              handlePlanPreview,
 		"root.plan.apply":                handlePlanApply,
 		"root.fs.read-chunk":             handleReadChunk,
@@ -1340,6 +1342,15 @@ func main() {
 			sweepShareTemps(2 * time.Hour)
 		}
 	}()
+
+	// USB drives: announced when plugged in, mounted on their own when the
+	// admin asked for it, released when pulled without eject.
+	removablePublish = func(subject string, payload any) {
+		if b, err := json.Marshal(payload); err == nil {
+			_ = nc.Publish(subject, b)
+		}
+	}
+	go watchRemovable(3 * time.Second)
 
 	// Expansions waiting for a reshape to end (#7).
 	go func() {

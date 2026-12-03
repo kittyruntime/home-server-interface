@@ -3,9 +3,14 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
+
+	nats "github.com/nats-io/nats.go"
 )
 
 // USB drives: detected when plugged in, mounted in one click (or on their own
@@ -13,6 +18,10 @@ import (
 // goes to fstab: a drive that is not there at boot is simply not mounted.
 
 const usbMountRoot = "/media/hsi"
+
+// usbMu keeps a mount the admin asked for and an automatic one from picking
+// the same folder.
+var usbMu sync.Mutex
 
 type usbPart struct {
 	Name       string `json:"name"`
@@ -167,4 +176,283 @@ func saveRemovableSettings(s removableSettings) error {
 		return err
 	}
 	return os.Rename(tmp, removableSettingsPath)
+}
+
+// ── Host seams ───────────────────────────────────────────────────────────────
+
+var (
+	hostUsbLsblk = func() ([]byte, error) {
+		return probe("lsblk", "-J", "-b", "-o", usbLsblkColumns).Output()
+	}
+	// The kernel NTFS driver (5.15 and later) when it can be loaded.
+	hostHasNtfs3 = func() bool {
+		if b, err := os.ReadFile("/proc/filesystems"); err == nil && strings.Contains(string(b), "ntfs3") {
+			return true
+		}
+		return command("modprobe", "-n", "ntfs3").Run() == nil
+	}
+	hostRemoveDir = os.Remove // removes an empty directory only
+	hostMkdirAll  = func(p string) error { return os.MkdirAll(p, 0755) }
+	hostWriteSys  = func(p, v string) error { return os.WriteFile(p, []byte(v), 0200) }
+	hostUsbDirs   = func() []string {
+		entries, _ := os.ReadDir(usbMountRoot)
+		out := []string{}
+		for _, e := range entries {
+			if e.IsDir() {
+				out = append(out, filepath.Join(usbMountRoot, e.Name()))
+			}
+		}
+		return out
+	}
+	// removablePublish announces a drive event; main sets it once NATS is up.
+	removablePublish = func(subject string, payload any) {}
+)
+
+func currentUsbDrives() ([]usbDrive, *fsError) {
+	out, err := hostUsbLsblk()
+	if err != nil {
+		return nil, &fsError{Code: "ERR", Message: "lsblk failed: " + err.Error()}
+	}
+	return parseUsbDrives(out, hostSystemDevs()), nil
+}
+
+func findUsbPart(drives []usbDrive, dev string) (usbDrive, usbPart, bool) {
+	for _, d := range drives {
+		for _, p := range d.Parts {
+			if p.Name == dev {
+				return d, p, true
+			}
+		}
+	}
+	return usbDrive{}, usbPart{}, false
+}
+
+func underUsbRoot(mp string) bool { return strings.HasPrefix(mp, usbMountRoot+"/") }
+
+// ── Plans ────────────────────────────────────────────────────────────────────
+
+func planRemovableMount(raw json.RawMessage) (*opPlan, *fsError) {
+	var req struct {
+		Device string `json:"device"`
+	}
+	if err := json.Unmarshal(raw, &req); err != nil {
+		return nil, badRequest(err)
+	}
+	if !reBlockDev.MatchString(req.Device) || strings.Contains(req.Device, "/") {
+		return nil, &fsError{Code: "ERR", Message: "invalid device name"}
+	}
+	drives, fe := currentUsbDrives()
+	if fe != nil {
+		return nil, fe
+	}
+	_, part, ok := findUsbPart(drives, req.Device)
+	if !ok {
+		return nil, &fsError{Code: "ERR", Message: req.Device + " is not a filesystem on a USB drive"}
+	}
+	if part.MountPoint != "" {
+		return nil, &fsError{Code: "EBUSY", Message: part.Path + " is already mounted on " + part.MountPoint}
+	}
+	if member, reason := hostMemberOf(req.Device); member {
+		return nil, &fsError{Code: "EBUSY", Message: reason}
+	}
+	mounts := hostProcMounts()
+	name := usbMountName(part.Label, part.Name, func(n string) bool {
+		p := filepath.Join(usbMountRoot, n)
+		return hostExists(p) || strings.Contains(mounts, " "+p+" ")
+	})
+	mp := filepath.Join(usbMountRoot, name)
+	gid, ok := hostLookupGroup("hsi-share")
+	if !ok {
+		gid = 0
+	}
+	fstype, opts := usbMountOptions(part.FsType, gid, part.FsType == "ntfs" && hostHasNtfs3())
+	steps := []planStep{
+		{Kind: "create", Target: mp, Summary: "Create the folder " + mp,
+			run: func() (string, error) { return "", hostMkdirAll(mp) }},
+		cmdStep(mp, "Mount "+part.Path+" on "+mp, []string{"mount", "-t", fstype, "-o", opts, part.Path, mp}),
+	}
+	obs := map[string]string{"device": part.Path + " " + part.FsType + " " + part.UUID}
+	return &opPlan{Op: "removable.mount", Steps: steps, Observed: obs, Reply: map[string]any{"mountpoint": mp}}, nil
+}
+
+func planRemovableEject(raw json.RawMessage) (*opPlan, *fsError) {
+	var req struct {
+		Disk string `json:"disk"`
+	}
+	if err := json.Unmarshal(raw, &req); err != nil {
+		return nil, badRequest(err)
+	}
+	if !reBlockDev.MatchString(req.Disk) || strings.Contains(req.Disk, "/") {
+		return nil, &fsError{Code: "ERR", Message: "invalid disk name"}
+	}
+	drives, fe := currentUsbDrives()
+	if fe != nil {
+		return nil, fe
+	}
+	var drive *usbDrive
+	for i := range drives {
+		if drives[i].Name == req.Disk {
+			drive = &drives[i]
+		}
+	}
+	if drive == nil {
+		return nil, &fsError{Code: "ERR", Message: req.Disk + " is not a USB drive"}
+	}
+	steps := []planStep{cmdStep(drive.Path, "Write what is still cached to the drive", []string{"sync"})}
+	for _, p := range drive.Parts {
+		if p.MountPoint == "" {
+			continue
+		}
+		if !underUsbRoot(p.MountPoint) {
+			return nil, &fsError{Code: "EBUSY", Message: p.Path + " is mounted on " + p.MountPoint + " as a volume; unmount it from its volume first"}
+		}
+		mp := p.MountPoint
+		steps = append(steps, closeSftpViewsSteps(mp)...)
+		steps = append(steps, cmdStep(mp, "Unmount "+mp, []string{"umount", mp}))
+		steps = append(steps, planStep{Kind: "delete", Target: mp, Summary: "Remove the empty folder " + mp, OnFailure: "warn",
+			run: func() (string, error) { return "", hostRemoveDir(mp) }})
+	}
+	sys := "/sys/block/" + drive.Name + "/device/delete"
+	steps = append(steps, planStep{Kind: "run", Target: drive.Path, Summary: "Power " + drive.Path + " off so it can be unplugged", OnFailure: "warn",
+		run: func() (string, error) { return "", hostWriteSys(sys, "1") }})
+	return &opPlan{Op: "removable.eject", Steps: steps, Observed: map[string]string{"drive": drive.Path + " " + drive.Serial}}, nil
+}
+
+// ── Watcher ──────────────────────────────────────────────────────────────────
+
+type usbEvent struct {
+	Drive       string   `json:"drive"`
+	Model       string   `json:"model"`
+	Labels      []string `json:"labels"`
+	MountPoints []string `json:"mountpoints,omitempty"`
+}
+
+func usbEventOf(d usbDrive, mounted []string) usbEvent {
+	e := usbEvent{Drive: d.Name, Model: d.Model, Labels: []string{}, MountPoints: mounted}
+	for _, p := range d.Parts {
+		if p.Label != "" {
+			e.Labels = append(e.Labels, p.Label)
+		}
+	}
+	return e
+}
+
+// automountDrive mounts every filesystem of a drive that is not mounted yet.
+func automountDrive(d usbDrive) []string {
+	usbMu.Lock()
+	defer usbMu.Unlock()
+	mounted := []string{}
+	for _, p := range d.Parts {
+		if p.MountPoint != "" {
+			continue
+		}
+		plan, fe := planRemovableMount(json.RawMessage(fmt.Sprintf(`{"device":%q}`, p.Name)))
+		if fe != nil {
+			slog.Info("usb: not mounted automatically", "device", p.Path, "reason", fe.Message)
+			continue
+		}
+		if _, ok, _ := plan.execute(); ok {
+			mounted = append(mounted, plan.Reply["mountpoint"].(string))
+		} else {
+			slog.Warn("usb: automatic mount failed", "device", p.Path)
+		}
+	}
+	return mounted
+}
+
+// cleanupUsbMounts lazily unmounts what is still mounted under /media/hsi
+// although its device is gone (a drive pulled without eject), and removes the
+// folders left empty.
+func cleanupUsbMounts() {
+	for _, l := range strings.Split(hostProcMounts(), "\n") {
+		f := strings.Fields(l)
+		if len(f) < 2 || !underUsbRoot(f[1]) || !strings.HasPrefix(f[0], "/dev/") || hostExists(f[0]) {
+			continue
+		}
+		if out, err := runArgv([]string{"umount", "-l", f[1]}); err != nil {
+			slog.Warn("usb: could not release a pulled drive", "mountpoint", f[1], "error", cmdErrMessage(out, err))
+			continue
+		}
+		if err := hostRemoveDir(f[1]); err != nil {
+			slog.Warn("usb: folder left behind", "mountpoint", f[1], "error", err)
+		}
+	}
+	mounts := hostProcMounts()
+	for _, dir := range hostUsbDirs() {
+		if !strings.Contains(mounts, " "+dir+" ") {
+			_ = hostRemoveDir(dir)
+		}
+	}
+}
+
+// removableTick compares the USB drives with the previous look. The first
+// look (prev nil) announces nothing: those drives were there before the
+// worker started.
+func removableTick(prev map[string]usbDrive, settings removableSettings) map[string]usbDrive {
+	drives, fe := currentUsbDrives()
+	if fe != nil {
+		return prev
+	}
+	now := map[string]usbDrive{}
+	for _, d := range drives {
+		now[d.Name] = d
+	}
+	gone := false
+	for name, d := range prev {
+		if _, ok := now[name]; !ok {
+			gone = true
+			removablePublish("events.removable.removed", usbEventOf(d, nil))
+		}
+	}
+	if gone || prev == nil {
+		cleanupUsbMounts()
+	}
+	for _, d := range drives {
+		_, known := prev[d.Name]
+		if prev != nil && !known {
+			removablePublish("events.removable.added", usbEventOf(d, nil))
+		}
+		if settings.Automount && (prev == nil || !known) {
+			if mounted := automountDrive(d); len(mounted) > 0 {
+				removablePublish("events.removable.mounted", usbEventOf(d, mounted))
+			}
+		}
+	}
+	return now
+}
+
+// watchRemovable looks at the USB drives every few seconds.
+func watchRemovable(every time.Duration) {
+	state := removableTick(nil, loadRemovableSettings())
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for range t.C {
+		state = removableTick(state, loadRemovableSettings())
+	}
+}
+
+// ── Handlers ─────────────────────────────────────────────────────────────────
+
+func handleRemovableList(nc *nats.Conn, msg *nats.Msg) {
+	drives, fe := currentUsbDrives()
+	if fe != nil {
+		replyErr(nc, msg.Reply, fe)
+		return
+	}
+	replyOk(nc, msg.Reply, map[string]any{"drives": drives, "automount": loadRemovableSettings().Automount, "root": usbMountRoot})
+}
+
+func handleRemovableSettings(nc *nats.Conn, msg *nats.Msg) {
+	var req struct {
+		Automount *bool `json:"automount"`
+	}
+	if err := json.Unmarshal(msg.Data, &req); err != nil || req.Automount == nil {
+		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: "automount: true or false"})
+		return
+	}
+	if err := saveRemovableSettings(removableSettings{Automount: *req.Automount}); err != nil {
+		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})
+		return
+	}
+	replyOk(nc, msg.Reply, map[string]any{"automount": *req.Automount})
 }
