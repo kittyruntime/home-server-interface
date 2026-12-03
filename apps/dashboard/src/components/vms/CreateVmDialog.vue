@@ -11,7 +11,9 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { trpc } from '../../lib/trpc'
 import { applyPlanned } from '../../lib/plan'
 import { useToast } from '../../lib/toast'
-import { createInput, defaultForm, validateCreate, type VmFormProblem, type VmList } from '../../lib/vms'
+import { DiscIcon } from '@lucide/vue'
+import IsoPicker from './IsoPicker.vue'
+import { SYSTEM_IMAGES, createInput, defaultForm, isoStartDir, validateCreate, type VmFormProblem, type VmList } from '../../lib/vms'
 import { fmtBytes } from '../storage/store'
 
 // Create a VM: the form, then the plan's review (vm.create).
@@ -27,7 +29,8 @@ const err = ref('')
 
 const isos = ref<string[] | null>(null)
 const virtio = ref(true)
-const otherIso = ref(false)
+const system = ref<{ path: string; free: number } | null>(null)
+const picking = ref(false)
 type Volume = Awaited<ReturnType<typeof trpc.storage.volumes.overview.query>>['volumes'][number]
 const volumes = ref<Volume[]>([])
 
@@ -36,17 +39,18 @@ onMounted(async () => {
   if (i.status === 'fulfilled') {
     isos.value = i.value.isos
     virtio.value = i.value.virtio
-    if (i.value.isos.length) form.value.iso = i.value.isos[0]!
-    else otherIso.value = true
+    system.value = i.value.system
+    if (i.value.isos.length === 1) form.value.iso = i.value.isos[0]!
   } else {
     isos.value = []
-    otherIso.value = true
   }
   if (o.status === 'fulfilled') {
-    volumes.value = o.value.volumes.filter(v => v.state === 'mounted' && v.mountPoint)
+    // The system's own filesystem is offered as the system disk below.
+    volumes.value = o.value.volumes.filter(v => v.state === 'mounted' && v.mountPoint && v.mountPoint !== '/')
       .sort((a, b) => (b.space?.free ?? 0) - (a.space?.free ?? 0))
-    form.value.mountPoint = volumes.value[0]?.mountPoint ?? ''
   }
+  // A server with no data volume keeps VM disks on its system disk.
+  form.value.mountPoint = volumes.value[0]?.mountPoint ?? SYSTEM_IMAGES
 })
 
 const problems = computed(() => validateCreate(form.value, props.host, props.taken))
@@ -55,9 +59,8 @@ const problemText = (p: VmFormProblem) => t(`vmCreate.problem.${p}`, {
   max: p === 'cpus' ? props.host.cpus : Math.floor(props.host.memoryMiB / 1024),
 })
 
-function pickIso(v: string) {
-  if (v === '__other') { otherIso.value = true; form.value.iso = '' } else form.value.iso = v
-}
+const isoName = (p: string) => p.slice(p.lastIndexOf('/') + 1)
+const isoDir = (p: string) => p.slice(0, p.lastIndexOf('/')) || '/'
 
 async function review() {
   tried.value = true
@@ -94,16 +97,25 @@ async function review() {
         </div>
 
         <div>
-          <label class="text-xs font-medium text-base-content" for="vm-iso">{{ t('vmCreate.iso') }}</label>
-          <NativeSelect v-if="isos?.length" id="vm-iso" wrapper-class="mt-1 w-full" class="truncate pr-9 font-mono text-xs"
-            :model-value="otherIso ? '__other' : form.iso" @update:model-value="v => pickIso(String(v))">
-            <NativeSelectOption v-for="p in isos" :key="p" :value="p">{{ p }}</NativeSelectOption>
-            <NativeSelectOption value="__other">{{ t('vmCreate.isoOther') }}</NativeSelectOption>
-          </NativeSelect>
-          <template v-if="otherIso">
-            <p v-if="isos && !isos.length" class="mt-1 text-2xs text-base-content/70">{{ t('vmCreate.isoNone') }} {{ t('vmCreate.isoUpload') }}</p>
-            <Input v-model.trim="form.iso" class="mt-1.5 font-mono text-xs" :placeholder="'/srv/…/image.iso'" :aria-label="t('vmCreate.isoPath')" :aria-invalid="shown('iso')" />
-          </template>
+          <span class="text-xs font-medium text-base-content">{{ t('vmCreate.iso') }}</span>
+          <div class="mt-1 flex items-center gap-3 rounded-lg border px-3 py-2.5" :class="shown('iso') ? 'border-error' : 'border-base-300'">
+            <DiscIcon class="size-4 shrink-0" :class="form.iso ? 'text-info' : 'text-base-content/50'" aria-hidden="true" />
+            <span v-if="form.iso" class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-medium text-base-content">{{ isoName(form.iso) }}</span>
+              <span class="block truncate font-mono text-2xs text-base-content/70">{{ isoDir(form.iso) }}</span>
+            </span>
+            <span v-else class="min-w-0 flex-1 text-sm text-base-content/70">{{ t('vmCreate.noIso') }}</span>
+            <Button type="button" variant="outline" size="sm" @click="picking = true">{{ form.iso ? t('vmCreate.change') : t('vmCreate.browse') }}</Button>
+          </div>
+          <div v-if="isos && isos.length > 1 || (isos?.length === 1 && form.iso !== isos[0])" class="mt-2">
+            <p class="text-2xs text-base-content/70">{{ t('vmCreate.found') }}</p>
+            <div class="mt-1 flex flex-wrap gap-1.5">
+              <button v-for="p in isos.slice(0, 6)" :key="p" type="button" :title="p"
+                class="max-w-full truncate rounded-full border px-2.5 py-1 text-2xs"
+                :class="form.iso === p ? 'border-primary bg-primary/10 text-base-content' : 'border-base-300 text-base-content/80 hover:bg-base-200'"
+                @click="form.iso = p">{{ isoName(p) }}</button>
+            </div>
+          </div>
           <p v-if="shown('iso')" class="mt-1 text-xs text-error">{{ problemText('iso') }}</p>
         </div>
 
@@ -135,12 +147,15 @@ async function review() {
 
         <div>
           <label class="text-xs font-medium text-base-content" for="vm-volume">{{ t('vmCreate.volume') }}</label>
-          <NativeSelect v-if="volumes.length" id="vm-volume" v-model="form.mountPoint" wrapper-class="mt-1 w-full">
+          <NativeSelect id="vm-volume" v-model="form.mountPoint" wrapper-class="mt-1 w-full">
             <NativeSelectOption v-for="v in volumes" :key="v.id" :value="v.mountPoint!">
               {{ t('vmCreate.volumeFree', { name: v.name, free: v.space ? fmtBytes(v.space.free) : '?' }) }}
             </NativeSelectOption>
+            <NativeSelectOption :value="SYSTEM_IMAGES">
+              {{ t('vmCreate.systemDisk', { free: system ? fmtBytes(system.free) : '?' }) }}
+            </NativeSelectOption>
           </NativeSelect>
-          <p v-else class="mt-1 text-xs text-base-content/70">{{ t('vmCreate.noVolume') }}</p>
+          <p v-if="form.mountPoint === SYSTEM_IMAGES" class="mt-1 text-2xs text-base-content/70">{{ t('vmCreate.systemDiskHint') }}</p>
           <p v-if="shown('volume')" class="mt-1 text-xs text-error">{{ problemText('volume') }}</p>
         </div>
 
@@ -171,9 +186,10 @@ async function review() {
         <p v-if="err" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ err }}</p>
         <div class="flex gap-2">
           <Button type="button" variant="outline" class="flex-1 justify-center" :disabled="busy" @click="emit('close')">{{ t('vmCreate.cancel') }}</Button>
-          <Button type="submit" class="flex-1 justify-center" :disabled="busy || !volumes.length">{{ t('vmCreate.review') }}</Button>
+          <Button type="submit" class="flex-1 justify-center" :disabled="busy">{{ t('vmCreate.review') }}</Button>
         </div>
       </div>
     </form>
+    <IsoPicker v-if="picking" :start="isoStartDir(form.iso, isos ?? [])" @close="picking = false" @choose="p => { form.iso = p; picking = false }" />
   </Modal>
 </template>

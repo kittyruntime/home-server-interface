@@ -154,7 +154,7 @@ func TestFindISOs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got := findISOs([]string{root}, 3, 200)
+	got := findISOs([]string{root, root + "/iso"}, 3, 200)
 	want := []string{filepath.Join(root, "a/b/ok.iso"), filepath.Join(root, "iso/Disk.ISO"), filepath.Join(root, "iso/debian.iso")}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("isos = %q, want %q", got, want)
@@ -200,5 +200,18 @@ func TestReadVMShowsTheConfiguration(t *testing.T) {
 	}
 	if calls[0] != "dumpxml --inactive apps" {
 		t.Errorf("read %q: a change waiting for the next start must show", calls[0])
+	}
+}
+
+func TestVMISOSearchRoots(t *testing.T) {
+	got := vmISOSearchRoots("/dev/vda1 / ext4 rw 0 0\n/dev/sdb1 /srv/data ext4 rw 0 0\n")
+	for _, want := range []string{"/srv/data", "/mnt", "/srv", "/media", "/home", "/var/lib/libvirt/images"} {
+		found := false
+		for _, g := range got {
+			found = found || g == want
+		}
+		if !found {
+			t.Errorf("%s not searched: %q", want, got)
+		}
 	}
 }

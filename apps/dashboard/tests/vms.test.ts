@@ -49,3 +49,20 @@ test('createInput turns the form into the plan input', () => {
     desktop: false, network: 'local', internal: false,
   })
 })
+
+import { isoEntries, parentDir, isoStartDir } from '../src/lib/vms.ts'
+
+test('isoEntries keeps folders and .iso files, folders first, hidden ones out', () => {
+  const e = (name: string, type: 'dir' | 'file') => ({ name, path: `/mnt/${name}`, type, size: type === 'file' ? 1 : null, mtime: '' })
+  const got = isoEntries([e('b.iso', 'file'), e('notes.txt', 'file'), e('isos', 'dir'), e('.cache', 'dir'), e('A.ISO', 'file'), e('apps', 'dir')])
+  assert.deepEqual(got.map(x => x.name), ['apps', 'isos', 'A.ISO', 'b.iso'])
+})
+
+test('parentDir and isoStartDir', () => {
+  assert.equal(parentDir('/mnt/isos'), '/mnt')
+  assert.equal(parentDir('/mnt'), '/')
+  assert.equal(parentDir('/'), '/')
+  assert.equal(isoStartDir('/mnt/isos/a.iso', []), '/mnt/isos')
+  assert.equal(isoStartDir('', ['/srv/data/iso/x.iso']), '/srv/data/iso')
+  assert.equal(isoStartDir('', []), '/')
+})
