@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Settings > Appearance: Roundness and Density show as compact tabs on iPad
+  too (they stretched into large empty boxes in Safari).
+- Switching apps in the tab layout fades the next app in with a slight rise,
+  instead of an abrupt swap.
 - Virtual machines: the review of a new VM no longer lists the creation of the
   disk's folder as a step; it is made with the disk when missing.
 
