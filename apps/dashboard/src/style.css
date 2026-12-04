@@ -647,6 +647,17 @@ button:not([data-slot]):focus-visible,
 .route-fade.ui-fade-enter-active,
 .route-fade.ui-fade-leave-active { transition-duration: var(--dur-fast); }
 
+/* App switch (tab mode): the app left fades out quickly, the next one fades
+   in while rising a few pixels, so switching reads as one movement. */
+.app-switch-leave-active { transition: opacity var(--dur-fast) ease-in; }
+.app-switch-enter-active {
+  transition:
+    opacity   var(--dur-base) var(--ease-out),
+    transform var(--dur-slow) var(--ease-out);
+}
+.app-switch-enter-from { opacity: 0; transform: translateY(8px); }
+.app-switch-leave-to { opacity: 0; }
+
 .ui-pop-enter-active,
 .ui-pop-leave-active {
   transition:
