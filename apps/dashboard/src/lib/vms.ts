@@ -133,3 +133,43 @@ export function isoStartDir(chosen: string, found: string[]): string {
   const p = chosen || found[0] || ''
   return p ? parentDir(p) : '/'
 }
+
+// ── What the server supports ────────────────────────────────────────────────
+
+export type VmCaps = Awaited<ReturnType<typeof trpc.vm.caps.query>>
+export type SupportKey = 'kvm' | 'uefi' | 'secureBoot' | 'tpm' | 'bridge' | 'container'
+/** hint: what to do about a missing piece (a key of vmSupport.hint), '' when nothing. */
+export type SupportLine = { key: SupportKey; ok: boolean; hint: string }
+
+/** One line per piece a VM can need, the missing ones first. */
+export function supportLines(c: VmCaps): SupportLine[] {
+  const bridgeHint = c.network.bridge ? '' : c.network.canBridge ? 'create' : c.network.why || 'unmanaged'
+  const lines: SupportLine[] = [
+    { key: 'kvm', ok: c.caps.kvm, hint: c.caps.kvm ? '' : 'libvirt' },
+    { key: 'uefi', ok: c.caps.uefi, hint: c.caps.uefi ? '' : 'ovmf' },
+    // Secure Boot comes with UEFI: its own line only when UEFI is there.
+    ...(c.caps.uefi ? [{ key: 'secureBoot' as const, ok: c.caps.secureBoot, hint: c.caps.secureBoot ? '' : 'ovmf' }] : []),
+    { key: 'tpm', ok: c.caps.tpm, hint: c.caps.tpm ? '' : 'swtpm' },
+    { key: 'bridge', ok: !!c.network.bridge, hint: bridgeHint },
+    ...(c.container ? [{ key: 'container' as const, ok: true, hint: '' }] : []),
+  ]
+  return [...lines.filter(l => !l.ok), ...lines.filter(l => l.ok)]
+}
+
+/** The support lines by section, for the compatibility dialog; `missing`
+ *  counts what a VM could need and the server lacks. */
+export function supportSections(c: VmCaps) {
+  const lines = supportLines(c)
+  return {
+    virtualization: lines.filter(l => l.key === 'kvm' || l.key === 'uefi' || l.key === 'secureBoot' || l.key === 'tpm'),
+    network: lines.filter(l => l.key === 'bridge'),
+    container: c.container,
+    missing: lines.filter(l => !l.ok).length,
+  }
+}
+
+/** Opens the compatibility dialog (header button); the panel sets the count. */
+export const vmSupportOpen = ref(false)
+export const vmSupportMissing = ref(0)
+/** A bridge change waiting for its confirmation (shown on the page until kept or undone). */
+export const bridgePending = ref<{ checkpoint: string; expiresAt: number } | null>(null)

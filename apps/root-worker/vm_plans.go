@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"encoding/xml"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,13 +19,6 @@ var (
 
 	hostCPUs   = runtime.NumCPU
 	hostMemMiB = hostMemoryMiB
-
-	// UEFI firmware for VMs (the ovmf package), as libvirt sees it for the
-	// machine HSI defines (x86_64, q35).
-	hostHasUEFI = func() bool {
-		out, err := hostVirsh("domcapabilities", "--virttype", "kvm", "--arch", "x86_64", "--machine", "q35")
-		return err == nil && domcapsHasEFI(out)
-	}
 
 	// The path a file resolves to, when it is a regular file.
 	hostRegularFile = func(p string) (string, bool) {
@@ -46,30 +38,6 @@ var (
 const vmSystemImages = "/var/lib/libvirt/images"
 
 var vmISOForbidden = []string{"/dev", "/proc", "/sys", "/etc", "/root", "/boot", "/run", "/var/lib", "/usr", "/opt/hsi"}
-
-// domcapsHasEFI reads `virsh domcapabilities`: "efi" among the firmware
-// libvirt can pick for this machine.
-func domcapsHasEFI(b []byte) bool {
-	var caps struct {
-		OS struct {
-			Enums []struct {
-				Name   string   `xml:"name,attr"`
-				Values []string `xml:"value"`
-			} `xml:"enum"`
-		} `xml:"os"`
-	}
-	if xml.Unmarshal(b, &caps) != nil {
-		return false
-	}
-	for _, e := range caps.OS.Enums {
-		for _, v := range e.Values {
-			if e.Name == "firmware" && strings.TrimSpace(v) == "efi" {
-				return true
-			}
-		}
-	}
-	return false
-}
 
 // vmISO resolves the path of a VM's ISO and says why it cannot be one, ""
 // when it can: an absolute path to a regular .iso file (symlinks resolved)
@@ -182,11 +150,11 @@ func planVMCreate(raw json.RawMessage) (*opPlan, *fsError) {
 		return bad("The server has no default route: the local network cannot be reached")
 	}
 
-	uefi := hostHasUEFI()
-	if in.Desktop && !uefi {
-		return bad("A recent desktop OS needs UEFI firmware: install the ovmf package")
+	caps := hostVMCaps()
+	spec := vmSpec{Name: in.Name, ISO: iso, CPUs: in.CPUs, MemoryMiB: in.MemoryMiB, Desktop: in.Desktop, Network: in.Network, Internal: in.Internal, BIOS: !caps.UEFI && !in.Desktop}
+	if problem := vmCapsProblem(spec, caps); problem != "" {
+		return nil, &fsError{Code: "ENOTSUP", Message: problem}
 	}
-	spec := vmSpec{Name: in.Name, ISO: iso, CPUs: in.CPUs, MemoryMiB: in.MemoryMiB, Desktop: in.Desktop, Network: in.Network, Internal: in.Internal, BIOS: !uefi}
 	var steps []planStep
 	if in.Network == "nat" {
 		steps = append(steps, ensureNetworkSteps("default")...)

@@ -3,8 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { defineAsyncComponent, nextTick, onMounted, ref } from 'vue'
 import { useAuth } from '../../lib/auth'
 import { useDockerStatus } from '../../lib/docker'
-import { appsView, showAppsView, type AppsView } from '../../lib/apps-view'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { appsView, showAppsView } from '../../lib/apps-view'
 import { PanelSkeleton } from '@/components/ui/skeleton'
 import AppList from './AppList.vue'
 import DockerUnavailable from './DockerUnavailable.vue'
@@ -36,10 +35,6 @@ async function openNew() {
   appListRef.value?.openNew()
 }
 
-function onView(v: unknown) {
-  if (v === 'installed' || v === 'store') showAppsView(v as AppsView)
-}
-
 defineExpose({ openNew })
 </script>
 
@@ -51,18 +46,6 @@ defineExpose({ openNew })
   <DockerUnavailable v-else-if="!dockerReady()" />
 
   <div v-else class="flex h-full w-full flex-col">
-    <div class="shrink-0 border-b border-base-300 bg-base-100 px-4 py-2.5 sm:px-8">
-      <ToggleGroup
-        type="single" variant="tabs" size="sm"
-        :aria-label="t('ui.apps.AppsPanel.view')"
-        :model-value="appsView"
-        class="mx-auto w-fit"
-        @update:model-value="onView"
-      >
-        <ToggleGroupItem value="installed" class="min-w-28">{{ t('ui.apps.AppsPanel.installed') }}</ToggleGroupItem>
-        <ToggleGroupItem value="store" class="min-w-28">{{ t('ui.apps.AppsPanel.appStore') }}</ToggleGroupItem>
-      </ToggleGroup>
-    </div>
     <div class="min-h-0 flex-1">
       <KeepAlive>
         <AppList v-if="appsView === 'installed'" ref="appListRef" class="h-full w-full" @browse-store="showAppsView('store')" />

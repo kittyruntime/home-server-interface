@@ -7,8 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Virtual machines: a Compatibility button next to New VM (a dot when a piece
+  is missing) opens what the server supports, read from libvirt: KVM, UEFI
+  firmware, Secure Boot, TPM emulator and the network bridge (made from
+  there), each missing piece with what to install, a note when HSI runs in a
+  container. The VMs page itself shows only the VMs.
+
+### Fixed
+
+- Virtual machines: each VM is built only from what libvirt reports for the
+  server; a choice it cannot run (a recent desktop OS without ovmf or swtpm)
+  is refused before anything is made, with what to install.
+
 ### Changed
 
+- Apps: the Installed / App Store tabs sit in the app's header (or its
+  window's title bar) instead of a row of their own.
+- Virtual machines: the VMs page is laid out like the containers: a title
+  with how many run, a search, one list with each VM's tile, technical line,
+  state, one action for that state and the rest in its menu.
 - Interface: a lighter glass. Cards, bars, menus and windows keep a faint
   sheen, lit edge and soft shadow, with half-strength rims; the content area
   over a wallpaper is more opaque and much more blurred (90 %, 64 px), and the
