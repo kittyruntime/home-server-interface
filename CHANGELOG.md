@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.99.13] - 2026-12-04
+
 ### Added
 
 - Virtual machines: a Compatibility button next to New VM (a dot when a piece
@@ -2918,7 +2920,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.12...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.13...HEAD
+[1.99.13]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.12...v1.99.13
 [1.99.12]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.11...v1.99.12
 [1.99.11]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.10...v1.99.11
 [1.99.10]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.9...v1.99.10
