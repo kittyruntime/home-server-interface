@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Virtual machines: the VMs page is laid out like the containers: a title
   with how many run, a search, one list with each VM's tile, technical line,
   state, one action for that state and the rest in its menu.
+- Interface: a lighter glass. Cards, bars, menus and windows keep a faint
+  sheen, lit edge and soft shadow, with half-strength rims; the content area
+  over a wallpaper is more opaque and much more blurred (90 %, 64 px), and the
+  sidebars and toolbars inside an app match it, so the file manager reads as
+  one quiet surface instead of contrasted slabs. The desktop widgets, the
+  launchpad, the dialog backdrop and the setup header follow the same
+  softened material.
 
 ## [1.99.12] - 2026-12-04
 

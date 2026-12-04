@@ -41,8 +41,8 @@ function onKey(e: KeyboardEvent) {
 <template>
   <article
     :class="[
-      'card relative flex h-full min-h-0 flex-col border border-base-300 @container',
-      surface === 'desktop' ? 'bg-base-100/90 backdrop-blur-sm' : 'bg-base-100',
+      'card relative flex h-full min-h-0 flex-col border @container',
+      surface === 'desktop' ? 'frost frost-soft' : 'border-base-300 bg-base-100',
       editing && 'outline-2 outline-dashed outline-base-content/20 outline-offset-2',
     ]"
     :aria-label="title"
