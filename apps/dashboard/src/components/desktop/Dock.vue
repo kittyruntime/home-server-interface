@@ -68,7 +68,7 @@ function onIconClick(id: string) {
           :tooltip="w.appId === 'file-preview' ? (w.filePreview?.name ?? APP_LABEL[w.appId]) : APP_LABEL[w.appId]"
           :aria-label="w.appId === 'file-preview' ? (w.filePreview?.name ?? APP_LABEL[w.appId]) : APP_LABEL[w.appId]"
           :class="[
-            'size-10 rounded-box transition-all duration-150',
+            'size-10 rounded-box transition-[background-color,color,box-shadow,scale] duration-150',
             w.minimized ? 'opacity-40' : '',
             isFocused(w.id)
               ? 'bg-primary text-primary-content'

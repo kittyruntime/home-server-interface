@@ -47,7 +47,7 @@ const state = computed(() => {
     <div
       data-slot="progress-indicator"
       :data-state="state"
-      :class="cn('bg-primary h-full w-full flex-1 transition-all', props.indicatorClass)"
+      :class="cn('bg-primary h-full w-full flex-1 transition-transform', props.indicatorClass)"
       :style="[`transform: translateX(-${100 - percent}%);`, props.indicatorStyle]"
     />
   </div>

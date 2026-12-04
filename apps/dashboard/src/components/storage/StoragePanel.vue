@@ -10,7 +10,7 @@ import { useI18n } from 'vue-i18n'
 import { Alert } from '@/components/ui/alert'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import SectionNav from '@/components/ui/SectionNav.vue'
-import { CalendarCheckIcon, CameraIcon, DatabaseIcon, FolderTreeIcon, GaugeIcon, HardDriveIcon, Layers3Icon } from '@lucide/vue'
+import { CalendarCheckIcon, CylinderIcon, FolderTreeIcon, GaugeIcon, HardDriveIcon, HistoryIcon, Layers3Icon } from '@lucide/vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import type { Component } from 'vue'
 import VolumesSection from './VolumesSection.vue'
@@ -80,8 +80,8 @@ const installCommand = computed(() =>
   `sudo apt install ${[...new Set(missingTools.value.map(t => t.package))].join(' ')}`)
 
 const ICONS: Record<StorageSection, Component> = {
-  overview: GaugeIcon, disks: HardDriveIcon, pools: Layers3Icon, volumes: DatabaseIcon,
-  mounts: FolderTreeIcon, snapshots: CameraIcon, maintenance: CalendarCheckIcon,
+  overview: GaugeIcon, disks: HardDriveIcon, pools: Layers3Icon, volumes: CylinderIcon,
+  mounts: FolderTreeIcon, snapshots: HistoryIcon, maintenance: CalendarCheckIcon,
 }
 // Snapshots only when a type that has them is there: ZFS, or an LVM volume group.
 const { lvmVGs } = useStorageData()

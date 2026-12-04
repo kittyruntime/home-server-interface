@@ -412,6 +412,19 @@
   }
   body {
     @apply bg-base-100 text-base-content;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  /* Headings break in balanced lines, body text without a lone last word. */
+  h1, h2, h3, h4 { text-wrap: balance; }
+  p, li, dd { text-wrap: pretty; }
+  /* One stroke for the icon set, matched to regular text beside it. */
+  svg.lucide { stroke-width: 1.75; }
+  /* Photos and avatars get a hairline in pure black or white, never a tinted
+     gray that would read as dirt on the edge. */
+  .img-outline {
+    outline: 1px solid light-dark(oklch(0 0 0 / 0.1), oklch(1 0 0 / 0.1));
+    outline-offset: -1px;
   }
   /* The browser's own surfaces follow the theme too. */
   :root {

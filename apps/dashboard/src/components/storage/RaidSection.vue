@@ -453,7 +453,7 @@ const shown = computed(() => props.only ? raids.value.filter(x => x.name === pro
                   <span>{{ syncLabel(r) }}</span>
                   <span v-if="r.syncAction === 'recovery'" class="text-base-content/70">{{ t('ui.storage.RaidSection.redundancyReturnsWhenItFinishes') }}</span>
                 </div>
-                <Progress class="h-1.5 rounded-full bg-base-200" :model-value="r.resyncPercent" indicator-class="bg-primary transition-all" />
+                <Progress class="h-1.5 rounded-full bg-base-200" :model-value="r.resyncPercent" indicator-class="bg-primary transition-transform" />
               </div>
               <div class="rounded-lg border border-base-300 divide-y divide-base-300">
                 <div v-for="m in membersOf(r)" :key="m.name" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
