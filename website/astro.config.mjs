@@ -8,7 +8,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Home Server Interface',
-      description: 'A modern home server dashboard for self-hosting apps, media and storage.',
+      description: 'Open-source NAS and home server dashboard for Linux: files, Docker apps, RAID, LVM and ZFS storage, virtual machines, backups and monitoring.',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/kittyruntime/home-server-interface' }],
       editLink: { baseUrl: 'https://github.com/kittyruntime/home-server-interface/edit/main/website/' },
       // The dev setup page links the local dev server on purpose.
