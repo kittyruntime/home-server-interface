@@ -13,7 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sheen, lit edge and soft shadow, with half-strength rims; the content area
   over a wallpaper is more opaque and much more blurred (90 %, 64 px), and the
   sidebars and toolbars inside an app match it, so the file manager reads as
-  one quiet surface instead of contrasted slabs.
+  one quiet surface instead of contrasted slabs. The desktop widgets, the
+  launchpad, the dialog backdrop and the setup header follow the same
+  softened material.
 
 ## [1.99.12] - 2026-12-04
 

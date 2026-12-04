@@ -939,15 +939,15 @@ html, body, #app {
 
 /* A screen of frosted glass over everything (the launchpad). */
 .frost-screen {
-  background-color: color-mix(in oklab, var(--color-base-100) 72%, transparent);
-  -webkit-backdrop-filter: blur(32px) saturate(1.3);
-  backdrop-filter: blur(32px) saturate(1.3);
+  background-color: color-mix(in oklab, var(--color-base-100) 86%, transparent);
+  -webkit-backdrop-filter: blur(48px) saturate(1.1);
+  backdrop-filter: blur(48px) saturate(1.1);
 }
 
 /* Behind a dialog, the page blurs as it dims. */
 dialog.modal:not(.frost-screen) {
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 
 
