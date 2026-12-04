@@ -48,6 +48,14 @@ export default {
     },
   },
   vms: {
+    title: 'Machines virtuelles',
+    runningSummary: '{n} en marche | {n} en marche',
+    stoppedSummary: '{n} arrêtée | {n} arrêtées',
+    search: 'Rechercher une VM',
+    noResult: 'Aucune VM ne correspond à « {q} ».',
+    loadFailed: 'Les VM n’ont pas pu être lues.',
+    unavailableTitle: 'Les VM ne peuvent pas encore tourner sur ce serveur',
+    autostartBadge: 'Démarrage auto',
     newVm: 'Nouvelle VM',
     empty: 'Aucune machine virtuelle pour l’instant.',
     emptyHint: 'Créez-en une à partir d’une image ISO présente sur le serveur.',
@@ -84,6 +92,8 @@ export default {
       screen: 'Écran',
     },
     busy: {
+      autostart: 'Enregistrement',
+      network: 'Changement du réseau',
       start: 'Démarrage',
       shutdown: 'Arrêt',
       reboot: 'Redémarrage',

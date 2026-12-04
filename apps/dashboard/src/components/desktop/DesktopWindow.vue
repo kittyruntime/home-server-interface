@@ -7,6 +7,7 @@ import { useDesktop, APP_LABEL, type DesktopWindow } from '../../lib/desktop'
 import { modalHostKey } from '../../lib/modal-host'
 import { windowChromeKey } from '../../lib/window-chrome'
 import { newVmRequest, vmSupportMissing, vmSupportOpen, vmsAvailable } from '../../lib/vms'
+import AppsTabs from '../apps/AppsTabs.vue'
 import AppIcon from './AppIcon.vue'
 import { useAuth } from '../../lib/auth'
 import { useConfirm } from '../../lib/confirm'
@@ -175,7 +176,8 @@ function onMaximizeClick() {
       </div>
       <div v-else class="flex items-center gap-2 min-w-0">
         <AppIcon :app="win.appId" :stroke-width="2" class="w-3.5 h-3.5 text-base-content/75 shrink-0" />
-        <span class="eyebrow truncate text-base-content">{{ APP_LABEL[win.appId] }}</span>
+        <AppsTabs v-if="win.appId === 'apps' && isAdmin" compact @pointerdown.stop @dblclick.stop />
+        <span v-else class="eyebrow truncate text-base-content">{{ APP_LABEL[win.appId] }}</span>
       </div>
       <div ref="titleControls" class="contents" />
     </div>

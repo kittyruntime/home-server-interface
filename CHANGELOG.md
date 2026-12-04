@@ -21,6 +21,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   server; a choice it cannot run (a recent desktop OS without ovmf or swtpm)
   is refused before anything is made, with what to install.
 
+### Changed
+
+- Apps: the Installed / App Store tabs sit in the app's header (or its
+  window's title bar) instead of a row of their own.
+- Virtual machines: the VMs page is laid out like the containers: a title
+  with how many run, a search, one list with each VM's tile, technical line,
+  state, one action for that state and the rest in its menu.
+
 ## [1.99.12] - 2026-12-04
 
 ### Fixed

@@ -21,6 +21,7 @@ import { showAppsView } from '../lib/apps-view'
 // their own chunks and load when their app is first opened.
 import type AppsPanelT from '../components/apps/AppsPanel.vue'
 import { newVmRequest, vmSupportMissing, vmSupportOpen, vmsAvailable } from '../lib/vms'
+import AppsTabs from '../components/apps/AppsTabs.vue'
 import { ActivityPanel, AppsPanel, AssistantPanel, FileBrowserPanel, MonitorPanel, VmsPanel, SettingsPanel, SharingPanel, StoragePanel, prefetchPanel, prefetchPanels } from '../lib/panels'
 import AccountMenu from '../components/AccountMenu.vue'
 import ActivityPopover from '../components/ActivityPopover.vue'
@@ -459,7 +460,8 @@ onUnmounted(() => {
           <!-- Top bar, for the apps without a bar of their own: Files (its
              toolbar) and the dashboard (its boards) carry their own header. -->
           <header v-if="activeApp !== 'files' && activeApp !== 'dashboard'" class="h-11 flex items-center justify-between px-4 sm:px-6 border-b border-base-content/10 flex-shrink-0">
-            <span class="eyebrow">{{ activeAppLabel }}</span>
+            <AppsTabs v-if="activeApp === 'apps' && isAdmin" />
+            <span v-else class="eyebrow">{{ activeAppLabel }}</span>
             <Button
               v-if="activeApp === 'apps' && isAdmin"
               size="xs"

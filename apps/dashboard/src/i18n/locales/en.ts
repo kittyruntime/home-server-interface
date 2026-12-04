@@ -47,6 +47,14 @@ export default {
     },
   },
   vms: {
+    title: 'Virtual machines',
+    runningSummary: '{n} running | {n} running',
+    stoppedSummary: '{n} stopped | {n} stopped',
+    search: 'Search VMs',
+    noResult: 'No VM matches “{q}”.',
+    loadFailed: 'The VMs could not be read.',
+    unavailableTitle: 'VMs cannot run on this server yet',
+    autostartBadge: 'Autostart',
     newVm: 'New VM',
     empty: 'No virtual machine yet.',
     emptyHint: 'Create one from an ISO image on the server.',
@@ -83,6 +91,8 @@ export default {
       screen: 'Screen',
     },
     busy: {
+      autostart: 'Saving',
+      network: 'Changing the network',
       start: 'Starting',
       shutdown: 'Shutting down',
       reboot: 'Restarting',
