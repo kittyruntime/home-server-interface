@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Card } from '@/components/ui/card'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CheckIcon } from '@lucide/vue'
 import { ACCENT_COLORS, ACCENT_NAMES, THEMES, type AccentChoice, type Appearance, type Density } from '../lib/appearance'
 import ThemePreview from './ThemePreview.vue'
@@ -25,6 +26,12 @@ const radius = computed({ get: () => appearance.value.radius, set: v => setAppea
 const density = computed({ get: () => appearance.value.density, set: v => setAppearance({ density: v }) })
 
 const DENSITIES: Density[] = ['compact', 'default', 'roomy']
+
+// The groups hand back strings; an empty one is the selected item clicked again.
+function pickRadius(v: unknown) {
+  const r = RADII.find(x => String(x.value) === v)
+  if (r) radius.value = r.value
+}
 
 const RADII: { value: Appearance['radius']; key: string }[] = [
   { value: 2, key: 'theme' },
@@ -87,15 +94,10 @@ const pickingWallpaper = ref(false)
     <div class="space-y-2">
       <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('appearance.roundness') }}</h4>
       <Card class="gap-0 py-0 px-4 py-3">
-        <div role="radiogroup" :aria-label="t('appearance.roundness')" class="tabs tabs-box tabs-sm w-fit">
-          <input
-            v-for="r in RADII" :key="r.value"
-            type="radio" name="appearance-radius" :value="r.value"
-            class="tab"
-            :aria-label="t(`appearance.radii.${r.key}`)"
-            v-model="radius"
-          >
-        </div>
+        <ToggleGroup type="single" variant="tabs" size="sm" class="flex-wrap" :model-value="String(radius)" :aria-label="t('appearance.roundness')"
+          @update:model-value="pickRadius">
+          <ToggleGroupItem v-for="r in RADII" :key="r.value" :value="String(r.value)" class="px-3">{{ t(`appearance.radii.${r.key}`) }}</ToggleGroupItem>
+        </ToggleGroup>
       </Card>
     </div>
 
@@ -103,15 +105,10 @@ const pickingWallpaper = ref(false)
     <div class="space-y-2">
       <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('appearance.density') }}</h4>
       <Card class="gap-0 py-0 px-4 py-3">
-        <div role="radiogroup" :aria-label="t('appearance.density')" class="tabs tabs-box tabs-sm w-fit">
-          <input
-            v-for="d in DENSITIES" :key="d"
-            type="radio" name="appearance-density" :value="d"
-            class="tab"
-            :aria-label="t(`appearance.densities.${d}`)"
-            v-model="density"
-          >
-        </div>
+        <ToggleGroup type="single" variant="tabs" size="sm" class="flex-wrap" :model-value="density" :aria-label="t('appearance.density')"
+          @update:model-value="v => { if (typeof v === 'string' && v) density = v as typeof density }">
+          <ToggleGroupItem v-for="d in DENSITIES" :key="d" :value="d" class="px-3">{{ t(`appearance.densities.${d}`) }}</ToggleGroupItem>
+        </ToggleGroup>
       </Card>
     </div>
 

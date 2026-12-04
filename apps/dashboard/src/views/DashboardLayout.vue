@@ -477,8 +477,8 @@ onUnmounted(() => {
           <!-- Content: the keyed wrapper (not the panels: FileBrowserPanel is
              multi-root) cross-fades on app switch, like routes do. -->
           <div :class="['min-w-0 flex-1', activeApp !== 'dashboard' ? 'overflow-hidden' : 'overflow-auto']">
-            <Transition name="ui-fade" mode="out-in">
-              <div :key="activeApp" class="mobile-density h-full route-fade">
+            <Transition name="app-switch" mode="out-in">
+              <div :key="activeApp" class="mobile-density h-full">
                 <DashboardPanel v-if="activeApp === 'dashboard'" class="h-full" @navigate="onDashboardNavigate" />
                 <FileBrowserPanel v-else-if="activeApp === 'files'" class="h-full" />
                 <AppsPanel v-else-if="activeApp === 'apps'" ref="appsPanelRef" class="h-full" />
