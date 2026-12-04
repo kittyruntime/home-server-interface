@@ -12,6 +12,8 @@ browser. HSI drives [libvirt](https://libvirt.org/) and QEMU/KVM; each VM's
 configuration stays a standard libvirt file you can change yourself. Admins
 only: a VM reaches the whole server.
 
+![The VMs app with three virtual machines](../../../../assets/vms.png)
+
 ## What it needs
 
 - The packages `libvirt-daemon-system`, `libvirt-clients`, `qemu-system-x86`,
