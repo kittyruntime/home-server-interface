@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Interface: cards, bars, menus and windows keep only a blurred
+  translucency; the glass sheen, the lit edges and the drop shadows are gone.
+
 ## [1.99.12] - 2026-12-04
 
 ### Fixed

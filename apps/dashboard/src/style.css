@@ -807,13 +807,13 @@ html, body, #app {
   --menu-active-fg: var(--color-base-content);
 }
 
-/* ── Glass surfaces ────────────────────────────────────────────────────────
-   Cards are a pane of frosted glass over the app's ambient field: the theme's
-   base-100 at partial opacity, blurred and saturated behind, a lit top edge,
-   a hairline rim and a soft drop shadow. Every value derives from the theme,
-   so all themes, accents and roundness steps keep working. light-dark()
-   follows the theme's color-scheme. Without backdrop-filter, or when the
-   system asks for less transparency, a card is the solid base-100 surface. */
+/* ── Frosted surfaces ──────────────────────────────────────────────────────
+   Cards are a frosted pane over the app's ambient field: the theme's base-100
+   at partial opacity, blurred behind where it is large enough to matter, and
+   a hairline rim. No sheen, no lit edge, no drop shadow: transparency and
+   blur only. Every value derives from the theme, so all themes, accents and
+   roundness steps keep working. Without backdrop-filter, or when the system
+   asks for less transparency, a card is the solid base-100 surface. */
 
 /* Declared on each surface, not on :root: a var() inside a custom property
    resolves where it is declared, so a pane in a dark area takes the dark
@@ -822,11 +822,6 @@ html, body, #app {
   --frost-tint: color-mix(in oklab, var(--color-base-100) 84%, transparent);
   --frost-blur: blur(20px) saturate(1.4);
   --frost-rim: color-mix(in oklab, var(--color-base-content) 9%, transparent);
-  --frost-light: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.07));
-  --frost-sheen: light-dark(rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.03));
-  --frost-shadow:
-    0 1px 1px light-dark(rgb(0 0 0 / 0.03), rgb(0 0 0 / 0.25)),
-    0 10px 30px -14px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.45));
 }
 
 @layer components {
@@ -835,23 +830,18 @@ html, body, #app {
     position: relative;
     isolation: isolate;
     background-color: var(--frost-tint);
-    /* The sheen: light caught along the top of the pane, fading downwards. */
-    background-image: linear-gradient(180deg, var(--frost-sheen), transparent 38%);
     /* No backdrop blur on a pane: at this opacity it barely shows, and the
        browser would redo it for every card on every scroll. Only the few
-       large surfaces blur (.frost-blur, below). */
+       large surfaces blur (below). */
     border: 1px solid var(--frost-rim);
-    box-shadow:
-      inset 0 1px 0 0 var(--frost-light),
-      inset 0 0 0 1px color-mix(in oklab, var(--frost-light) 35%, transparent),
-      var(--frost-shadow);
+    box-shadow: none;
   }
 
   /* A pane inside a pane is not frosted again: one blur is clearer than two.
      A dialog or a menu (.frost-top) stays a full pane wherever it opens. */
   :is([data-slot="card"], .frost) :is([data-slot="card"], .frost):not(.frost-top) {
     background-color: color-mix(in oklab, var(--color-base-100) 72%, transparent);
-    box-shadow: inset 0 1px 0 0 var(--frost-light);
+    box-shadow: none;
   }
 
   /* The field behind the panes: a faint wash of the theme's own colors, so
@@ -869,8 +859,8 @@ html, body, #app {
 
 /* Unlayered, like the tokens they override. */
 /* Variants of the pane. A strong pane carries text over a wallpaper (an
-   active window, a dialog); a bar is a pane along an edge, without corners
-   or drop shadow; a menu floats above the content. */
+   active window, a dialog); a bar is a pane along an edge, without corners;
+   a menu floats above the content. */
 /* The surfaces that blur what is behind them: the bars, the windows, the
    menus and the dialogs. Few and large, so the cost stays low. */
 .frost:is(.frost-bar, .frost-strong, .frost-soft, .frost-menu) {
@@ -882,9 +872,8 @@ html, body, #app {
 .frost.frost-bar {
   --frost-tint: color-mix(in oklab, var(--color-base-100) 82%, transparent);
   border-width: 0;
-  /* The lit edge faces the content: the right side by default. */
+  /* The hairline faces the content: the right side by default. */
   box-shadow: var(--frost-edge, inset -1px 0 0 0 var(--frost-rim));
-  background-image: none;
 }
 .frost.frost-bar.frost-edge-top { --frost-edge: inset 0 1px 0 0 var(--frost-rim); }
 
@@ -911,9 +900,6 @@ html, body, #app {
 }
 .frost.frost-menu {
   --frost-tint: color-mix(in oklab, var(--color-base-100) 85%, transparent);
-  --frost-shadow:
-    0 2px 4px light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.3)),
-    0 18px 40px -16px light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.55));
 }
 
 /* Inside the content of an app (the classic layout's main area, a desktop
@@ -962,7 +948,6 @@ dialog.modal:not(.frost-screen) {
   .frost:is(.frost-bar, .frost-strong, .frost-soft, .frost-menu),
   :is([data-slot="card"], .frost) :is([data-slot="card"], .frost) {
     background-color: var(--color-base-100);
-    background-image: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
