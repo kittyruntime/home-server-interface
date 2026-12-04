@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.99.12] - 2026-12-04
+
 ### Fixed
 
 - Virtual machines: whether UEFI firmware can be used is asked to libvirt
@@ -2883,7 +2885,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.11...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.12...HEAD
+[1.99.12]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.11...v1.99.12
 [1.99.11]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.10...v1.99.11
 [1.99.10]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.9...v1.99.10
 [1.99.9]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.8...v1.99.9
