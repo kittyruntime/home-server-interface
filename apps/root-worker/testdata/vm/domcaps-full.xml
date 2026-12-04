@@ -1,0 +1,28 @@
+<domainCapabilities>
+  <path>/usr/bin/qemu-system-x86_64</path>
+  <domain>kvm</domain>
+  <machine>pc-q35-9.2</machine>
+  <arch>x86_64</arch>
+  <os supported='yes'>
+    <enum name='firmware'>
+      <value>efi</value>
+    </enum>
+    <loader supported='yes'>
+      <value>/usr/share/OVMF/OVMF_CODE_4M.ms.fd</value>
+      <enum name='type'><value>rom</value><value>pflash</value></enum>
+      <enum name='readonly'><value>yes</value><value>no</value></enum>
+      <enum name='secure'><value>yes</value><value>no</value></enum>
+    </loader>
+  </os>
+  <devices>
+    <disk supported='yes'>
+      <enum name='diskDevice'><value>disk</value><value>cdrom</value></enum>
+      <enum name='bus'><value>fdc</value><value>scsi</value><value>virtio</value><value>usb</value><value>sata</value></enum>
+    </disk>
+    <tpm supported='yes'>
+      <enum name='model'><value>tpm-tis</value><value>tpm-crb</value></enum>
+      <enum name='backendModel'><value>emulator</value></enum>
+      <enum name='backendVersion'><value>2.0</value></enum>
+    </tpm>
+  </devices>
+</domainCapabilities>
