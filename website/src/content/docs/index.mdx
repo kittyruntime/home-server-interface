@@ -1,50 +1,229 @@
 ---
-title: Home Server Interface
-description: Turn your Linux server into a private cloud, NAS, and app platform.
+title: Home Server Interface, an open-source NAS and home server dashboard
+description: Open-source dashboard that turns a Linux server into a NAS, private cloud and app platform. Files, Docker apps, RAID, LVM and ZFS storage, virtual machines, backups and monitoring in one interface.
 template: splash
+head:
+  - tag: meta
+    attrs: { property: og:image, content: https://kittyruntime.github.io/home-server-interface/og.png }
+  - tag: meta
+    attrs: { property: og:image:alt, content: The Home Server Interface dashboard }
+  - tag: meta
+    attrs: { name: twitter:card, content: summary_large_image }
+  - tag: meta
+    attrs: { name: twitter:image, content: https://kittyruntime.github.io/home-server-interface/og.png }
+  - tag: script
+    attrs: { type: application/ld+json }
+    content: '{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Home Server Interface","alternateName":"HSI","applicationCategory":"UtilitiesApplication","operatingSystem":"Linux","description":"Open-source dashboard that turns a Linux server into a NAS, private cloud and app platform: files, Docker apps, RAID, LVM and ZFS storage, virtual machines, backups and monitoring.","url":"https://kittyruntime.github.io/home-server-interface/","downloadUrl":"https://github.com/kittyruntime/home-server-interface/releases/latest","license":"https://www.mozilla.org/en-US/MPL/2.0/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"screenshot":"https://kittyruntime.github.io/home-server-interface/og.png"}'
 hero:
-  tagline: Turn your Linux server into a private cloud, NAS, and app platform. Manage files, run Docker apps, operate real storage and monitor your hardware from one dashboard, without giving up the shell.
+  title: Your Linux server, as a NAS and a private cloud
+  tagline: Home Server Interface (HSI) is a free, open-source dashboard for a single Linux server. Share files, run Docker apps from an App Store, manage RAID, LVM and ZFS storage, run virtual machines, back up your data and watch your hardware, without giving up the shell.
+  image:
+    file: ../../assets/dashboard.png
+    alt: The HSI dashboard with alerts, CPU, memory, volumes, backups and apps
   actions:
-    - text: Install
+    - text: Install HSI
       link: /home-server-interface/guide/install/
       icon: right-arrow
-    - text: Features
-      link: /home-server-interface/guide/features/storage/
+    - text: Take the tour
+      link: /home-server-interface/guide/features/interface/
+      variant: minimal
+    - text: GitHub
+      link: https://github.com/kittyruntime/home-server-interface
+      icon: github
       variant: minimal
 ---
 
-import { Card, CardGrid, LinkCard } from "@astrojs/starlight/components"
+import { Card, CardGrid, LinkCard, Steps } from "@astrojs/starlight/components"
 
-![The HSI dashboard](../../assets/dashboard.png)
+## Install in one command
 
-## Why HSI?
+On a 64-bit Linux server (Ubuntu 24.04 on x86-64, or a 64-bit ARM board such as a
+Raspberry Pi 4 or 5):
 
-Most home-server tooling makes you choose between a friendly dashboard that hides
-Linux, or a raw admin panel that assumes you already know the command line. HSI
-aims for the middle ground.
+```bash
+curl -fsSL https://raw.githubusercontent.com/kittyruntime/home-server-interface/main/scripts/install.sh | sudo bash
+```
+
+<Steps>
+
+1. The installer checks the host packages HSI needs, offers the optional ones
+   (Docker, Samba, libvirt...) and starts three systemd services.
+2. It prints a one-time setup link, served over HTTPS by HSI's own certificate
+   authority.
+3. Open it, create the administrator, name the server: the setup assistant points
+   to a first volume, shares and alerts.
+
+</Steps>
+
+Updates are signed and installed side by side: HSI takes a snapshot first and
+puts the previous version back if the new one does not start. See [Install](/home-server-interface/guide/install/).
+
+## Everything a home server does, in one place
 
 <CardGrid>
-  <Card title="Storage you can operate" icon="setting">
-    S.M.A.R.T., `mdadm` RAID, LVM and mounts from the UI, with every change shown
-    as a plan before it runs.
+  <Card title="File manager and sharing" icon="document">
+    Resumable uploads, previews, an editor, a trash, expiring share links, and
+    SMB shares synced with HSI accounts.
+    [Files](/home-server-interface/guide/features/files/)
   </Card>
-  <Card title="A real file manager" icon="document">
-    Resumable uploads, an inline editor, share links and per-user Places.
+  <Card title="Docker apps and an App Store" icon="rocket">
+    Install self-hosted apps in a few clicks, or run any container. Every app is a
+    standard Docker Compose file. [Apps](/home-server-interface/guide/features/apps/)
   </Card>
-  <Card title="Apps and Docker together" icon="rocket">
-    A curated App Store, or any container by hand, stored as standard Compose files.
+  <Card title="RAID, LVM and ZFS storage" icon="setting">
+    Disks and S.M.A.R.T. health, `mdadm` RAID, LVM, ZFS pools, datasets and
+    snapshots, mounts. Every change is shown as a plan before it runs.
+    [Storage](/home-server-interface/guide/features/storage/)
   </Card>
-  <Card title="Linux stays visible" icon="open-book">
-    The shares, fstab entries and systemd units HSI writes are yours to inspect and
-    edit. The backend runs unprivileged; root operations go through an isolated worker.
+  <Card title="Virtual machines" icon="laptop">
+    Run a Linux server or a desktop system with libvirt and KVM, on the local
+    network or a private one, with its screen in the browser.
+    [Virtual machines](/home-server-interface/guide/features/virtual-machines/)
+  </Card>
+  <Card title="Backups with history" icon="approve-check">
+    rsync copies or encrypted, deduplicated restic snapshots, to a disk, another
+    server or cloud storage, plus a backup of HSI's own configuration.
+    [Data backups](/home-server-interface/guide/data-backups/)
+  </Card>
+  <Card title="Monitoring and alerts" icon="information">
+    Live CPU, memory, disk and network metrics with history, processes,
+    temperatures, UPS, alerts by email, push or webhook, and an audit log.
+    [Monitoring](/home-server-interface/guide/features/monitoring/)
+  </Card>
+  <Card title="Users, groups and permissions" icon="padlock">
+    Several accounts, groups, permissions per folder, delegated administration,
+    two-step verification. [Users and shares](/home-server-interface/guide/features/users-shares/)
+  </Card>
+  <Card title="An AI assistant, if you want one" icon="star">
+    Chat with an assistant in the dashboard, or connect Claude or another MCP
+    client. It acts as your account, never with more rights.
+    [Assistant](/home-server-interface/guide/assistant/)
   </Card>
 </CardGrid>
+
+## A tour of the interface
+
+### Storage you can actually operate
+
+![Storage overview with capacity, disk health and the path from disks to folders](../../assets/storage.png)
+
+HSI shows the whole chain, from the disks in the machine to the folders you
+share: S.M.A.R.T. health, arrays, volume groups, ZFS pools and mounts. Creating a
+RAID 5 volume, growing it with a new disk or replacing a failing one goes
+through a review of the exact commands, and nothing destructive runs without
+your confirmation. Read the [storage guide](/home-server-interface/guide/features/storage/)
+and the [storage glossary](/home-server-interface/guide/features/storage-glossary/).
+
+### A real file manager in the browser
+
+![The file manager showing a photos folder](../../assets/files.png)
+
+Browse your Places, upload large files that resume after a cut, preview photos,
+videos and documents, edit text files, and share a link that expires. On a ZFS
+or LVM volume with snapshots, earlier versions of a file come back in one click.
+See [Files](/home-server-interface/guide/features/files/).
+
+### Self-hosted apps without the shell
+
+![The App Store with its categories and apps ready to install](../../assets/app-store.png)
+
+The App Store installs media servers, photo libraries, password managers, home
+automation and more, with pinned image versions and updates you approve. Your
+own Compose files work too, and stay usable with or without HSI.
+See [Apps](/home-server-interface/guide/features/apps/).
+
+### Virtual machines for everyday use
+
+![The VMs app with three virtual machines](../../assets/vms.png)
+
+Create a VM from an ISO image, start it with the server, and use its screen from
+the browser. HSI reads what the host supports (KVM, UEFI, Secure Boot, TPM) and
+only offers what will work; each VM stays a standard libvirt file you can edit.
+See [Virtual machines](/home-server-interface/guide/features/virtual-machines/).
+
+### Know what your server is doing
+
+![Live performance with CPU, memory, disks and network](../../assets/monitoring.png)
+
+Performance, processes and history, alerts when a disk fails or a RAID array
+degrades, and an audit trail of every privileged action.
+See [Monitoring](/home-server-interface/guide/features/monitoring/).
+
+### Windows, or one app at a time
+
+![Desktop mode with the file manager and the apps in windows](../../assets/desktop.png)
+
+Use one app at a time from the sidebar, or turn on desktop mode to work in
+windows. The interface works on a phone and a tablet, in light and dark themes,
+in English and French. See [Interface](/home-server-interface/guide/features/interface/).
+
+## Built on standard Linux
+
+<CardGrid>
+  <Card title="Your server stays yours" icon="open-book">
+    Shares, fstab entries, Compose files, libvirt domains and systemd units are the
+    standard ones. If HSI is gone, [everything keeps working](/home-server-interface/guide/manage-without-hsi/).
+  </Card>
+  <Card title="Least privilege" icon="padlock">
+    The web backend runs as an unprivileged user. Root operations go through a
+    separate worker that only accepts known operations, each one logged.
+  </Card>
+  <Card title="Plans before changes" icon="list-format">
+    Storage, network and VM changes show the commands they will run. A network
+    change is undone on its own if the dashboard can no longer be reached.
+  </Card>
+  <Card title="HTTPS from the start" icon="approve-check-circle">
+    A local certificate authority, your own certificate, or a reverse proxy.
+    See [Secure access](/home-server-interface/guide/secure-access/).
+  </Card>
+</CardGrid>
+
+## Frequently asked questions
+
+### Is Home Server Interface free?
+
+Yes. HSI is open source under the Mozilla Public License 2.0, with no paid
+edition and no account to create. Its anonymous daily telemetry can be turned
+off in **Settings > Telemetry**.
+
+### What hardware does it run on?
+
+Any 64-bit server, mini PC or ARM board that runs Linux: Ubuntu 24.04 on x86-64 is
+the tested system, and arm64 boards such as a Raspberry Pi 4 or 5 are supported.
+Storage features use the disks you already have; no specific case or brand is
+needed. See the [requirements](/home-server-interface/guide/install/#requirements).
+
+### Can I keep using the command line?
+
+Yes. HSI writes standard configuration files and reads the server's real state,
+so changes made in a shell show up in the dashboard. The
+[manage without HSI](/home-server-interface/guide/manage-without-hsi/) page lists
+the files and commands behind each feature.
+
+### Can several people use it?
+
+Yes. Each person has an account with their own Places, permissions and
+appearance. Administrators can delegate user or storage management, and SMB
+shares use the same accounts.
+
+### How do I reach it from outside my home?
+
+HSI is served over HTTPS on your local network. To reach it from outside, put it
+behind a reverse proxy or a VPN; see [Secure access](/home-server-interface/guide/secure-access/).
+
+### Is it ready for my data?
+
+HSI is in beta: every feature is in daily use, and each release is tested on
+virtual machines with real disks (RAID, ZFS, updates, recovery) before it ships.
+Keep a backup of anything you cannot lose, as with any storage system.
 
 ## Learn more
 
 <CardGrid>
-  <LinkCard title="Install" href="/home-server-interface/guide/install/" description="Requirements, the install command and the first login." />
+  <LinkCard title="Install" href="/home-server-interface/guide/install/" description="Requirements, the install command, updates, rollback and the first login." />
+  <LinkCard title="Interface tour" href="/home-server-interface/guide/features/interface/" description="The sidebar, desktop mode, your profile and where each setting lives." />
   <LinkCard title="Manage without HSI" href="/home-server-interface/guide/manage-without-hsi/" description="The files and commands behind everything HSI manages." />
   <LinkCard title="Architecture" href="/home-server-interface/development/architecture/" description="How the backend, the privileged worker and the broker fit together." />
-  <LinkCard title="Development" href="/home-server-interface/development/setup/" description="Run HSI locally and contribute." />
+  <LinkCard title="Contribute" href="/home-server-interface/development/setup/" description="Run HSI locally and send a change." />
+  <LinkCard title="Releases" href="https://github.com/kittyruntime/home-server-interface/releases" description="What changed in each version." />
 </CardGrid>
