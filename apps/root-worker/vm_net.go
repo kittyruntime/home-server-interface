@@ -123,21 +123,26 @@ const natNetworkXML = `<network>
 func virshDefineStep(verb, target, summary, content string) planStep {
 	argv := virshArgv(verb, "<file>")
 	return planStep{Kind: "create", Target: target, Summary: summary, Command: argv, Diff: content, run: func() (string, error) {
-		f, err := os.CreateTemp("", "hsi-vm-*.xml")
-		if err != nil {
-			return "", err
-		}
-		defer os.Remove(f.Name())
-		if _, err := f.WriteString(content); err != nil {
-			f.Close()
-			return "", err
-		}
-		f.Close()
-		if out, err := runArgv(virshArgv(verb, f.Name())); err != nil {
-			return "", cmdError{cmdErrMessage(out, err)}
-		}
-		return "", nil
+		return "", virshDefine(verb, content)
 	}}
+}
+
+// virshDefine hands an XML to virsh through a temporary file.
+func virshDefine(verb, content string) error {
+	f, err := os.CreateTemp("", "hsi-vm-*.xml")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	if _, err := f.WriteString(content); err != nil {
+		f.Close()
+		return err
+	}
+	f.Close()
+	if out, err := runArgv(virshArgv(verb, f.Name())); err != nil {
+		return cmdError{cmdErrMessage(out, err)}
+	}
+	return nil
 }
 
 // ensureNetworkSteps defines, autostarts and starts a libvirt network that
