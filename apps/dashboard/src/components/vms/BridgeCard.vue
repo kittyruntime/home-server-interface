@@ -67,14 +67,13 @@ async function settle(keep: boolean) {
       <Button size="sm" variant="outline" @click="settle(false)">{{ t('vmBridge.undo') }}</Button>
     </div>
   </Card>
-  <Card v-else-if="!network.bridge && network.iface" class="block px-4 py-3">
+  <!-- Only when it can act: the support card explains a bridge HSI cannot make. -->
+  <Card v-else-if="!network.bridge && network.canBridge" class="block px-4 py-3">
     <div class="flex flex-wrap items-start gap-x-4 gap-y-3">
       <NetworkIcon class="mt-0.5 size-4 shrink-0 text-base-content/70" aria-hidden="true" />
       <div class="min-w-0 flex-1 basis-64">
         <h3 class="text-sm font-semibold text-base-content">{{ t('vmBridge.title') }}</h3>
         <p class="mt-0.5 text-xs text-base-content/80">{{ t('vmBridge.macvtap', { iface: network.iface }) }}</p>
-        <p v-if="network.why === 'unmanaged'" class="mt-1 text-xs text-base-content/70">{{ t('vmBridge.unmanaged', { iface: network.iface }) }}</p>
-        <p v-else-if="network.why === 'container'" class="mt-1 text-xs text-base-content/70">{{ t('vmBridge.container') }}</p>
         <p v-if="err" role="alert" class="mt-1 status-text text-error"><span class="status-tag">[ERR]</span> {{ err }}</p>
       </div>
       <Button v-if="network.canBridge" variant="outline" size="sm" class="ml-auto" :disabled="busy" @click="create">{{ t('vmBridge.create') }}</Button>

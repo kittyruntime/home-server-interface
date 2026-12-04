@@ -133,3 +133,25 @@ export function isoStartDir(chosen: string, found: string[]): string {
   const p = chosen || found[0] || ''
   return p ? parentDir(p) : '/'
 }
+
+// ── What the server supports ────────────────────────────────────────────────
+
+export type VmCaps = Awaited<ReturnType<typeof trpc.vm.caps.query>>
+export type SupportKey = 'kvm' | 'uefi' | 'secureBoot' | 'tpm' | 'bridge' | 'container'
+/** hint: what to do about a missing piece (a key of vmSupport.hint), '' when nothing. */
+export type SupportLine = { key: SupportKey; ok: boolean; hint: string }
+
+/** One line per piece a VM can need, the missing ones first. */
+export function supportLines(c: VmCaps): SupportLine[] {
+  const bridgeHint = c.network.bridge ? '' : c.network.canBridge ? 'create' : c.network.why || 'unmanaged'
+  const lines: SupportLine[] = [
+    { key: 'kvm', ok: c.caps.kvm, hint: c.caps.kvm ? '' : 'libvirt' },
+    { key: 'uefi', ok: c.caps.uefi, hint: c.caps.uefi ? '' : 'ovmf' },
+    // Secure Boot comes with UEFI: its own line only when UEFI is there.
+    ...(c.caps.uefi ? [{ key: 'secureBoot' as const, ok: c.caps.secureBoot, hint: c.caps.secureBoot ? '' : 'ovmf' }] : []),
+    { key: 'tpm', ok: c.caps.tpm, hint: c.caps.tpm ? '' : 'swtpm' },
+    { key: 'bridge', ok: !!c.network.bridge, hint: bridgeHint },
+    ...(c.container ? [{ key: 'container' as const, ok: true, hint: '' }] : []),
+  ]
+  return [...lines.filter(l => !l.ok), ...lines.filter(l => l.ok)]
+}

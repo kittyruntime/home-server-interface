@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Virtual machines: a "What this server supports" card on the VMs page, read
+  from libvirt: KVM, UEFI firmware, Secure Boot, TPM emulator and the network
+  bridge, each missing piece with what to install, and a note when HSI runs
+  in a container.
+
+### Fixed
+
+- Virtual machines: each VM is built only from what libvirt reports for the
+  server; a choice it cannot run (a recent desktop OS without ovmf or swtpm)
+  is refused before anything is made, with what to install.
+
 ## [1.99.12] - 2026-12-04
 
 ### Fixed

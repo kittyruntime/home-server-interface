@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MonitorPlayIcon, PlusIcon } from '@lucide/vue'
 import { Card } from '@/components/ui/card'
@@ -10,15 +10,24 @@ import VmRow from './VmRow.vue'
 import CreateVmDialog from './CreateVmDialog.vue'
 import RemoveVmDialog from './RemoveVmDialog.vue'
 import BridgeCard from './BridgeCard.vue'
+import VmSupportCard from './VmSupportCard.vue'
+import { trpc } from '../../lib/trpc'
 import VmScreen from './VmScreen.vue'
 import { useToast } from '../../lib/toast'
-import { newVmRequest, runVmOp, useVms, type Vm, type VmAction } from '../../lib/vms'
+import { newVmRequest, runVmOp, useVms, type Vm, type VmAction, type VmCaps } from '../../lib/vms'
 
 // Virtual machines (libvirt): the list, their actions in one click, and,
 // when something is missing on the server, only what is missing.
 const { t } = useI18n()
 const toast = useToast()
 const { data, error, refresh } = useVms()
+// What the server supports, read from libvirt when the app opens and after a
+// network change.
+const caps = ref<VmCaps | null>(null)
+async function loadCaps() {
+  try { caps.value = await trpc.vm.caps.query() } catch { caps.value = null }
+}
+onMounted(loadCaps)
 const busy = ref('')
 
 const available = computed(() => data.value?.availability.available ?? false)
@@ -63,7 +72,8 @@ watch(newVmRequest, () => { if (available.value) creating.value = true })
       </Card>
 
       <template v-else-if="data">
-        <BridgeCard :network="data.network" @changed="refresh" />
+        <VmSupportCard v-if="caps" :caps="caps" />
+        <BridgeCard :network="data.network" @changed="() => { refresh(); loadCaps() }" />
         <Card v-if="!vms.length" class="block py-0">
           <EmptyState :message="t('vms.empty')" :description="t('vms.emptyHint')">
             <template #icon><MonitorPlayIcon /></template>
@@ -82,7 +92,7 @@ watch(newVmRequest, () => { if (available.value) creating.value = true })
         <p v-if="vms.length" class="px-1 text-xs text-base-content/70">{{ t('vms.editHint') }}</p>
       </template>
     </div>
-    <CreateVmDialog v-if="creating && data" :host="data.host" :network="data.network" :taken="vms.map(v => v.name)"
+    <CreateVmDialog v-if="creating && data" :caps="caps" :host="data.host" :network="data.network" :taken="vms.map(v => v.name)"
       @close="creating = false" @created="refresh" />
     <RemoveVmDialog v-if="removing" :vm="removing" @close="removing = null" @removed="refresh" />
     <VmScreen v-if="screenOf" :name="screenOf.name" @close="screenOf = null" />
