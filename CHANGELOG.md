@@ -9,8 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Interface: cards, bars, menus and windows keep only a blurred
-  translucency; the glass sheen, the lit edges and the drop shadows are gone.
+- Interface: a lighter glass. Cards, bars, menus and windows keep a faint
+  sheen, lit edge and soft shadow, with half-strength rims; the content area
+  over a wallpaper is more opaque and much more blurred (90 %, 64 px), and the
+  sidebars and toolbars inside an app match it, so the file manager reads as
+  one quiet surface instead of contrasted slabs.
 
 ## [1.99.12] - 2026-12-04
 
