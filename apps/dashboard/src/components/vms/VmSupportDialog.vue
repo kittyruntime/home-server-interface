@@ -74,7 +74,7 @@ async function createBridge() {
       </section>
     </div>
     <div class="flex justify-end border-t border-base-300 px-5 py-3">
-      <Button variant="outline" size="sm" @click="emit('close')">{{ t('vmScreen.close') }}</Button>
+      <Button variant="secondary" size="sm" class="min-w-20" @click="emit('close')">{{ t('vmScreen.close') }}</Button>
     </div>
   </Modal>
 </template>
