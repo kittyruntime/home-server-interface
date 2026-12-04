@@ -431,7 +431,7 @@ onUnmounted(() => {
               :aria-label="t('ui.views.DashboardLayout.account')"
               class="group size-9 rounded-full p-0 select-none hover:bg-transparent"
             >
-              <Avatar class="size-9 overflow-visible text-xs opacity-80 transition-all duration-150 group-hover:opacity-100 group-data-[state=open]:opacity-100 group-data-[state=open]:ring-2 group-data-[state=open]:ring-primary group-data-[state=open]:ring-offset-2 group-data-[state=open]:ring-offset-base-100">
+              <Avatar class="size-9 overflow-visible text-xs opacity-80 transition-[opacity,box-shadow] duration-150 group-hover:opacity-100 group-data-[state=open]:opacity-100 group-data-[state=open]:ring-2 group-data-[state=open]:ring-primary group-data-[state=open]:ring-offset-2 group-data-[state=open]:ring-offset-base-100">
                 <AvatarFallback class="bg-primary font-bold text-primary-content">{{ initials }}</AvatarFallback>
               </Avatar>
             </Button>
@@ -520,7 +520,7 @@ onUnmounted(() => {
             class="absolute bottom-0 left-1/2 -translate-x-1/2 w-5 h-0.5 bg-primary rounded-t-full" />
           <Button variant="ghost" @click="selectApp(item.id)" :aria-label="item.label"
             :aria-current="isActive(item.id) ? 'page' : undefined"
-            :class="['relative h-11 w-full max-w-11 rounded-xl transition-all duration-150 hover:bg-transparent [&_svg:not([class*=size-])]:size-5',
+            :class="['relative h-11 w-full max-w-11 rounded-xl transition-colors duration-150 hover:bg-transparent [&_svg:not([class*=size-])]:size-5',
                      isActive(item.id) ? 'text-primary' : 'text-base-content/70']">
             <SidebarNavIcon :id="item.id" />
             <span v-if="item.id === 'settings' && updateAvailable && !isActive('settings')"
@@ -558,7 +558,7 @@ onUnmounted(() => {
         <!-- On a phone the bell opens the Activity page itself: a popover there
            would cover the whole screen anyway. -->
         <Button v-if="isMobile" variant="ghost" :aria-label="t('ui.views.DashboardLayout.activity')"
-          :class="['relative h-11 min-w-0 flex-1 rounded-xl transition-all duration-150 hover:bg-transparent',
+          :class="['relative h-11 min-w-0 flex-1 rounded-xl transition-colors duration-150 hover:bg-transparent',
                    activeApp === 'activity' ? 'text-primary' : 'text-base-content/70']"
           @click="openActivity">
           <!-- The dot and the count sit on the icon, not on the wide button. -->
@@ -576,7 +576,7 @@ onUnmounted(() => {
           <template #default="{ initials }">
             <Button variant="ghost" :aria-label="t('ui.views.DashboardLayout.account')"
               class="group h-11 min-w-0 flex-1 text-xs font-bold select-none hover:bg-transparent">
-              <Avatar class="size-8 overflow-visible opacity-80 transition-all duration-150 group-data-[state=open]:opacity-100 group-data-[state=open]:ring-2 group-data-[state=open]:ring-primary group-data-[state=open]:ring-offset-2 group-data-[state=open]:ring-offset-base-100">
+              <Avatar class="size-8 overflow-visible opacity-80 transition-[opacity,box-shadow] duration-150 group-data-[state=open]:opacity-100 group-data-[state=open]:ring-2 group-data-[state=open]:ring-primary group-data-[state=open]:ring-offset-2 group-data-[state=open]:ring-offset-base-100">
                 <AvatarFallback class="bg-primary font-bold text-primary-content">{{ initials }}</AvatarFallback>
               </Avatar>
             </Button>

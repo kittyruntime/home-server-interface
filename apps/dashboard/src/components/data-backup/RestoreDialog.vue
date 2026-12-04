@@ -272,7 +272,7 @@ onUnmounted(() => {
       <!-- Progress -->
       <template v-else-if="running">
         <p class="text-sm text-base-content">{{ t('uip.backups.RestoreDialog.restoring', { p0: progress !== null ? `, ${Math.round(progress * 100)}%` : '' }) }}</p>
-        <Progress class="h-2 rounded-full bg-base-200" :model-value="Math.round((progress ?? 0) * 100)" indicator-class="bg-primary transition-all" />
+        <Progress class="h-2 rounded-full bg-base-200" :model-value="Math.round((progress ?? 0) * 100)" indicator-class="bg-primary transition-transform" />
       </template>
 
       <p v-else-if="unknown" role="alert" class="status-text text-warning"><span class="status-tag">[WARN]</span> {{ t('ui.backups.RestoreDialog.theStatusOfThisRestore') }}</p>

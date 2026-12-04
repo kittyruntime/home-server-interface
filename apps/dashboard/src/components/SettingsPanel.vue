@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import SectionNav from '@/components/ui/SectionNav.vue'
-import { BellIcon, BotIcon, BrickWallIcon, ChartNoAxesColumnIcon, NetworkIcon, FolderIcon, LockIcon, SaveIcon, ShieldCheckIcon, TriangleAlertIcon, UploadIcon, UserIcon, UsersIcon } from '@lucide/vue'
+import { ArchiveRestoreIcon, BellIcon, BotIcon, BrickWallIcon, CircleUserRoundIcon, DatabaseBackupIcon, FolderKeyIcon, KeyRoundIcon, NetworkIcon, RefreshCwIcon, SatelliteDishIcon, ShieldLockIcon, TriangleAlertIcon, UserRoundGroupIcon, UsersIcon } from '@lucide/vue'
 import { ref, computed, watch } from 'vue'
 import type { Component } from 'vue'
 import { useAuth } from '../lib/auth'
@@ -72,10 +72,10 @@ function focusOn(section: SectionId) {
 defineExpose({ focusOn })
 
 const ICONS: Record<SectionId, Component> = {
-  'profile': UserIcon, 'ai': BotIcon, 'users': UsersIcon, 'places': FolderIcon,
-  'permissions': LockIcon, 'groups': ShieldCheckIcon, 'alerting': TriangleAlertIcon,
-  'notifications': BellIcon, 'secure': LockIcon, 'network': NetworkIcon, 'firewall': BrickWallIcon, 'updates': UploadIcon, 'telemetry': ChartNoAxesColumnIcon,
-  'backups': SaveIcon, 'data-backups': SaveIcon,
+  'profile': CircleUserRoundIcon, 'ai': BotIcon, 'users': UsersIcon, 'places': FolderKeyIcon,
+  'permissions': KeyRoundIcon, 'groups': UserRoundGroupIcon, 'alerting': TriangleAlertIcon,
+  'notifications': BellIcon, 'secure': ShieldLockIcon, 'network': NetworkIcon, 'firewall': BrickWallIcon, 'updates': RefreshCwIcon, 'telemetry': SatelliteDishIcon,
+  'backups': ArchiveRestoreIcon, 'data-backups': DatabaseBackupIcon,
 }
 const navItems = computed(() => visibleNav.value.map(n => ({
   id: n.id, label: t(`settings.nav.${n.label}`), icon: ICONS[n.id], group: n.group && t(`settings.groups.${n.group}`),

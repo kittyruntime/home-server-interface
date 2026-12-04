@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Interface polish: clearer navigation icons (Apps, VMs, and in Settings
+  and Storage the sections that shared or misused an icon), one lighter icon
+  stroke matched to the text, smoothed fonts, balanced headings, outlined
+  photos and avatars, and transitions limited to the properties that move.
 - Apps: the Installed / App Store tabs sit in the app's header (or its
   window's title bar) instead of a row of their own.
 - Virtual machines: the VMs page is laid out like the containers: a title

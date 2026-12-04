@@ -82,7 +82,7 @@ async function remove() {
     </div>
 
     <div v-if="plan.progress" class="mt-3 flex items-center gap-3">
-      <Progress class="h-1.5 flex-1 rounded-full bg-base-200" :model-value="percent" indicator-class="rounded-full bg-primary transition-all duration-700" />
+      <Progress class="h-1.5 flex-1 rounded-full bg-base-200" :model-value="percent" indicator-class="rounded-full bg-primary transition-transform duration-700" />
       <span class="text-2xs tabular-nums text-base-content/80">{{ percent }}%</span>
     </div>
 

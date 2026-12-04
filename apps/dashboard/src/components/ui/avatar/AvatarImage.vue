@@ -59,6 +59,6 @@ onBeforeUnmount(release)
     :alt="alt"
     :referrerpolicy="referrerPolicy"
     :crossorigin="crossOrigin"
-    class="aspect-square size-full"
+    class="img-outline aspect-square size-full"
   >
 </template>
