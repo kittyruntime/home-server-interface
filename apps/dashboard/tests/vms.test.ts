@@ -103,3 +103,17 @@ test('supportLines: Secure Boot missing on its own when UEFI is there', () => {
   const lines = supportLines(capsOf({ caps: { kvm: true, uefi: true, secureBoot: false, tpm: true, buses: [] } }))
   assert.deepEqual(lines.filter(l => !l.ok).map(l => l.key), ['secureBoot'])
 })
+
+import { supportSections } from '../src/lib/vms.ts'
+
+test('supportSections groups the lines and counts what is missing', () => {
+  const s = supportSections(capsOf({
+    caps: { kvm: true, uefi: false, secureBoot: false, tpm: false, buses: [] },
+    network: { bridge: '', iface: 'eth0', canBridge: true, why: '' },
+  }))
+  assert.deepEqual(s.virtualization.map(l => l.key), ['uefi', 'tpm', 'kvm'])
+  assert.deepEqual(s.network.map(l => l.key), ['bridge'])
+  assert.equal(s.missing, 3)
+  assert.equal(s.container, '')
+  assert.equal(supportSections(capsOf()).missing, 0)
+})
