@@ -20,11 +20,22 @@ export type VmList = {
   network: { bridge: string; iface: string; canBridge: boolean; why: '' | 'unmanaged' | 'container' | 'noroute' }
 }
 
+export type VmCaps = {
+  availability: VmList['availability']
+  caps: { kvm: boolean; uefi: boolean; secureBoot: boolean; tpm: boolean; buses: string[] }
+  network: VmList['network']
+  container: string
+  virtio: boolean
+}
+
 export const vmRouter = router({
+  // What the server can run (from libvirt), for the VMs page and the form.
+  caps: adminProcedure.query(() => requestSync<VmCaps>('root.vm.caps', {}, 30_000)),
+
   list: adminProcedure.query(() => requestSync<VmList>('root.vm.list', {}, 30_000)),
 
   // The ISO images on the data volumes, for the create form.
-  isos: adminProcedure.query(() => requestSync<{ isos: string[]; virtio: boolean; uefi: boolean; system: { path: string; free: number } }>('root.vm.isos', {}, 30_000)),
+  isos: adminProcedure.query(() => requestSync<{ isos: string[]; virtio: boolean; system: { path: string; free: number } }>('root.vm.isos', {}, 30_000)),
 
   // The screen opens a WebSocket, which carries no Authorization header: a
   // ticket for that VM, used once within 30 seconds, stands for the session.

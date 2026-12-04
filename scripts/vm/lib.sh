@@ -17,10 +17,23 @@ VM_DATA_DISK_SIZE="${VM_DATA_DISK_SIZE:-4G}"
 log() { printf '\n\033[1m[vm] %s\033[0m\n' "$*"; }
 fail() { printf '\n\033[1;31m[vm] FAIL: %s\033[0m\n' "$*" >&2; exit 1; }
 
+# VM_TARGET=host:port reaches a machine inside the VM (an LXC container)
+# through the VM: every helper below then works on it unchanged.
+vm_target() {
+  if [[ -n ${VM_TARGET:-} ]]; then
+    ssh_opts=(-o "ProxyCommand=ssh -q -i $VM_DIR/id_ed25519 -p $VM_SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -W %h:%p root@127.0.0.1")
+    ssh_host=${VM_TARGET%:*}; ssh_port=${VM_TARGET##*:}
+  else
+    ssh_opts=(); ssh_host=127.0.0.1; ssh_port=$VM_SSH_PORT
+  fi
+}
+
 vm_ssh() {
-  ssh -q -i "$VM_DIR/id_ed25519" -p "$VM_SSH_PORT" \
+  local ssh_opts ssh_host ssh_port
+  vm_target
+  ssh -q -i "$VM_DIR/id_ed25519" -p "$ssh_port" "${ssh_opts[@]}" \
     -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o LogLevel=ERROR \
-    root@127.0.0.1 "$@"
+    "root@$ssh_host" "$@"
 }
 
 # Installs packages in the VM. Debian mirrors sometimes drop a download
@@ -40,15 +53,19 @@ vm_apt_install() {
 }
 
 vm_put() {
-  scp -q -i "$VM_DIR/id_ed25519" -P "$VM_SSH_PORT" \
+  local ssh_opts ssh_host ssh_port
+  vm_target
+  scp -q -i "$VM_DIR/id_ed25519" -P "$ssh_port" "${ssh_opts[@]}" \
     -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
-    "$1" "root@127.0.0.1:$2"
+    "$1" "root@$ssh_host:$2"
 }
 
 vm_get() {
-  scp -q -i "$VM_DIR/id_ed25519" -P "$VM_SSH_PORT" \
+  local ssh_opts ssh_host ssh_port
+  vm_target
+  scp -q -i "$VM_DIR/id_ed25519" -P "$ssh_port" "${ssh_opts[@]}" \
     -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
-    "root@127.0.0.1:$1" "$2"
+    "root@$ssh_host:$1" "$2"
 }
 
 vm_wait_ssh() {

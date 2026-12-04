@@ -42,7 +42,7 @@ scenario="${1:?scenario}"; archive="${2:?archive}"; version="v${3#v}"
 # The zfs scenario grows a pool with disks 5 and 6, and widens a raidz with 7.
 [[ $scenario == zfs ]] && VM_DATA_DISKS=7
 # The vms scenario runs VMs inside the test VM: KVM must reach it.
-[[ $scenario == vms ]] && { VM_CPU=host; VM_MEMORY=4096; }
+[[ $scenario == vms || $scenario == vms-lxc ]] && { VM_CPU=host; VM_MEMORY=4096; }
 REPO="kittyruntime/home-server-interface"
 DB=/opt/hsi/database/data/hsi.db
 trap 'vm_ssh "journalctl -u hsi-server -n 80 --no-pager; tail -n 200 /var/log/hsi/app.log /var/log/hsi/root-worker.log" > "$VM_DIR/hsi-server.log" 2>&1 || true; vm_stop' EXIT
@@ -1374,6 +1374,30 @@ plan_refused() {
   grep -q "$3" <<<"$out" || fail "$1 was not refused with \"$3\": $out"
 }
 
+# write_ws_client: a tiny WebSocket client that prints the first bytes the
+# screen relay sends (the VNC banner).
+write_ws_client() {
+  cat > "$VM_DIR/ws.py" <<'PY'
+import base64, json, os, socket, ssl, sys
+ticket = json.loads(sys.argv[1])["ticket"]
+s = ssl._create_unverified_context().wrap_socket(socket.create_connection(("127.0.0.1", 9001), timeout=10), server_hostname="127.0.0.1")
+key = base64.b64encode(os.urandom(16)).decode()
+s.sendall(("GET /vm-console?ticket=%s HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+           "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: binary\r\n\r\n" % (ticket, key)).encode())
+data = b""
+while b"\r\n\r\n" not in data:
+    data += s.recv(4096)
+head, rest = data.split(b"\r\n\r\n", 1)
+assert b" 101 " in head.split(b"\r\n")[0], head
+while len(rest) < 14:
+    more = s.recv(4096)
+    if not more:
+        break
+    rest += more
+print(rest[2:14].decode(errors="replace"))
+PY
+}
+
 vms_scenario() {
   local list iface reply checkpoint out
   log "Virtual machines"
@@ -1406,25 +1430,7 @@ vms_scenario() {
 
   # The screen: a ticket, then the WebSocket relays the VNC banner.
   reply=$(api vm.consoleTicket '{"name":"alpha"}')
-  cat > "$VM_DIR/ws.py" <<'PY'
-import base64, json, os, socket, ssl, sys
-ticket = json.loads(sys.argv[1])["ticket"]
-s = ssl._create_unverified_context().wrap_socket(socket.create_connection(("127.0.0.1", 9001), timeout=10), server_hostname="127.0.0.1")
-key = base64.b64encode(os.urandom(16)).decode()
-s.sendall(("GET /vm-console?ticket=%s HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-           "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: binary\r\n\r\n" % (ticket, key)).encode())
-data = b""
-while b"\r\n\r\n" not in data:
-    data += s.recv(4096)
-head, rest = data.split(b"\r\n\r\n", 1)
-assert b" 101 " in head.split(b"\r\n")[0], head
-while len(rest) < 14:
-    more = s.recv(4096)
-    if not more:
-        break
-    rest += more
-print(rest[2:14].decode(errors="replace"))
-PY
+  write_ws_client
   vm_put "$VM_DIR/ws.py" /root/ws.py
   out=$(vm_ssh "python3 /root/ws.py '$reply'")
   grep -q 'RFB 003.00' <<<"$out" || fail "the screen relay did not bring the VNC banner: $out"
@@ -1461,6 +1467,7 @@ PY
   vm_ssh '! test -e /var/lib/libvirt/images/gamma.qcow2' || fail "gamma's disk was not deleted"
   log "A VM on the system disk, from an ISO in a system disk folder"
 
+  vms_degraded
   # The bridge: not confirmed, NetworkManager takes it back; then kept.
   list=$(api_query vm.list)
   iface=$(python3 -c 'import json,sys; n=json.loads(sys.argv[1])["network"]; assert n["canBridge"] and not n["bridge"], n; print(n["iface"])' "$list") \
@@ -1481,6 +1488,100 @@ PY
   sleep 5
   api_query vm.list | python3 -c 'import json,sys; n=json.load(sys.stdin)["network"]; assert n["bridge"]=="br0", n' || fail "VMs do not see the bridge"
   log "Bridge rolled back when not confirmed, kept when confirmed"
+}
+
+# restart_libvirt: the daemon, or its QEMU part on modular installs.
+restart_libvirt() {
+  vm_ssh 'systemctl restart libvirtd 2>/dev/null || systemctl restart virtqemud' || fail "could not restart libvirt"
+  sleep 2
+}
+
+# caps_field <python expression on d>: reads vm.caps.
+caps_field() {
+  api_query vm.caps | python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"
+}
+
+# vms_degraded: without ovmf, then without swtpm, what HSI offers and refuses.
+vms_degraded() {
+  local out
+  vm_ssh 'mkdir -p /mnt/isos && test -s /mnt/isos/deg.iso || head -c 4194304 /dev/zero > /mnt/isos/deg.iso'
+  vm_ssh 'DEBIAN_FRONTEND=noninteractive apt-get remove -y -qq ovmf >/dev/null' || fail "could not remove ovmf"
+  restart_libvirt
+  [[ $(caps_field 'd["caps"]["uefi"]') == False ]] || fail "vm.caps still reports UEFI without ovmf: $(api_query vm.caps)"
+  plan_refused vm.create '{"name":"deskless","iso":"/mnt/isos/deg.iso","cpus":1,"memoryMiB":512,"diskGiB":1,"mountPoint":"/var/lib/libvirt/images","network":"nat","desktop":true}' "ovmf"
+  apply_plan vm.create '{"name":"biosvm","iso":"/mnt/isos/deg.iso","cpus":1,"memoryMiB":512,"diskGiB":1,"mountPoint":"/var/lib/libvirt/images","network":"nat"}' >/dev/null
+  out=$(vm_ssh 'virsh -c qemu:///system dumpxml biosvm')
+  grep -q "firmware='efi'" <<<"$out" && fail "a VM was defined for UEFI on a host without ovmf"
+  apply_plan vm.start '{"name":"biosvm"}' >/dev/null
+  [[ $(vm_state biosvm) == running ]] || fail "the BIOS VM does not run"
+  apply_plan vm.destroy '{"name":"biosvm"}' >/dev/null
+  apply_plan vm.remove '{"name":"biosvm","deleteDisk":true}' >/dev/null
+  log "Without ovmf: UEFI reported missing, a desktop VM refused, an ordinary VM runs with BIOS"
+  vm_apt_install ovmf || fail "could not reinstall ovmf"
+  vm_ssh 'DEBIAN_FRONTEND=noninteractive apt-get remove -y -qq swtpm >/dev/null' || fail "could not remove swtpm"
+  restart_libvirt
+  [[ $(caps_field 'd["caps"]["tpm"]') == False ]] || fail "vm.caps still reports a TPM without swtpm"
+  plan_refused vm.create '{"name":"deskless","iso":"/mnt/isos/deg.iso","cpus":1,"memoryMiB":512,"diskGiB":1,"mountPoint":"/var/lib/libvirt/images","network":"nat","desktop":true}' "swtpm"
+  vm_apt_install swtpm || fail "could not reinstall swtpm"
+  restart_libvirt
+  log "Without swtpm: a desktop VM refused at preview"
+}
+
+# vms_lxc_host: a privileged Debian 13 LXC container in the VM, with KVM and
+# TUN passed and SSH reached through the VM, like an install on a container
+# host. Prints the container's address.
+vms_lxc_host() {
+  vm_apt_install lxc debootstrap rsync || fail "could not install LXC"
+  vm_ssh 'set -e
+chmod 666 /dev/kvm
+echo "USE_LXC_BRIDGE=\"true\"" > /etc/default/lxc-net
+systemctl restart lxc-net
+lxc-create -q -n hsi -t download -- -d debian -r trixie -a amd64 >/dev/null
+cfg=/var/lib/lxc/hsi/config
+sed -i "/^lxc.net/d; /^lxc.apparmor/d" $cfg
+cat >> $cfg <<CFG
+lxc.net.0.type = veth
+lxc.net.0.link = lxcbr0
+lxc.net.0.flags = up
+lxc.apparmor.profile = unconfined
+lxc.cgroup2.devices.allow = c 10:232 rwm
+lxc.cgroup2.devices.allow = c 10:200 rwm
+lxc.mount.entry = /dev/kvm dev/kvm none bind,optional,create=file
+lxc.mount.entry = /dev/net/tun dev/net/tun none bind,optional,create=file
+lxc.mount.auto = proc:rw sys:rw cgroup:rw
+CFG
+mkdir -p /var/lib/lxc/hsi/rootfs/root/.ssh
+cp /root/.ssh/authorized_keys /var/lib/lxc/hsi/rootfs/root/.ssh/authorized_keys
+lxc-start -n hsi
+for i in $(seq 1 60); do ip=$(lxc-info -n hsi -iH | grep -m1 "^10\.") && [ -n "$ip" ] && break; sleep 2; done
+lxc-attach -n hsi -- bash -c "for i in \$(seq 1 30); do getent hosts deb.debian.org >/dev/null && break; sleep 2; done; apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server python3 curl ca-certificates >/dev/null && systemctl enable --now ssh >/dev/null 2>&1"' \
+    || fail "could not set up the LXC container"
+  vm_ssh 'lxc-info -n hsi -iH | grep -m1 "^10\."'
+}
+
+vms_lxc_scenario() {
+  local out reply
+  [[ $(vm_ssh 'systemd-detect-virt --container') == lxc ]] || fail "not inside the LXC container"
+  # As on the user's container host: libvirt and QEMU, no ovmf, no swtpm.
+  vm_apt_install libvirt-daemon-system libvirt-clients qemu-system-x86 qemu-utils || fail "could not install libvirt in the container"
+  vm_ssh 'DEBIAN_FRONTEND=noninteractive apt-get remove -y -qq ovmf swtpm >/dev/null 2>&1; true'
+  restart_libvirt
+  out=$(api_query vm.caps)
+  python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["container"]=="lxc" and d["caps"]["kvm"] and not d["caps"]["uefi"] and not d["caps"]["tpm"] and not d["network"]["canBridge"], d' "$out" \
+    || fail "vm.caps in the container: $out"
+  vm_ssh 'mkdir -p /mnt/isos && head -c 4194304 /dev/zero > /mnt/isos/lxc.iso'
+  plan_refused vm.create '{"name":"deskless","iso":"/mnt/isos/lxc.iso","cpus":1,"memoryMiB":512,"diskGiB":1,"mountPoint":"/var/lib/libvirt/images","network":"nat","desktop":true}' "ovmf"
+  apply_plan vm.create '{"name":"inlxc","iso":"/mnt/isos/lxc.iso","cpus":1,"memoryMiB":512,"diskGiB":1,"mountPoint":"/var/lib/libvirt/images","network":"nat"}' >/dev/null
+  apply_plan vm.start '{"name":"inlxc"}' >/dev/null
+  [[ $(vm_state inlxc) == running ]] || fail "the VM does not run in the container: $(api_query vm.list)"
+  reply=$(api vm.consoleTicket '{"name":"inlxc"}')
+  vm_put "$VM_DIR/ws.py" /root/ws.py
+  out=$(vm_ssh "python3 /root/ws.py '$reply'")
+  grep -q 'RFB 003.00' <<<"$out" || fail "the screen relay did not bring the VNC banner in the container: $out"
+  apply_plan vm.destroy '{"name":"inlxc"}' >/dev/null
+  apply_plan vm.remove '{"name":"inlxc","deleteDisk":true}' >/dev/null
+  vm_ssh '! test -e /var/lib/libvirt/images/inlxc.qcow2' || fail "the disk was not deleted"
+  log "In a privileged LXC container without ovmf: caps right, desktop refused, a BIOS VM created, run, shown and removed"
 }
 
 case "$scenario" in
@@ -1525,6 +1626,18 @@ case "$scenario" in
     # The quota option and its enforcement survive the reboot.
     vm_ssh 'findmnt -n -o OPTIONS /srv/vm-mirror | grep -q usrquota && runuser -u vmquota -- dd if=/dev/urandom of=/srv/vm-mirror/quota-dir/after-boot bs=1M count=8 status=none conv=fsync 2>/dev/null; [ ! -s /srv/vm-mirror/quota-dir/after-boot ] || [ "$(stat -c %s /srv/vm-mirror/quota-dir/after-boot)" -lt 8388608 ]' \
       || fail "the quota of vmquota is not enforced after a reboot"
+    ;;
+  vms-lxc)
+    VM_TARGET="$(vms_lxc_host | tail -1):22"
+    [[ $VM_TARGET == 10.* ]] || fail "the LXC container has no address"
+    vm_wait_ssh 120
+    log "HSI goes into the LXC container at ${VM_TARGET%:*}"
+    install_build
+    expect_running "$version"
+    api_setup
+    write_ws_client
+    vms_lxc_scenario
+    expect_running "$version"
     ;;
   vms)
     network_to_networkmanager

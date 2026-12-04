@@ -1296,6 +1296,7 @@ func main() {
 		"root.vm.list":                   handleVMList,
 		"root.vm.vnc":                    handleVMVNC,
 		"root.vm.isos":                   handleVMISOs,
+		"root.vm.caps":                   handleVMCaps,
 		"root.plan.preview":              handlePlanPreview,
 		"root.plan.apply":                handlePlanApply,
 		"root.fs.read-chunk":             handleReadChunk,

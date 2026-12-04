@@ -13,11 +13,11 @@ import { applyPlanned } from '../../lib/plan'
 import { useToast } from '../../lib/toast'
 import { DiscIcon } from '@lucide/vue'
 import IsoPicker from './IsoPicker.vue'
-import { SYSTEM_IMAGES, createInput, defaultForm, isoStartDir, validateCreate, type VmFormProblem, type VmList } from '../../lib/vms'
+import { SYSTEM_IMAGES, createInput, defaultForm, isoStartDir, validateCreate, type VmCaps, type VmFormProblem, type VmList } from '../../lib/vms'
 import { fmtBytes } from '../storage/store'
 
 // Create a VM: the form, then the plan's review (vm.create).
-const props = defineProps<{ host: VmList['host']; network: VmList['network']; taken: string[] }>()
+const props = defineProps<{ caps: VmCaps | null; host: VmList['host']; network: VmList['network']; taken: string[] }>()
 const emit = defineEmits<{ close: []; created: [name: string] }>()
 const { t } = useI18n()
 const toast = useToast()
@@ -29,7 +29,12 @@ const err = ref('')
 
 const isos = ref<string[] | null>(null)
 const virtio = ref(true)
-const uefi = ref(true)
+// A recent desktop OS needs UEFI with Secure Boot and a TPM: what is missing, or ''.
+const desktopMissing = computed(() => {
+  const c = props.caps?.caps
+  if (!c) return ''
+  return !c.uefi || !c.secureBoot ? 'ovmf' : !c.tpm ? 'swtpm' : ''
+})
 const system = ref<{ path: string; free: number } | null>(null)
 const picking = ref(false)
 type Volume = Awaited<ReturnType<typeof trpc.storage.volumes.overview.query>>['volumes'][number]
@@ -40,7 +45,6 @@ onMounted(async () => {
   if (i.status === 'fulfilled') {
     isos.value = i.value.isos
     virtio.value = i.value.virtio
-    uefi.value = i.value.uefi
     system.value = i.value.system
     if (i.value.isos.length === 1) form.value.iso = i.value.isos[0]!
   } else {
@@ -121,12 +125,12 @@ async function review() {
           <p v-if="shown('iso')" class="mt-1 text-xs text-error">{{ problemText('iso') }}</p>
         </div>
 
-        <label class="flex items-start gap-3 rounded-lg border border-base-300 px-3 py-2.5" :class="uefi ? 'cursor-pointer' : 'opacity-80'">
-          <Switch class="mt-0.5" v-model="form.desktop" :disabled="!uefi" />
+        <label class="flex items-start gap-3 rounded-lg border border-base-300 px-3 py-2.5" :class="desktopMissing ? 'opacity-80' : 'cursor-pointer'">
+          <Switch class="mt-0.5" v-model="form.desktop" :disabled="!!desktopMissing" />
           <span class="min-w-0">
             <span class="block text-sm font-medium text-base-content">{{ t('vmCreate.desktop') }}</span>
             <span class="block text-2xs text-base-content/70">{{ t('vmCreate.desktopHint') }}</span>
-            <span v-if="!uefi" class="mt-1 block text-2xs text-warning">{{ t('vmCreate.noUefi') }}</span>
+            <span v-if="desktopMissing" class="mt-1 block text-2xs text-warning">{{ t(`vmSupport.hint.${desktopMissing}`) }}</span>
             <span v-else-if="form.desktop && !virtio" class="mt-1 block text-2xs text-warning">{{ t('vmCreate.virtioMissing') }}</span>
           </span>
         </label>

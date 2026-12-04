@@ -42,9 +42,11 @@ func withVMHost(t *testing.T, h *vmHost) {
 	}
 	hostExists = func(p string) bool { return h.exists[p] }
 	hostRegularFile = func(p string) (string, bool) { return p, h.exists[p] }
-	oldU := hostHasUEFI
-	t.Cleanup(func() { hostHasUEFI = oldU })
-	hostHasUEFI = func() bool { return true }
+	oldCaps := hostVMCaps
+	t.Cleanup(func() { hostVMCaps = oldCaps })
+	hostVMCaps = func() vmCaps {
+		return vmCaps{KVM: true, UEFI: true, SecureBoot: true, TPM: true, Buses: []string{"virtio", "sata"}}
+	}
 	oldMk := hostMkdirAll
 	t.Cleanup(func() { hostMkdirAll = oldMk })
 	hostMkdirAll = func(string) error { return nil }
@@ -297,9 +299,7 @@ func TestPlanVMCreateOnTheSystemDisk(t *testing.T) {
 
 func TestPlanVMCreateFirmware(t *testing.T) {
 	withVMHost(t, &vmHost{exists: map[string]bool{"/srv/iso/debian.iso": true}, mounts: vmMounts})
-	old := hostHasUEFI
-	t.Cleanup(func() { hostHasUEFI = old })
-	hostHasUEFI = func() bool { return false }
+	hostVMCaps = func() vmCaps { return vmCaps{KVM: true} }
 	p, fe := planVMCreate(createInput(nil))
 	if fe != nil {
 		t.Fatal(fe.Message)
@@ -310,7 +310,7 @@ func TestPlanVMCreateFirmware(t *testing.T) {
 	if _, fe := planVMCreate(createInput(map[string]any{"desktop": true})); fe == nil || !strings.Contains(fe.Message, "ovmf") {
 		t.Errorf("a recent desktop OS without UEFI firmware: %+v", fe)
 	}
-	hostHasUEFI = func() bool { return true }
+	hostVMCaps = func() vmCaps { return vmCaps{KVM: true, UEFI: true} }
 	p, _ = planVMCreate(createInput(nil))
 	if !strings.Contains(p.Steps[defineStep(p)].Diff, "firmware='efi'") {
 		t.Errorf("UEFI firmware there: the VM boots with UEFI")
@@ -332,15 +332,6 @@ func TestPlanVMCreateDefinesBeforeTheDisk(t *testing.T) {
 	got := stepLines(p)
 	if strings.Index(got, " define ") > strings.Index(got, "qemu-img create") {
 		t.Errorf("the disk is made before the VM is defined: a failed define leaves it behind\n%s", got)
-	}
-}
-
-func TestDomcapsHasEFI(t *testing.T) {
-	if !domcapsHasEFI([]byte(vmFixture(t, "domcaps-efi.xml"))) {
-		t.Errorf("efi listed: UEFI usable")
-	}
-	if domcapsHasEFI([]byte(vmFixture(t, "domcaps-bios.xml"))) || domcapsHasEFI([]byte("<broken")) {
-		t.Errorf("no efi listed: no UEFI")
 	}
 }
 
