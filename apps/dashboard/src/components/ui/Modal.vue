@@ -115,7 +115,7 @@ defineExpose({ requestClose })
       @click="onClick"
     >
       <Transition v-if="inWindow" name="ui-fade" appear>
-        <div v-if="open" class="pointer-events-auto absolute inset-0 -z-10 bg-black/50 backdrop-blur-sm" @mousedown.prevent @click="closeOnBackdrop && requestClose()" />
+        <div v-if="open" class="pointer-events-auto absolute inset-0 -z-10 bg-black/45 backdrop-blur-[6px]" @mousedown.prevent @click="closeOnBackdrop && requestClose()" />
       </Transition>
       <Transition name="ui-pop" appear @after-leave="finish">
         <!-- v-show, not v-if: the panel keeps its content through the leave

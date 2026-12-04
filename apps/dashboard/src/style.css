@@ -820,13 +820,14 @@ html, body, #app {
    theme's base, and light-dark() reads that area's color-scheme. */
 :where([data-slot="card"], .frost, .frost-field) {
   --frost-tint: color-mix(in oklab, var(--color-base-100) 84%, transparent);
-  --frost-blur: blur(20px) saturate(1.4);
-  --frost-rim: color-mix(in oklab, var(--color-base-content) 9%, transparent);
-  --frost-light: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.07));
-  --frost-sheen: light-dark(rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.03));
+  --frost-blur: blur(32px) saturate(1.25);
+  /* A light touch: a faint rim, a faint lit edge and sheen, a soft shadow. */
+  --frost-rim: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+  --frost-light: light-dark(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.035));
+  --frost-sheen: light-dark(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.015));
   --frost-shadow:
-    0 1px 1px light-dark(rgb(0 0 0 / 0.03), rgb(0 0 0 / 0.25)),
-    0 10px 30px -14px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.45));
+    0 1px 2px light-dark(rgb(0 0 0 / 0.025), rgb(0 0 0 / 0.18)),
+    0 8px 24px -16px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.3));
 }
 
 @layer components {
@@ -843,7 +844,6 @@ html, body, #app {
     border: 1px solid var(--frost-rim);
     box-shadow:
       inset 0 1px 0 0 var(--frost-light),
-      inset 0 0 0 1px color-mix(in oklab, var(--frost-light) 35%, transparent),
       var(--frost-shadow);
   }
 
@@ -902,12 +902,12 @@ html, body, #app {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-color: color-mix(in oklab, var(--color-base-100) 80%, transparent);
+  background-color: color-mix(in oklab, var(--color-base-100) 90%, transparent);
 }
 /* Only an image needs the blur: a color or a gradient is already smooth. */
 .frost-veil.frost-veil-image::before {
-  -webkit-backdrop-filter: blur(40px) saturate(1.2);
-  backdrop-filter: blur(40px) saturate(1.2);
+  -webkit-backdrop-filter: blur(64px) saturate(1.1);
+  backdrop-filter: blur(64px) saturate(1.1);
 }
 .frost.frost-menu {
   --frost-tint: color-mix(in oklab, var(--color-base-100) 85%, transparent);
@@ -920,11 +920,13 @@ html, body, #app {
    window), the solid base surfaces of its own layout (side navigation,
    toolbars, table headers, status bars, lists) take the same light frost, so
    no slab stands out against the panes. Form fields stay solid. */
+/* Close to the veil behind them, so a sidebar, a toolbar and the list next
+   to it read as one quiet surface, not as slabs with hard edges. */
 .frost-context .bg-base-100:not(input, textarea, select, .input, .select, .textarea, .kbd, .checkbox, .toggle, .radio) {
-  background-color: color-mix(in oklab, var(--color-base-100) 72%, transparent);
+  background-color: color-mix(in oklab, var(--color-base-100) 60%, transparent);
 }
 .frost-context .bg-base-200:not(input, textarea, select, .input, .select, .textarea, .kbd, .checkbox, .toggle, .radio) {
-  background-color: color-mix(in oklab, var(--color-base-200) 72%, transparent);
+  background-color: color-mix(in oklab, var(--color-base-200) 45%, transparent);
 }
 /* A sticky bar over a scrolling list stays near solid: what passes under it
    is not blurred (a blur there is redone on every scroll). */
@@ -937,15 +939,15 @@ html, body, #app {
 
 /* A screen of frosted glass over everything (the launchpad). */
 .frost-screen {
-  background-color: color-mix(in oklab, var(--color-base-100) 72%, transparent);
-  -webkit-backdrop-filter: blur(32px) saturate(1.3);
-  backdrop-filter: blur(32px) saturate(1.3);
+  background-color: color-mix(in oklab, var(--color-base-100) 86%, transparent);
+  -webkit-backdrop-filter: blur(48px) saturate(1.1);
+  backdrop-filter: blur(48px) saturate(1.1);
 }
 
 /* Behind a dialog, the page blurs as it dims. */
 dialog.modal:not(.frost-screen) {
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 
 

@@ -254,7 +254,7 @@ function openNext(href: string) {
     </aside>
 
     <!-- Phone and tablet: a compact progress bar instead of the rail -->
-    <header class="sticky top-0 z-10 border-b border-base-300 bg-base-100/95 px-4 pt-3 pb-3 backdrop-blur lg:hidden">
+    <header class="sticky top-0 z-10 border-b border-base-300 bg-base-100/90 px-4 pt-3 pb-3 backdrop-blur-2xl lg:hidden">
       <div class="flex items-center gap-3">
         <HsiMark class="size-7 shrink-0" />
         <h1 class="min-w-0 flex-1 truncate text-sm font-semibold">{{ $t('ui.views.SetupView.setUpYourServer') }}</h1>
