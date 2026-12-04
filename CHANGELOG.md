@@ -9,10 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Virtual machines: a "What this server supports" card on the VMs page, read
-  from libvirt: KVM, UEFI firmware, Secure Boot, TPM emulator and the network
-  bridge, each missing piece with what to install, and a note when HSI runs
-  in a container.
+- Virtual machines: a Compatibility button next to New VM (a dot when a piece
+  is missing) opens what the server supports, read from libvirt: KVM, UEFI
+  firmware, Secure Boot, TPM emulator and the network bridge (made from
+  there), each missing piece with what to install, a note when HSI runs in a
+  container. The VMs page itself shows only the VMs.
 
 ### Fixed
 

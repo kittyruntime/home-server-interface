@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
-import { CheckIcon, CopyIcon, DownloadIcon, MinusIcon, PlusIcon, SquareIcon, XIcon } from '@lucide/vue'
+import { CheckIcon, CopyIcon, DownloadIcon, MinusIcon, PlusIcon, ShieldAlertIcon, ShieldCheckIcon, SquareIcon, XIcon } from '@lucide/vue'
 import { ref, computed, onUnmounted, onMounted, provide, watch, defineAsyncComponent } from 'vue'
 import { useDesktop, APP_LABEL, type DesktopWindow } from '../../lib/desktop'
 import { modalHostKey } from '../../lib/modal-host'
 import { windowChromeKey } from '../../lib/window-chrome'
-import { newVmRequest, vmsAvailable } from '../../lib/vms'
+import { newVmRequest, vmSupportMissing, vmSupportOpen, vmsAvailable } from '../../lib/vms'
 import AppIcon from './AppIcon.vue'
 import { useAuth } from '../../lib/auth'
 import { useConfirm } from '../../lib/confirm'
@@ -189,6 +189,16 @@ function onMaximizeClick() {
           class="text-base-content/75 hover:text-base-content"
         >
           <PlusIcon class="w-3.5 h-3.5" aria-hidden="true" />
+        </Button>
+        <Button variant="ghost" size="icon-xs"
+          v-if="win.appId === 'vms' && isAdmin && vmsAvailable"
+          @click="vmSupportOpen = true"
+          :tooltip="t('vmSupport.title')" :aria-label="t('vmSupport.title')"
+          class="relative text-base-content/75 hover:text-base-content"
+        >
+          <ShieldAlertIcon v-if="vmSupportMissing" class="w-3.5 h-3.5 text-warning" aria-hidden="true" />
+          <ShieldCheckIcon v-else class="w-3.5 h-3.5" aria-hidden="true" />
+          <span v-if="vmSupportMissing" class="absolute top-0 right-0 size-1.5 rounded-full bg-warning" aria-hidden="true" />
         </Button>
         <Button variant="ghost" size="icon-xs"
           v-if="win.appId === 'vms' && isAdmin && vmsAvailable"

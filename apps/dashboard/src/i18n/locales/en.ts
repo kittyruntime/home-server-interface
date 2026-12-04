@@ -98,10 +98,11 @@ export default {
     failed: 'The VM action failed',
   },
   vmSupport: {
+    button: 'Compatibility',
+    section: { virtualization: 'Virtualization', network: 'Network', advanced: 'Advanced configuration' },
     title: 'What this server supports',
     allGood: 'Everything VMs can use is here.',
     missing: '{n} piece missing | {n} pieces missing',
-    show: 'Details',
     line: {
       kvm: 'Hardware virtualization (KVM)',
       uefi: 'UEFI firmware',
@@ -179,8 +180,6 @@ export default {
     removed: 'VM {name} removed',
   },
   vmBridge: {
-    title: 'Network bridge',
-    macvtap: 'VMs on the local network go through {iface} without a bridge: the server itself cannot reach them.',
     create: 'Create the bridge',
     createHint: '{iface} becomes the port of a bridge br0 that keeps its address. The connection drops for a moment; unless you keep the change, the previous settings come back by themselves.',
     planTitle: 'Create the bridge br0 on {iface}',

@@ -99,10 +99,11 @@ export default {
     failed: 'L’action sur la VM a échoué',
   },
   vmSupport: {
+    button: 'Compatibilité',
+    section: { virtualization: 'Virtualisation', network: 'Réseau', advanced: 'Configuration avancée' },
     title: 'Ce que ce serveur supporte',
     allGood: 'Tout ce dont les VM peuvent avoir besoin est là.',
     missing: '{n} élément manquant | {n} éléments manquants',
-    show: 'Détails',
     line: {
       kvm: 'Virtualisation matérielle (KVM)',
       uefi: 'Firmware UEFI',
@@ -180,8 +181,6 @@ export default {
     removed: 'VM {name} supprimée',
   },
   vmBridge: {
-    title: 'Pont réseau',
-    macvtap: 'Les VM sur le réseau local passent par {iface} sans pont : le serveur lui-même ne peut pas les joindre.',
     create: 'Créer le pont',
     createHint: '{iface} devient le port d’un pont br0 qui garde son adresse. La connexion coupe un instant ; si vous ne gardez pas le changement, l’ancienne configuration revient d’elle-même.',
     planTitle: 'Créer le pont br0 sur {iface}',
