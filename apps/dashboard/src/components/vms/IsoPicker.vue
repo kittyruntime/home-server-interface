@@ -69,7 +69,7 @@ onMounted(() => void open(props.start))
       </button>
     </div>
     <div class="flex justify-end border-t border-base-300 px-5 py-3">
-      <Button variant="outline" size="sm" @click="emit('close')">{{ t('vmCreate.cancel') }}</Button>
+      <Button variant="secondary" size="sm" class="min-w-20" @click="emit('close')">{{ t('vmCreate.cancel') }}</Button>
     </div>
   </Modal>
 </template>

@@ -20,7 +20,8 @@ import { showAppsView } from '../lib/apps-view'
 // Dashboard + Files stay eager (default view / most-used); the rest split into
 // their own chunks and load when their app is first opened.
 import type AppsPanelT from '../components/apps/AppsPanel.vue'
-import { newVmRequest, vmsAvailable } from '../lib/vms'
+import { newVmRequest, vmSupportMissing, vmSupportOpen, vmsAvailable } from '../lib/vms'
+import AppsTabs from '../components/apps/AppsTabs.vue'
 import { ActivityPanel, AppsPanel, AssistantPanel, FileBrowserPanel, MonitorPanel, VmsPanel, SettingsPanel, SharingPanel, StoragePanel, prefetchPanel, prefetchPanels } from '../lib/panels'
 import AccountMenu from '../components/AccountMenu.vue'
 import ActivityPopover from '../components/ActivityPopover.vue'
@@ -41,7 +42,7 @@ import CommandPalette from '../components/CommandPalette.vue'
 import { isTypingTarget, paletteShortcut } from '../lib/command-palette'
 import { useWallpaper } from '../lib/wallpaper'
 import DesktopShell from '../components/desktop/DesktopShell.vue'
-import { BellIcon, EllipsisIcon, LayoutGridIcon, PlusIcon, SearchIcon, TriangleAlertIcon } from '@lucide/vue'
+import { BellIcon, EllipsisIcon, LayoutGridIcon, PlusIcon, SearchIcon, ShieldAlertIcon, ShieldCheckIcon, TriangleAlertIcon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -459,7 +460,8 @@ onUnmounted(() => {
           <!-- Top bar, for the apps without a bar of their own: Files (its
              toolbar) and the dashboard (its boards) carry their own header. -->
           <header v-if="activeApp !== 'files' && activeApp !== 'dashboard'" class="h-11 flex items-center justify-between px-4 sm:px-6 border-b border-base-content/10 flex-shrink-0">
-            <span class="eyebrow">{{ activeAppLabel }}</span>
+            <AppsTabs v-if="activeApp === 'apps' && isAdmin" />
+            <span v-else class="eyebrow">{{ activeAppLabel }}</span>
             <Button
               v-if="activeApp === 'apps' && isAdmin"
               size="xs"
@@ -468,10 +470,18 @@ onUnmounted(() => {
               <PlusIcon />
               {{ t('ui.views.DashboardLayout.newApp') }}
             </Button>
-            <Button v-if="activeApp === 'vms' && isAdmin && vmsAvailable" size="xs" @click="newVmRequest++">
-              <PlusIcon />
-              {{ t('vms.newVm') }}
-            </Button>
+            <div v-if="activeApp === 'vms' && isAdmin && vmsAvailable" class="flex items-center gap-1.5">
+              <Button variant="ghost" size="xs" class="relative" :aria-label="t('vmSupport.title')" @click="vmSupportOpen = true">
+                <ShieldAlertIcon v-if="vmSupportMissing" class="text-warning" />
+                <ShieldCheckIcon v-else />
+                <span class="hidden sm:inline">{{ t('vmSupport.button') }}</span>
+                <span v-if="vmSupportMissing" class="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-warning" aria-hidden="true" />
+              </Button>
+              <Button size="xs" @click="newVmRequest++">
+                <PlusIcon />
+                {{ t('vms.newVm') }}
+              </Button>
+            </div>
           </header>
 
           <!-- Content: the keyed wrapper (not the panels: FileBrowserPanel is

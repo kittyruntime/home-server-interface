@@ -66,3 +66,54 @@ test('parentDir and isoStartDir', () => {
   assert.equal(isoStartDir('', ['/srv/data/iso/x.iso']), '/srv/data/iso')
   assert.equal(isoStartDir('', []), '/')
 })
+
+import { supportLines } from '../src/lib/vms.ts'
+
+const capsOf = (over: Record<string, unknown> = {}) => ({
+  availability: { available: true, missing: '' as const },
+  caps: { kvm: true, uefi: true, secureBoot: true, tpm: true, buses: ['virtio', 'sata'] },
+  network: { bridge: 'br0', iface: 'br0', canBridge: false, why: '' as const },
+  container: '', virtio: true, ...over,
+})
+
+test('supportLines: everything there gives no missing line', () => {
+  assert.equal(supportLines(capsOf()).filter(l => !l.ok).length, 0)
+})
+
+test('supportLines: each missing piece says what to do, missing ones first', () => {
+  const lines = supportLines(capsOf({
+    caps: { kvm: true, uefi: false, secureBoot: false, tpm: false, buses: [] },
+    network: { bridge: '', iface: 'eth0', canBridge: false, why: 'container' },
+    container: 'lxc',
+  }))
+  // Without UEFI, Secure Boot is no line of its own: it comes with it.
+  assert.deepEqual(lines.filter(l => !l.ok).map(l => l.key), ['uefi', 'tpm', 'bridge'])
+  assert.equal(lines.find(l => l.key === 'container')?.ok, true)
+  assert.deepEqual(lines.slice(0, 3).map(l => l.ok), [false, false, false])
+  assert.equal(lines.find(l => l.key === 'uefi')?.hint, 'ovmf')
+  assert.equal(lines.find(l => l.key === 'tpm')?.hint, 'swtpm')
+  assert.equal(lines.find(l => l.key === 'bridge')?.hint, 'container')
+})
+
+test('supportLines: no container line outside a container', () => {
+  assert.equal(supportLines(capsOf()).some(l => l.key === 'container'), false)
+})
+
+test('supportLines: Secure Boot missing on its own when UEFI is there', () => {
+  const lines = supportLines(capsOf({ caps: { kvm: true, uefi: true, secureBoot: false, tpm: true, buses: [] } }))
+  assert.deepEqual(lines.filter(l => !l.ok).map(l => l.key), ['secureBoot'])
+})
+
+import { supportSections } from '../src/lib/vms.ts'
+
+test('supportSections groups the lines and counts what is missing', () => {
+  const s = supportSections(capsOf({
+    caps: { kvm: true, uefi: false, secureBoot: false, tpm: false, buses: [] },
+    network: { bridge: '', iface: 'eth0', canBridge: true, why: '' },
+  }))
+  assert.deepEqual(s.virtualization.map(l => l.key), ['uefi', 'tpm', 'kvm'])
+  assert.deepEqual(s.network.map(l => l.key), ['bridge'])
+  assert.equal(s.missing, 3)
+  assert.equal(s.container, '')
+  assert.equal(supportSections(capsOf()).missing, 0)
+})
