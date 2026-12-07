@@ -1,4 +1,4 @@
-import webpush from 'web-push'
+import { generateVAPIDKeys, sendNotification } from 'web-push'
 import { prisma } from '@app/database'
 import { decryptSecret, encryptSecret, secretsKey } from './secrets'
 import { log } from '../utils/log'
@@ -56,7 +56,7 @@ export async function vapidKeys(): Promise<{ publicKey: string; privateKey: stri
       await prisma.pushKeys.delete({ where: { id: 'default' } })
     }
   }
-  const made = webpush.generateVAPIDKeys()
+  const made = generateVAPIDKeys()
   await prisma.pushKeys.create({ data: { id: 'default', publicKey: made.publicKey, privateKey: encryptSecret(made.privateKey) } })
   keys = made
   return keys
@@ -76,7 +76,7 @@ export async function pushNotification(n: Row, onlyUserId?: string): Promise<num
   let sent = 0
   await Promise.all(subs.map(async s => {
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
+      await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
         vapidDetails: { subject: VAPID_SUBJECT, publicKey: k.publicKey, privateKey: k.privateKey },
         TTL: 24 * 3600,
         urgency: n.severity === 'critical' ? 'high' : 'normal',

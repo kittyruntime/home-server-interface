@@ -105,7 +105,7 @@ jobs:
           [[ "$ARCHIVE" == *"-linux-${{ matrix.arch }}.tar.gz" ]]
           scripts/smoke-release.sh "$ARCHIVE"
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.arch }}
           path: ${{ env.ARCHIVE }}
@@ -139,7 +139,7 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           pattern: release-*
           merge-multiple: true

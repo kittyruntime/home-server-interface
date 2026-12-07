@@ -1397,15 +1397,15 @@ if [[ "$FROM_SOURCE" -eq 1 ]]; then
 
   step "Checking prerequisites"
   check_cmd() { command -v "$1" &>/dev/null || die "'$1' not found. $2"; success "$1 found"; }
-  check_cmd node    "Install Node.js 20.19+ or 22.12+ from https://nodejs.org/"
+  check_cmd node    "Install Node.js 22.12+ from https://nodejs.org/"
   check_cmd pnpm    "Install pnpm: npm install -g pnpm"
   check_cmd go      "Install Go ≥ 1.25 from https://go.dev/dl/"
 
   NODE_VERSION_RAW=$(node --version)
   NODE_VERSION_RAW="${NODE_VERSION_RAW#v}"
   IFS=. read -r NODE_MAJOR NODE_MINOR _ <<< "$NODE_VERSION_RAW"
-  if ! (( (NODE_MAJOR == 20 && NODE_MINOR >= 19) || (NODE_MAJOR == 22 && NODE_MINOR >= 12) || NODE_MAJOR > 22 )); then
-    die "Node.js 20.19+ or 22.12+ required, found $(node --version)"
+  if ! (( (NODE_MAJOR == 22 && NODE_MINOR >= 12) || NODE_MAJOR > 22 )); then
+    die "Node.js 22.12+ required, found $(node --version)"
   fi
   GO_VERSION_RAW=$(cd "$APP_DIR/apps/root-worker" && go env GOVERSION)
   GO_VERSION_RAW="${GO_VERSION_RAW#go}"

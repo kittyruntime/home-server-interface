@@ -82,7 +82,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: scripts/build-release.sh "$VERSION"
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: release
           path: hsi-v*-linux-amd64.tar.gz
@@ -99,7 +99,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: release
 
@@ -113,7 +113,7 @@ jobs:
           ls -l /dev/kvm
           qemu-img info "$(ls ~/.cache/hsi-vm/*.qcow2 2>/dev/null | head -1)" 2>/dev/null || true
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/hsi-vm
           key: debian-13-cloud-${{ github.run_id }}
@@ -126,7 +126,7 @@ jobs:
 
       - name: Keep the VM logs
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: vm-${{ matrix.scenario }}-logs
           path: |
