@@ -68,7 +68,7 @@ function emptyForm() {
     command:       null as string | null,
     cpuLimit:      null as number | null,
     memoryLimit:   null as string | null,
-    pinnedUrl:     null as string | null,
+    pinnedUrl:     '',
     icon:          null as string | null,
   }
 }
@@ -156,7 +156,7 @@ watch(() => props.editName, async name => {
           command:       s.app.command ?? null,
           cpuLimit:      s.app.cpuLimit ?? null,
           memoryLimit:   s.app.memoryLimit ?? null,
-          pinnedUrl:     s.app.pinnedUrl ?? null,
+          pinnedUrl:     s.app.pinnedUrl ?? '',
           icon:          s.app.icon ?? null,
         })
         activeTab.value = 'basic'

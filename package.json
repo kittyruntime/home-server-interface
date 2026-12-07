@@ -44,19 +44,8 @@
       "better-sqlite3"
     ],
     "overrides": {
-      "brace-expansion": "5.0.12",
-      "tsx": "4.23.12",
-      "deepmerge-ts": "^8.0.0",
-      "nanoid": "^3.3.18",
-      "fast-uri": "^3.1.8",
-      "source-map-js": "^1.2.2",
-      "postcss-nested@<7": "^7.0.2",
-      "postcss-selector-parser": "^7.1.6",
-      "glob": "^14.0.2",
-      "minimatch": "^11.0.1",
-      "effect": "^3.22.1",
-      "hono": "^4.13.16",
-      "@hono/node-server": "^2.1.6"
+      "tsx": "4.23.15",
+      "effect": "^3.22.1"
     }
   },
   "devDependencies": {
@@ -64,8 +53,9 @@
     "@stylistic/eslint-plugin": "^5.10.0",
     "eslint": "^10.16.0",
     "eslint-plugin-vue": "^10.13.0",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "knip": "^5.88.1",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.74.0",
+    "vue-eslint-parser": "^10.5.1"
   }
 }
