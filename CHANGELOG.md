@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The package overrides that newer versions made useless are gone; only effect
   (still pulled at a vulnerable version by prisma) and tsx remain.
 
+- Release archives about half as large: they no longer carry Prisma Studio,
+  the embedded Postgres of `prisma dev`, the query compilers of the other
+  databases, source maps, type declarations and better-sqlite3's C sources,
+  none of which HSI loads. Updates download and unpack faster and take less
+  room next to the kept rollback release.
+
 ### Security
 
 - vue-i18n 11.4.22, for its translated HTML sanitizer advisories.
