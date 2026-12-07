@@ -12,8 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dependencies updated to their latest compatible versions (Vue 3.5.47,
   vue-i18n 11.4.26, tRPC 11.36, vue-router 5.6, vue-tsc 3.4, Vite 8.4.1,
   @fastify/static 11, web-push 4, Starlight 0.43, nkeys and golang.org/x/crypto
-  on the worker, among others). better-sqlite3 13 and @vueuse/core 15 wait,
-  as they need Node.js 22 and HSI still runs on Node.js 20.19.
+  on the worker, @vueuse/core 15, among others). better-sqlite3 stays on 12,
+  the only major Prisma's SQLite adapter accepts.
+- Node.js 22.12 or newer is required: Node.js 20 is end of life. Installs from
+  a release already run on Node.js 22; an install from source on Node.js 20
+  stops before building and says so.
 - The package overrides that newer versions made useless are gone; only effect
   (still pulled at a vulnerable version by prisma) and tsx remain.
 
