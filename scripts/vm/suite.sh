@@ -1490,9 +1490,20 @@ vms_scenario() {
   log "Bridge rolled back when not confirmed, kept when confirmed"
 }
 
-# restart_libvirt: the daemon, or its QEMU part on modular installs.
+# restart_libvirt: the daemon, or its QEMU part on modular installs. Retried:
+# right after its install, under a loaded runner, the first restart can fail.
 restart_libvirt() {
-  vm_ssh 'systemctl restart libvirtd 2>/dev/null || systemctl restart virtqemud' || fail "could not restart libvirt"
+  local attempt unit
+  unit=$(vm_ssh 'systemctl cat libvirtd.service >/dev/null 2>&1 && echo libvirtd || echo virtqemud')
+  for attempt in 1 2 3; do
+    vm_ssh "systemctl reset-failed $unit 2>/dev/null; systemctl restart $unit" && break
+    if [ "$attempt" -eq 3 ]; then
+      vm_ssh "systemctl status $unit --no-pager -l; journalctl -u $unit --no-pager -n 40" || true
+      fail "could not restart libvirt ($unit)"
+    fi
+    log "restarting $unit failed (attempt $attempt), retrying"
+    sleep $((attempt * 5))
+  done
   sleep 2
 }
 
