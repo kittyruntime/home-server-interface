@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stops before building and says so.
 - The package overrides that newer versions made useless are gone; only effect
   (still pulled at a vulnerable version by prisma) and tsx remain.
+- Release archives less than half as large (43 MB instead of 108 MB): they no longer carry Prisma Studio,
+  the embedded Postgres of `prisma dev`, the query compilers of the other
+  databases, source maps, type declarations and better-sqlite3's C sources,
+  none of which HSI loads. Updates download and unpack faster and take less
+  room next to the kept rollback release.
 
 ### Security
 

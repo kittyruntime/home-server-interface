@@ -25,6 +25,7 @@ esac
   npm ci --prefix runtime --omit=dev --no-audit --no-fund
   PRISMA_CLI_BINARY_TARGETS="$PRISMA_TARGET" \
     node runtime/node_modules/@prisma/engines/scripts/postinstall.js
+  node scripts/prune-release-runtime.mjs runtime
   test -x "runtime/node_modules/@prisma/engines/schema-engine-$PRISMA_TARGET"
   test -s runtime/node_modules/better-sqlite3/build/Release/better_sqlite3.node
 
