@@ -1,6 +1,6 @@
 {
   "name": "app",
-  "version": "1.99.13",
+  "version": "1.99.14",
   "description": "A modern home server dashboard for self-hosting apps, media and storage.",
   "type": "module",
   "engines": {
