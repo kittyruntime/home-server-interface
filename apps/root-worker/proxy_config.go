@@ -18,13 +18,7 @@ import (
 // routes derived from the apps' port domains); caddy.json is generated from
 // it and is never edited by hand. The previous release ignores both files.
 
-const (
-	caddyAdminSocket = "/run/hsi-caddy/admin.sock"
-	// systemd's LoadCredential gives the service a private copy of the local
-	// authority's key; the key file itself keeps its root-only mode.
-	caddyCAKeyPath = "/run/credentials/hsi-caddy.service/ca.key"
-	caddyCAID      = "hsi"
-)
+const caddyAdminSocket = "/run/hsi-caddy/admin.sock"
 
 type proxyRoute struct {
 	Domain  string `json:"domain"`
@@ -137,53 +131,80 @@ func hostRoute(hosts []string, handler map[string]any) map[string]any {
 	}
 }
 
-// buildCaddyConfig renders caddy.json. ownNames are the server's own names and
-// addresses, on which the dashboard is served besides DashboardDomain.
-func buildCaddyConfig(s proxyState, t tlsConfig, ownNames []string) ([]byte, error) {
+// proxySites splits what the proxy serves: the validated routes, the
+// dashboard's names (DashboardDomain and the server's own names and
+// addresses), and the HTTPS names by certificate source.
+type proxySites struct {
+	routes        []proxyRoute
+	dashHosts     []string
+	local, public []string
+}
+
+func sitesOf(s proxyState, ownNames []string) (proxySites, error) {
+	var out proxySites
 	routes, err := validateRoutes(s.Routes, s.DashboardDomain)
+	if err != nil {
+		return out, err
+	}
+	out.routes = routes
+	if d := normalizeHost(s.DashboardDomain); d != "" {
+		if !validHostname(d) {
+			return out, fmt.Errorf("%q is not a valid name for the dashboard", d)
+		}
+		out.dashHosts = append(out.dashHosts, d)
+	}
+	for _, n := range ownNames {
+		if n = normalizeHost(n); n != "" && !slices.Contains(out.dashHosts, n) {
+			out.dashHosts = append(out.dashHosts, n)
+		}
+	}
+	add := func(host string, local bool) {
+		if local {
+			out.local = append(out.local, host)
+		} else {
+			out.public = append(out.public, host)
+		}
+	}
+	for _, r := range routes {
+		if r.TLS {
+			add(r.Domain, r.LocalCA || isLocalName(r.Domain))
+		}
+	}
+	for _, h := range out.dashHosts {
+		add(h, isLocalName(h))
+	}
+	sort.Strings(out.local)
+	sort.Strings(out.public)
+	return out, nil
+}
+
+// proxyLocalSubjects: the names the certificate signed by the worker covers.
+func proxyLocalSubjects(s proxyState, ownNames []string) ([]string, error) {
+	sites, err := sitesOf(s, ownNames)
+	return sites.local, err
+}
+
+// buildCaddyConfig renders caddy.json. ownNames are the server's own names and
+// addresses, on which the dashboard is served besides DashboardDomain. Local
+// names use the certificate the worker signed (proxyLocalCertPath); the other
+// HTTPS names get theirs from Let's Encrypt.
+func buildCaddyConfig(s proxyState, t tlsConfig, ownNames []string) ([]byte, error) {
+	sites, err := sitesOf(s, ownNames)
 	if err != nil {
 		return nil, err
 	}
-	dashHosts := []string{}
-	if d := normalizeHost(s.DashboardDomain); d != "" {
-		if !validHostname(d) {
-			return nil, fmt.Errorf("%q is not a valid name for the dashboard", d)
-		}
-		dashHosts = append(dashHosts, d)
-	}
-	for _, n := range ownNames {
-		if n = normalizeHost(n); n != "" && !slices.Contains(dashHosts, n) {
-			dashHosts = append(dashHosts, n)
-		}
-	}
-
 	var httpsRoutes, httpRoutes []any
-	var local, public []string
-	for _, r := range routes {
+	for _, r := range sites.routes {
 		route := hostRoute([]string{r.Domain}, proxyHandler(fmt.Sprintf("127.0.0.1:%d", r.Port), false))
-		if !r.TLS {
-			httpRoutes = append(httpRoutes, route)
-			continue
-		}
-		httpsRoutes = append(httpsRoutes, route)
-		if r.LocalCA || isLocalName(r.Domain) {
-			local = append(local, r.Domain)
+		if r.TLS {
+			httpsRoutes = append(httpsRoutes, route)
 		} else {
-			public = append(public, r.Domain)
+			httpRoutes = append(httpRoutes, route)
 		}
 	}
-	if len(dashHosts) > 0 {
-		httpsRoutes = append(httpsRoutes, hostRoute(dashHosts, proxyHandler(fmt.Sprintf("127.0.0.1:%d", t.Port), tlsOn(t))))
-		for _, h := range dashHosts {
-			if isLocalName(h) {
-				local = append(local, h)
-			} else {
-				public = append(public, h)
-			}
-		}
+	if len(sites.dashHosts) > 0 {
+		httpsRoutes = append(httpsRoutes, hostRoute(sites.dashHosts, proxyHandler(fmt.Sprintf("127.0.0.1:%d", t.Port), tlsOn(t))))
 	}
-	sort.Strings(local)
-	sort.Strings(public)
 
 	servers := map[string]any{}
 	if len(httpsRoutes) > 0 {
@@ -192,36 +213,26 @@ func buildCaddyConfig(s proxyState, t tlsConfig, ownNames []string) ([]byte, err
 	// Plain routes; Caddy adds the HTTPS redirects of the other names here.
 	servers["http"] = map[string]any{"listen": []string{":80"}, "routes": orEmpty(httpRoutes)}
 
-	var policies []any
-	if len(local) > 0 {
-		policies = append(policies, map[string]any{
-			"subjects": local,
-			"issuers":  []any{map[string]any{"module": "internal", "ca": caddyCAID}},
-		})
+	tlsApp := map[string]any{}
+	if len(sites.local) > 0 {
+		// Loaded certificates are never managed: Caddy does not try to get
+		// another one for these names.
+		tlsApp["certificates"] = map[string]any{"load_files": []any{map[string]any{
+			"certificate": proxyLocalCertPath(), "key": proxyLocalKeyPath(),
+		}}}
 	}
-	if len(public) > 0 {
+	if len(sites.public) > 0 {
 		acme := map[string]any{"module": "acme"}
 		if s.AcmeEmail != "" {
 			acme["email"] = s.AcmeEmail
 		}
-		policies = append(policies, map[string]any{"subjects": public, "issuers": []any{acme}})
+		tlsApp["automation"] = map[string]any{"policies": []any{
+			map[string]any{"subjects": sites.public, "issuers": []any{acme}},
+		}}
 	}
-
-	apps := map[string]any{
-		"http": map[string]any{"servers": servers},
-		"pki": map[string]any{"certificate_authorities": map[string]any{
-			caddyCAID: map[string]any{
-				"name":          "HSI local authority",
-				"install_trust": false,
-				"root": map[string]any{
-					"certificate": filepath.Join(tlsDir(), "ca.crt"),
-					"private_key": caddyCAKeyPath,
-				},
-			},
-		}},
-	}
-	if len(policies) > 0 {
-		apps["tls"] = map[string]any{"automation": map[string]any{"policies": policies}}
+	apps := map[string]any{"http": map[string]any{"servers": servers}}
+	if len(tlsApp) > 0 {
+		apps["tls"] = tlsApp
 	}
 	cfg := map[string]any{
 		"admin": map[string]any{"listen": "unix/" + caddyAdminSocket},

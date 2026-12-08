@@ -158,6 +158,11 @@ func handleTLSIssue(nc *nats.Conn, msg *nats.Msg) {
 		_ = json.Unmarshal(msg.Data, &req)
 	}
 	renewed, reason, err := tlsIssue(time.Now(), req.Force)
+	if perr := refreshProxyCert(time.Now()); perr != nil {
+		s := loadProxyState()
+		s.LastError = "Renewing the certificate of local names: " + perr.Error()
+		_ = saveProxyState(s)
+	}
 	if err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})
 		return

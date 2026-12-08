@@ -110,35 +110,9 @@
         }
       }
     },
-    "pki": {
-      "certificate_authorities": {
-        "hsi": {
-          "install_trust": false,
-          "name": "HSI local authority",
-          "root": {
-            "certificate": "/var/lib/hsi/tls/ca.crt",
-            "private_key": "/run/credentials/hsi-caddy.service/ca.key"
-          }
-        }
-      }
-    },
     "tls": {
       "automation": {
         "policies": [
-          {
-            "issuers": [
-              {
-                "ca": "hsi",
-                "module": "internal"
-              }
-            ],
-            "subjects": [
-              "192.168.1.10",
-              "jellyfin.lan",
-              "nas",
-              "nas.local"
-            ]
-          },
           {
             "issuers": [
               {
@@ -150,6 +124,14 @@
               "hsi.example.com",
               "photos.example.com"
             ]
+          }
+        ]
+      },
+      "certificates": {
+        "load_files": [
+          {
+            "certificate": "/var/lib/hsi/caddy/local.crt",
+            "key": "/var/lib/hsi/caddy/local.key"
           }
         ]
       }

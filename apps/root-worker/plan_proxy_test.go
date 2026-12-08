@@ -1,13 +1,16 @@
 package main
 
 import (
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // stubProxy isolates the proxy's files, the TLS directory, the Caddy binary
@@ -24,12 +27,13 @@ func stubProxy(t *testing.T, withBinary bool) *[][]string {
 	t.Setenv("HSI_CADDY_BIN", bin)
 	oldFw := firewallConfigPath
 	firewallConfigPath = filepath.Join(dir, "firewall.json")
-	oldHolder := portHolder
+	oldHolder, oldGroup := portHolder, proxyCertGroup
 	portHolder = func(int) string { return "" }
+	proxyCertGroup = func() (int, error) { return os.Getgid(), nil }
 	ran := &[][]string{}
 	oldRun := runArgv
 	runArgv = func(argv []string) ([]byte, error) { *ran = append(*ran, argv); return nil, nil }
-	t.Cleanup(func() { runArgv, portHolder, firewallConfigPath = oldRun, oldHolder, oldFw })
+	t.Cleanup(func() { runArgv, portHolder, firewallConfigPath, proxyCertGroup = oldRun, oldHolder, oldFw, oldGroup })
 	return ran
 }
 
@@ -129,7 +133,7 @@ func TestProxySettings(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 	b, _ := os.ReadFile(caddyConfigPath())
-	if !strings.Contains(string(b), "hsi.example.com") || !hasCommand(*ran, caddyBin(), "reload", "--config", caddyConfigPath(), "--address", "unix/"+caddyAdminSocket) {
+	if !strings.Contains(string(b), "hsi.example.com") || !hasCommand(*ran, caddyBin(), "reload", "--config", caddyConfigPath(), "--address", "unix/"+caddyAdminSocket, "--force") {
 		t.Fatalf("config rewritten and reloaded: %v", *ran)
 	}
 	for _, in := range []string{`{"dashboardDomain":"bad name","acmeEmail":""}`, `{"dashboardDomain":"","acmeEmail":"not an email"}`} {
@@ -222,16 +226,55 @@ func TestProxyRoutesWhileOffOnlyStores(t *testing.T) {
 	}
 }
 
-func TestProxyEnableCreatesTheAuthority(t *testing.T) {
+func TestProxyEnableIssuesTheLocalCertificate(t *testing.T) {
 	stubProxy(t, true)
 	_ = saveTLSConfig(tlsConfig{Mode: "off", Port: 9001})
+	_ = saveProxyState(proxyState{Routes: []proxyRoute{{Domain: "jellyfin.lan", Port: 8096, TLS: true, App: "jellyfin"}}})
 	p := planFor(t, "proxy.enable", map[string]any{})
 	if _, ok, _ := p.execute(); !ok {
 		t.Fatal("plan failed")
 	}
-	for _, f := range []string{"ca.crt", "ca.key"} {
-		if _, err := os.Stat(filepath.Join(tlsDir(), f)); err != nil {
-			t.Fatalf("%s: %v (Caddy loads the key as a credential)", f, err)
-		}
+	crt := readLeaf(t, filepath.Join(proxyDir(), "local.crt"))
+	if !slices.Contains(crt.DNSNames, "jellyfin.lan") || !slices.Contains(crt.DNSNames, "nas") {
+		t.Fatalf("local names covered: %v", crt.DNSNames)
 	}
+	st, err := os.Stat(filepath.Join(proxyDir(), "local.key"))
+	if err != nil || st.Mode().Perm() != 0o640 {
+		t.Fatalf("key readable by the proxy's group only: %v %v", st, err)
+	}
+	cfg, _ := os.ReadFile(caddyConfigPath())
+	if strings.Contains(string(cfg), "ca.key") || strings.Contains(string(cfg), `"pki"`) {
+		t.Fatal("Caddy never gets the authority's key")
+	}
+}
+
+func TestProxyLocalCertReissuedOnlyWhenNamesChange(t *testing.T) {
+	stubProxy(t, true)
+	now := time.Now()
+	if changed, err := ensureProxyLocalCert([]string{"a.lan", "192.168.1.48"}, now); err != nil || !changed {
+		t.Fatalf("first issue: %v %v", changed, err)
+	}
+	if changed, _ := ensureProxyLocalCert([]string{"192.168.1.48", "a.lan"}, now); changed {
+		t.Fatal("same names: kept")
+	}
+	if changed, _ := ensureProxyLocalCert([]string{"a.lan", "b.lan", "192.168.1.48"}, now); !changed {
+		t.Fatal("new name: reissued")
+	}
+	if changed, _ := ensureProxyLocalCert([]string{"a.lan", "b.lan", "192.168.1.48"}, now.Add(serverLifetime-10*24*time.Hour)); !changed {
+		t.Fatal("expiring: reissued")
+	}
+}
+
+func readLeaf(t *testing.T, path string) *x509.Certificate {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blk, _ := pem.Decode(b)
+	c, err := x509.ParseCertificate(blk.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
 }

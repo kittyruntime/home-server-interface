@@ -2231,8 +2231,9 @@ User=${APP_NAME}-caddy
 Group=${APP_NAME}-caddy
 Environment=XDG_DATA_HOME=$CADDY_DIR/data
 Environment=XDG_CONFIG_HOME=$CADDY_DIR/data
-# A private copy of the local authority's key; the file keeps its root-only mode.
-LoadCredential=ca.key:/var/lib/${APP_NAME}/tls/ca.key
+# Caddy only reads the certificate of local names the worker signs
+# (local.crt, local.key readable by its group): it never holds a key able to
+# sign certificates.
 RuntimeDirectory=${APP_NAME}-caddy
 ExecStart=$CADDY_DEST run --config $CADDY_DIR/caddy.json
 ExecReload=$CADDY_DEST reload --config $CADDY_DIR/caddy.json --address unix//run/${APP_NAME}-caddy/admin.sock

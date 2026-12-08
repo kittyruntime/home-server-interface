@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/mail"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -42,6 +41,13 @@ func applyCaddyConfig(s proxyState) error {
 	if err != nil {
 		return err
 	}
+	subjects, err := proxyLocalSubjects(s, currentTLSNames().list())
+	if err != nil {
+		return err
+	}
+	if _, err := ensureProxyLocalCert(subjects, time.Now()); err != nil {
+		return err
+	}
 	path := caddyConfigPath()
 	prev, prevErr := os.ReadFile(path)
 	if err := writeFileAtomic(path, cfg, 0o644); err != nil {
@@ -50,7 +56,8 @@ func applyCaddyConfig(s proxyState) error {
 	if !caddyActive() {
 		return nil
 	}
-	out, err := runArgv([]string{caddyBin(), "reload", "--config", path, "--address", "unix/" + caddyAdminSocket})
+	// --force: the certificate files may have changed while caddy.json did not.
+	out, err := runArgv([]string{caddyBin(), "reload", "--config", path, "--address", "unix/" + caddyAdminSocket, "--force"})
 	if err == nil {
 		return nil
 	}
@@ -143,11 +150,10 @@ func planProxyEnable(json.RawMessage) (*opPlan, *fsError) {
 	before, _ := os.ReadFile(caddyConfigPath())
 	start := cmdStep(caddyUnit, "Start the proxy now and at every boot", []string{"systemctl", "enable", "--now", caddyUnit})
 	start.OnFailure = "warn"
-	if _, err := os.Stat(filepath.Join(tlsDir(), "ca.key")); err != nil {
-		steps = append(steps, planStep{Kind: "create", Target: filepath.Join(tlsDir(), "ca.crt"),
-			Summary: "Create the local authority that signs the certificates of local names",
-			run:     func() (string, error) { _, _, err := ensureAuthority(time.Now()); return "", err }})
-	}
+	subjects, _ := proxyLocalSubjects(next, currentTLSNames().list())
+	steps = append(steps, planStep{Kind: "create", Target: proxyLocalCertPath(),
+		Summary: "Issue the certificate of the local names from the local authority (" + strings.Join(subjects, ", ") + ")",
+		run:     func() (string, error) { _, err := ensureProxyLocalCert(subjects, time.Now()); return "", err }})
 	steps = append(steps,
 		proxyStateStep("Turn the built-in proxy on", next),
 		planStep{Kind: "update", Target: caddyConfigPath(), Summary: "Write the proxy's configuration",
