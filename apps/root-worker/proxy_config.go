@@ -88,15 +88,27 @@ func isLocalName(host string) bool {
 }
 
 // validateRoutes returns the routes with normalized domains, or the first
-// problem found, naming the apps involved.
-func validateRoutes(routes []proxyRoute, dashboardDomain string) ([]proxyRoute, error) {
+// problem found, naming the apps involved. An app never takes a name the
+// dashboard is served at (its domain, or the server's own names and
+// addresses), nor an IP address: it would catch the dashboard's traffic.
+func validateRoutes(routes []proxyRoute, dashboardDomain string, ownNames []string) ([]proxyRoute, error) {
 	dash := normalizeHost(dashboardDomain)
+	own := map[string]bool{}
+	for _, n := range ownNames {
+		own[normalizeHost(n)] = true
+	}
 	seen := map[string]string{}
 	out := make([]proxyRoute, 0, len(routes))
 	for _, r := range routes {
 		r.Domain = normalizeHost(r.Domain)
+		if net.ParseIP(r.Domain) != nil {
+			return nil, fmt.Errorf("%s (app %s) is an address: give the app a name", r.Domain, r.App)
+		}
 		if !validHostname(r.Domain) {
 			return nil, fmt.Errorf("%q (app %s) is not a valid name", r.Domain, r.App)
+		}
+		if own[r.Domain] {
+			return nil, fmt.Errorf("%s (app %s) is one of this server's own names, used by the dashboard", r.Domain, r.App)
 		}
 		if r.Port < 1 || r.Port > 65535 {
 			return nil, fmt.Errorf("port %d of the app %s is out of range", r.Port, r.App)
@@ -142,7 +154,7 @@ type proxySites struct {
 
 func sitesOf(s proxyState, ownNames []string) (proxySites, error) {
 	var out proxySites
-	routes, err := validateRoutes(s.Routes, s.DashboardDomain)
+	routes, err := validateRoutes(s.Routes, s.DashboardDomain, ownNames)
 	if err != nil {
 		return out, err
 	}
@@ -193,7 +205,11 @@ func buildCaddyConfig(s proxyState, t tlsConfig, ownNames []string) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
+	// The dashboard's route first: no app route can shadow it.
 	var httpsRoutes, httpRoutes []any
+	if len(sites.dashHosts) > 0 {
+		httpsRoutes = append(httpsRoutes, hostRoute(sites.dashHosts, proxyHandler(fmt.Sprintf("127.0.0.1:%d", t.Port), tlsOn(t))))
+	}
 	for _, r := range sites.routes {
 		route := hostRoute([]string{r.Domain}, proxyHandler(fmt.Sprintf("127.0.0.1:%d", r.Port), false))
 		if r.TLS {
@@ -201,9 +217,6 @@ func buildCaddyConfig(s proxyState, t tlsConfig, ownNames []string) ([]byte, err
 		} else {
 			httpRoutes = append(httpRoutes, route)
 		}
-	}
-	if len(sites.dashHosts) > 0 {
-		httpsRoutes = append(httpsRoutes, hostRoute(sites.dashHosts, proxyHandler(fmt.Sprintf("127.0.0.1:%d", t.Port), tlsOn(t))))
 	}
 
 	servers := map[string]any{}
