@@ -1671,6 +1671,8 @@ case "$scenario" in
     expect_running "$version"; expect_ledger
     [[ $(vm_ssh 'getent passwd hsi | cut -d: -f6; stat -c "%U %a" /opt/hsi/home; if test -e /home/hsi; then echo home-exists; fi') == $'/opt/hsi/home\nhsi 700' ]] \
       || fail "the hsi account's home is not /opt/hsi/home (hsi's, 0700), or /home/hsi exists"
+    [[ $(vm_ssh "ss -ltnH 'sport = :4222' | awk '{print \$4}'") == "127.0.0.1:4222" ]] \
+      || fail "NATS is not bound to 127.0.0.1:4222 only"
     add_data
     vm_reboot
     expect_running "$version"; expect_data

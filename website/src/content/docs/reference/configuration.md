@@ -202,7 +202,7 @@ On an HTTPS install, plain `http://` answers a 308 redirect: trust the authority
 
 - **9001**: backend API + dashboard, over HTTPS by default (configurable via `BACKEND_PORT`)
 - **443** and **80**: optional standard ports (443 serves HTTPS, 80 redirects to it), held by the built-in reverse proxy when it is on, or the nginx site of an older installation
-- NATS listens locally for the backend ↔ root-worker channel
+- NATS listens on 127.0.0.1:4222 only, for the backend ↔ root-worker channel
 
 ## First setup
 
