@@ -112,6 +112,42 @@ when 443 or 80 is already in use, and names what holds the port (a container, fo
 example). If a port is taken later, after the option was turned on, HSI only logs it
 at start and keeps serving on its own port.
 
+## Built-in reverse proxy
+
+HSI can also serve your apps at their own names, with certificates, through a
+built-in reverse proxy based on [Caddy](https://caddyserver.com). The installer
+downloads Caddy (a pinned version, checked against its checksum); turn the proxy on
+in Settings > Secure access > Built-in reverse proxy.
+
+When it is on:
+
+- The proxy holds ports 443 and 80 (80 redirects to HTTPS). If HSI was serving on
+  them itself, it lets them go in the same step. The dashboard keeps answering on
+  its own port (9001 by default), so you never lose access to it if the proxy stops.
+- The dashboard is also served on 443, at the server's names and addresses, and at
+  the name you give it (for example `hsi.example.com`).
+- Each app port that has a domain (in the app's Ports) is served at that name.
+  Names ending in `.lan`, `.local`, `.home.arpa` or `.internal`, single-word names
+  and IP addresses get a certificate from HSI's local authority, which your devices
+  already trust if they trust the dashboard. Other names get a Let's Encrypt
+  certificate. A port can use the local authority for a public-looking name only
+  reached on your network (with your own DNS for it).
+- The port's HTTPS box decides whether the name is served over HTTPS (with the
+  redirect from HTTP) or over plain HTTP on port 80.
+
+HSI does not make the names resolve and does not open your router:
+
+- Each name must point to this server: add it to your router or DNS.
+- For Let's Encrypt, the name must point to your public address and your router must
+  forward ports 80 and 443 to this server.
+
+The proxy only ever reads one certificate and its key for the local names, signed by
+HSI: it never holds a key able to sign certificates. Its files are in
+`/var/lib/hsi/caddy/` (`proxy.json` for the settings and routes, `caddy.json`
+generated from it, `data/` for the Let's Encrypt certificates), and it runs as
+`hsi-caddy.service` under its own user. While the proxy is on, the "ports 443 and
+80" option of HSI itself is unavailable.
+
 ## Existing installations
 
 An update never switches an existing installation:

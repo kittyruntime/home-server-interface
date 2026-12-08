@@ -164,6 +164,17 @@ systemctl status hsi-server hsi-worker hsi-nats
 systemctl stop hsi.target      # stop HSI entirely, e.g. before manual work
 ```
 
+The built-in reverse proxy is a separate unit, outside `hsi.target`, so the apps'
+names keep working while HSI is stopped or updated. To remove it by hand:
+
+```bash
+sudo systemctl disable --now hsi-caddy.service
+sudo rm /etc/systemd/system/hsi-caddy.service /usr/local/lib/hsi/caddy
+sudo rm -r /var/lib/hsi/caddy
+sudo userdel hsi-caddy
+sudo systemctl daemon-reload
+```
+
 ## Versions and rollback
 
 Each release lives in `/opt/hsi/releases/<version>/` and `/opt/hsi/current` is a
