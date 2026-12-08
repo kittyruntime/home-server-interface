@@ -3,6 +3,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { TRPCError } from '@trpc/server'
 import { parseComposeYaml, STACK_NAME_RE, type AppInput } from '@app/compose'
+import { scheduleProxySync } from './proxy-routes'
 import { requestSync } from '../nats'
 
 export const STACKS_DIR = process.env.HSI_CONTAINERS_DIR ?? '/opt/containers'
@@ -150,6 +151,7 @@ export async function writeStack(name: string, content: string): Promise<string>
   await writeFile(tmp, content, 'utf8')
   await rename(tmp, stackFilePath(name))
   markStackWritten(name, hash)
+  scheduleProxySync()
   return hash
 }
 
@@ -182,6 +184,7 @@ export async function removeStackDir(name: string): Promise<void> {
   assertValidStackName(name)
   await rm(path.join(STACKS_DIR, name), { recursive: true, force: true })
   lastWritten.delete(name)
+  scheduleProxySync()
 }
 
 export type DockerContainerLite = { name: string; status: string; ports?: Array<{ hostPort: number; protocol: string }> }
