@@ -99,6 +99,9 @@ var planBuilders = map[string]func(json.RawMessage) (*opPlan, *fsError){
 	"tls.import":             planTLSImport,
 	"tls.proxy":              planTLSProxy,
 	"tls.standardPorts":      planTLSStandardPorts,
+	"proxy.enable":           planProxyEnable,
+	"proxy.disable":          planProxyDisable,
+	"proxy.settings":         planProxySettings,
 
 	"backup.repository.save":   planRepositorySave,
 	"backup.repository.remove": planRepositoryRemove,

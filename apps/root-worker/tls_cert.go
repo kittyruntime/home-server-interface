@@ -205,18 +205,16 @@ func ensureAuthority(now time.Time) (*x509.Certificate, *ecdsa.PrivateKey, error
 	return c, k, nil
 }
 
-func issueServerCert(names tlsNames, now time.Time) (certInfo, error) {
+// signLeaf issues a server certificate for names from the local authority:
+// the certificate and its key, DER encoded.
+func signLeaf(names tlsNames, cn string, now time.Time) (der, keyDER []byte, err error) {
 	ca, caKey, err := ensureAuthority(now)
 	if err != nil {
-		return certInfo{}, err
+		return nil, nil, err
 	}
 	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
-		return certInfo{}, err
-	}
-	cn := "localhost"
-	if len(names.DNS) > 1 {
-		cn = names.DNS[1]
+		return nil, nil, err
 	}
 	tpl := &x509.Certificate{
 		SerialNumber: randomSerial(), Subject: pkix.Name{CommonName: cn},
@@ -224,11 +222,22 @@ func issueServerCert(names tlsNames, now time.Time) (certInfo, error) {
 		NotBefore: now, NotAfter: now.Add(serverLifetime),
 		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	}
-	der, err := x509.CreateCertificate(rand.Reader, tpl, ca, &k.PublicKey, caKey)
+	if der, err = x509.CreateCertificate(rand.Reader, tpl, ca, &k.PublicKey, caKey); err != nil {
+		return nil, nil, err
+	}
+	keyDER, _ = x509.MarshalECPrivateKey(k)
+	return der, keyDER, nil
+}
+
+func issueServerCert(names tlsNames, now time.Time) (certInfo, error) {
+	cn := "localhost"
+	if len(names.DNS) > 1 {
+		cn = names.DNS[1]
+	}
+	der, kd, err := signLeaf(names, cn, now)
 	if err != nil {
 		return certInfo{}, err
 	}
-	kd, _ := x509.MarshalECPrivateKey(k)
 	// The key first: a certificate never names a key that is not there yet.
 	if err := writeTLSFile("server.key", pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kd}), 0o640, true); err != nil {
 		return certInfo{}, err

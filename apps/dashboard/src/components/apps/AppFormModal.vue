@@ -82,9 +82,15 @@ const networkInput = ref('')
 
 // ─────────────────────────────────────────────────────────────────────────────
 
+// The proxy status is admin-only: anyone else sees the ports as before.
+const proxyOn = ref(false)
+
 onMounted(async () => {
   try {
     places.value = await trpc.place.list.query() as Place[]
+  } catch {}
+  try {
+    proxyOn.value = (await trpc.tls.proxyStatus.query()).enabled
   } catch {}
 })
 
@@ -489,7 +495,7 @@ function rawSaved(raw: string) {
 
         <!-- Ports -->
         <div v-else-if="activeTab === 'ports'">
-          <PortsTable v-model="form.ports" :app-name="savedName ?? (editName ?? undefined)" />
+          <PortsTable v-model="form.ports" :app-name="savedName ?? (editName ?? undefined)" :proxy-on="proxyOn" />
         </div>
 
         <!-- Envs -->

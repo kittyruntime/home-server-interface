@@ -165,6 +165,7 @@ function applyModel(doc: any, name: string, input: AppInput) {
   if (input.icon) xhsi.icon = input.icon
   if (domainPorts.length) xhsi.ports = domainPorts.map(p => ({
     containerPort: p.containerPort, domain: p.domain, tls: p.tls, publicPort: p.publicPort ?? null,
+    ...(p.localCa ? { localCa: true } : {}),
   }))
   if (Object.keys(xhsi).length) setOrDelete(svc, 'x-hsi', xhsi)
   setOrDelete(svc, 'container_name', name)
@@ -299,7 +300,10 @@ export function parseComposeYaml(content: string, main?: string): ParsedCompose 
     const domainMeta: any[] = svc['x-hsi']?.ports ?? []
     for (const dp of domainMeta) {
       const p = ports.find(p => p.containerPort === dp.containerPort)
-      if (p && dp.domain) { p.domain = dp.domain; p.tls = !!dp.tls; p.publicPort = dp.publicPort ?? undefined }
+      if (p && dp.domain) {
+        p.domain = dp.domain; p.tls = !!dp.tls; p.publicPort = dp.publicPort ?? undefined
+        if (dp.localCa === true) p.localCa = true
+      }
     }
     const rawPinnedUrl = svc['x-hsi']?.pinnedUrl
     const safePinnedUrl = zPinnedUrl.safeParse(rawPinnedUrl)

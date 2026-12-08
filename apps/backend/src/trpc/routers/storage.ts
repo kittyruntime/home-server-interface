@@ -323,6 +323,10 @@ const PLAN_INPUTS = {
   'tls.import': z.object({ cert: z.string().min(1).max(256_000), key: z.string().max(64_000).default('') }),
   'tls.proxy': z.object({ trustedProxies: z.array(z.string().min(1).max(64)).max(32) }),
   'tls.standardPorts': z.object({ enabled: z.boolean() }),
+  // Built-in reverse proxy: admins only, like secure access.
+  'proxy.enable': z.object({}),
+  'proxy.disable': z.object({}),
+  'proxy.settings': z.object({ dashboardDomain: z.string().max(253), acmeEmail: z.string().max(254) }),
   'backup.plan.save': z.object({ plan: zBackupPlan }),
   'backup.plan.remove': z.object({ id: zBackupId }),
   'backup.repository.save': z.object({ repository: zBackupRepository, secrets: zBackupSecrets }),
@@ -357,7 +361,7 @@ async function workerInput(ctx: Context & { user: { userId: string } }, op: Plan
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can change the network' })
   if (op === 'firewall.apply' && !ctx.user?.isAdmin)
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can change the firewall' })
-  if (op.startsWith('tls.') && !ctx.user?.isAdmin)
+  if ((op.startsWith('tls.') || op.startsWith('proxy.')) && !ctx.user?.isAdmin)
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin can change secure access' })
   // Expanding rewrites whole arrays and erases the disk it adds: admins only.
   if (op === 'volume.expand' && !ctx.user?.isAdmin)

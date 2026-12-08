@@ -169,6 +169,43 @@ install_rclone() {
   rm -rf "$tmp"
 }
 
+# install_caddy: the built-in reverse proxy, from the official Caddy release at
+# a pinned version, checked against a pinned SHA-256. A failure is reported and
+# leaves the proxy unavailable; the rest of HSI installs normally.
+CADDY_VERSION="2.11.9"
+CADDY_SHA256_amd64="5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb"
+CADDY_SHA256_arm64="5e377cff994fc9362a6fcf695c53f226cfca3a3ef85bd3a3687cf252d6310165"
+CADDY_DEST="${CADDY_DEST:-/usr/local/lib/hsi/caddy}"
+CADDY_URL_BASE="${CADDY_URL_BASE:-https://github.com/caddyserver/caddy/releases/download}"
+
+install_caddy() {
+  local arch sum tmp name
+  case "$(uname -m)" in
+    x86_64) arch=amd64 ;;
+    aarch64|arm64) arch=arm64 ;;
+    *) warn "No Caddy build for $(uname -m): the built-in proxy is unavailable"; return 1 ;;
+  esac
+  if [[ -x "$CADDY_DEST" ]] && "$CADDY_DEST" version 2>/dev/null | grep -q "^v${CADDY_VERSION} "; then
+    return 0
+  fi
+  sum="CADDY_SHA256_${arch}"; sum="${!sum}"
+  name="caddy_${CADDY_VERSION}_linux_${arch}.tar.gz"
+  tmp="$(mktemp -d)"
+  if ! curl -fsSL "${CURL_RETRY[@]}" -o "$tmp/$name" "${CADDY_URL_BASE}/v${CADDY_VERSION}/${name}"; then
+    rm -rf "$tmp"; warn "Could not download Caddy ${CADDY_VERSION}: the built-in proxy is unavailable until the installer runs again"; return 1
+  fi
+  if [[ "$(sha256sum "$tmp/$name" | cut -d' ' -f1)" != "$sum" ]]; then
+    rm -rf "$tmp"; warn "Caddy ${CADDY_VERSION} download does not match its checksum: not installed"; return 1
+  fi
+  # Root-owned so the worker never runs a binary another user could replace.
+  local owner=(); (( EUID == 0 )) && owner=(-o root -g root)
+  if ! { tar -xzf "$tmp/$name" -C "$tmp" caddy && install -D -m 0755 "${owner[@]}" "$tmp/caddy" "$CADDY_DEST"; }; then
+    rm -rf "$tmp"; warn "Could not unpack or install Caddy ${CADDY_VERSION}: the built-in proxy is unavailable"; return 1
+  fi
+  rm -rf "$tmp"
+  CADDY_UPDATED=1
+}
+
 # Run a shell snippet as another user with that user's HOME. runuser ships with
 # util-linux, so the installer does not depend on sudo being installed. The update
 # lock (fd 9) is closed for it: an app process must not hold the lock or write to it.
@@ -1563,6 +1600,7 @@ if [[ "$FROM_SOURCE" -eq 1 ]]; then
   success "Installed: /usr/local/bin/${APP_NAME}-worker"
   install_restic || true
   install_rclone || true
+  install_caddy || true
 
   step "Building backend"
   run_as "$APP_USER" "cd '$APP_DIR' && pnpm --filter @app/backend build"
@@ -1629,6 +1667,7 @@ else
   success "Linked: $SYSTEM_WORKER → $INSTALL_DIR/current/bin/$RELEASE_WORKER_BIN"
   install_restic || true
   install_rclone || true
+  install_caddy || true
 
   PRISMA_BIN="$REL_DIR/node_modules/.bin/prisma"
   TSX_BIN="$REL_DIR/node_modules/.bin/tsx"
@@ -2165,6 +2204,58 @@ ReadWritePaths=$DB_DIR $APP_DIR /tmp $CONTAINERS_DIR $BACKUP_STAGING_DIR
 WantedBy=${APP_NAME}.target
 EOF
 
+# Built-in reverse proxy: Caddy under its own user, installed but only enabled
+# by the worker when the admin turns the proxy on. Not part of the target: an
+# HSI update or restart does not drop the apps' names.
+CADDY_DIR="/var/lib/${APP_NAME}/caddy"
+if [[ -x "$CADDY_DEST" ]]; then
+  if ! id "${APP_NAME}-caddy" &>/dev/null; then
+    useradd -r -M -d "$CADDY_DIR/data" -s /usr/sbin/nologin "${APP_NAME}-caddy"
+    success "Created system user '${APP_NAME}-caddy'"
+  fi
+  install -d -m 0755 -o root -g root "$CADDY_DIR"
+  install -d -m 0700 -o "${APP_NAME}-caddy" -g "${APP_NAME}-caddy" "$CADDY_DIR/data"
+  if [[ ! -s "$CADDY_DIR/caddy.json" ]]; then
+    printf '{"admin":{"listen":"unix//run/%s-caddy/admin.sock"}}\n' "$APP_NAME" > "$CADDY_DIR/caddy.json"
+    chmod 644 "$CADDY_DIR/caddy.json"
+  fi
+  cat > /etc/systemd/system/${APP_NAME}-caddy.service <<EOF
+[Unit]
+Description=${APP_NAME} reverse proxy
+Documentation=https://github.com/${REPO}
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=${APP_NAME}-caddy
+Group=${APP_NAME}-caddy
+Environment=XDG_DATA_HOME=$CADDY_DIR/data
+Environment=XDG_CONFIG_HOME=$CADDY_DIR/data
+# Caddy only reads the certificate of local names the worker signs
+# (local.crt, local.key readable by its group): it never holds a key able to
+# sign certificates.
+RuntimeDirectory=${APP_NAME}-caddy
+ExecStart=$CADDY_DEST run --config $CADDY_DIR/caddy.json
+ExecReload=$CADDY_DEST reload --config $CADDY_DIR/caddy.json --address unix//run/${APP_NAME}-caddy/admin.sock
+Restart=on-failure
+RestartSec=2
+SyslogIdentifier=${APP_NAME}-caddy
+
+NoNewPrivileges=true
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=$CADDY_DIR/data
+
+[Install]
+WantedBy=multi-user.target
+EOF
+fi
+
 # Secrets, credentials, units and the release are on disk before anything
 # starts from them: a power cut a few seconds later must not leave them empty.
 sync
@@ -2196,6 +2287,10 @@ systemctl enable --now "${APP_NAME}-maintenance.timer"
 # target was already active, then make sure the target itself is started.
 systemctl restart "${APP_NAME}-nats" "${APP_NAME}-worker" "${APP_NAME}-server"
 systemctl start "${APP_NAME}.target"
+# A new Caddy binary only takes effect once the proxy restarts.
+if [[ "${CADDY_UPDATED:-0}" == 1 ]] && systemctl is-active --quiet "${APP_NAME}-caddy"; then
+  systemctl restart "${APP_NAME}-caddy" || warn "The built-in proxy did not restart with Caddy ${CADDY_VERSION}"
+fi
 SERVICES_STOPPED=0
 DB_ROLLBACK_FILE=""
 success "All services started"

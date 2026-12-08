@@ -12,6 +12,7 @@ export interface PortMapping {
   domain?:       string   // e.g. "jellyfin.example.com"
   tls?:          boolean  // https when true
   publicPort?:   number   // external port; empty => standard 443 (tls) / 80
+  localCa?:      boolean  // built-in proxy: certificate from the local authority
 }
 
 export interface EnvVar {
@@ -42,6 +43,7 @@ export const zPortMapping = z.object({
   domain:        z.string().min(1).max(253).optional(),
   tls:           z.boolean().default(false),
   publicPort:    z.number().int().min(1).max(65535).optional(),
+  localCa:       z.boolean().optional(),
 })
 
 export const zEnvVar = z.object({

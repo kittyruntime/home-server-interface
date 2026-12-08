@@ -218,6 +218,8 @@ export default {
     container: 'Conteneur',
     access: 'Accès',
     domainOptionalEGApp: 'domaine (facultatif), par ex. app.example.com',
+    useTheLocalAuthority: 'Autorité locale',
+    servedByTheProxy: 'Servi par le proxy inverse de HSI. Le nom doit pointer vers ce serveur.',
   },
   NewAppDialog: {
     title: 'Ajouter une app',

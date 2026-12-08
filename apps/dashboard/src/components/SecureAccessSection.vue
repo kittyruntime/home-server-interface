@@ -8,6 +8,7 @@ import { applyPlanned } from '../lib/plan'
 import { expiryState, modeLabel, openAfterRestart, TRUST_STEPS, type NextAddress } from '../lib/tls'
 import LoadingState from './ui/LoadingState.vue'
 import ErrorState from './ui/ErrorState.vue'
+import ProxySection from './ProxySection.vue'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -29,6 +30,7 @@ const form = ref<'' | 'import' | 'proxy'>('')
 const certFile = ref<File | null>(null)
 const keyFile = ref<File | null>(null)
 const proxies = ref('')
+const proxyOn = ref(false)
 
 async function load() {
   loading.value = true
@@ -208,11 +210,14 @@ function setStandardPorts(enabled: boolean) {
         <p v-for="w in warnings" :key="w" class="mt-3 status-text text-warning"><span class="status-tag">[WARN]</span> {{ w }}</p>
         <p v-if="actionError" role="alert" class="mt-3 status-text text-error"><span class="status-tag">[ERR]</span> {{ actionError }}</p>
 
-        <div v-if="isHttps" class="mt-4 flex items-center justify-between gap-4">
+        <p v-if="isHttps && proxyOn" class="mt-4 text-sm text-base-content/80">{{ $t('ui.settings.SecureAccessSection.portsHeldByTheProxy') }}</p>
+        <div v-else-if="isHttps" class="mt-4 flex items-center justify-between gap-4">
           <span class="text-sm text-base-content/80">{{ $t('ui.settings.SecureAccessSection.alsoServeOnPorts443') }}</span>
           <Switch :model-value="status.standardPorts" @update:model-value="setStandardPorts" />
         </div>
       </Card>
+
+      <ProxySection @changed="proxyOn = $event" />
 
       <!-- Trust the authority -->
       <Card v-if="status.authorityFingerprint" class="block gap-0 py-0 overflow-hidden p-5">

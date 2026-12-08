@@ -219,6 +219,8 @@ export default {
     container: 'Container',
     access: 'Access',
     domainOptionalEGApp: 'domain (optional) e.g. app.example.com',
+    useTheLocalAuthority: 'Local authority',
+    servedByTheProxy: 'Served by HSI\'s reverse proxy. The name must point to this server.',
   },
   NewAppDialog: {
     title: 'Add an app',

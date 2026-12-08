@@ -1,4 +1,5 @@
 import { buildApp, connectNats, startEventSubscriber } from './app'
+import { scheduleProxySync } from './services/proxy-routes'
 import { startJobReconcile } from './services/job-reconcile'
 import { startMetricsSampler } from './services/metrics-sampler'
 import { startAuditRetention } from './services/audit-retention'
@@ -63,6 +64,7 @@ const start = async () => {
   try {
     let tlsCfg = readTlsConfig(tlsDir(), backendPort())
     await connectNats()
+    scheduleProxySync()
     let ctx: Certificate | null = null
     let lost: CertificateLoss = null
     if (servesHttps(tlsCfg)) {

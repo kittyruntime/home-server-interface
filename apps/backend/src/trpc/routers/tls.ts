@@ -1,5 +1,6 @@
 import { router, adminProcedure } from '../index'
 import { requestSync } from '../../nats'
+import type { ProxyStatus } from '../../services/proxy-routes'
 
 export interface TlsStatus {
   mode: 'local' | 'imported' | 'proxy' | 'off'
@@ -13,4 +14,5 @@ export interface TlsStatus {
 
 export const tlsRouter = router({
   status: adminProcedure.query(() => requestSync<TlsStatus>('root.tls.status', {}, 10_000)),
+  proxyStatus: adminProcedure.query(() => requestSync<ProxyStatus>('root.proxy.status', {}, 10_000)),
 })
