@@ -590,6 +590,7 @@ check "update-apply runs the worker, which reads the marker itself" '[[ "$apply_
 check "update-apply names the marker of this install" 'grep -qx "Environment=HSI_PENDING_UPDATE=/opt/hsi/database/data/.pending-update" "$TMP/units/hsi-update-apply.service"'
 check "update-apply reads the worker settings" 'grep -qx "EnvironmentFile=/etc/hsi/worker.env" "$TMP/units/hsi-update-apply.service"'
 check "the worker NATS user may ask root.health" 'grep -A5 "user: \"worker\"" "$TMP/nats.conf" | grep -q "publish: *\[ \"events.>\", \"root.health\","'
+check "NATS listens on loopback only" 'grep -qx "listen: 127.0.0.1:4222" "$TMP/nats.conf"'
 
 if ! command -v go >/dev/null; then
   echo "FAIL go is needed to build the worker for the snapshot check"
