@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- NATS, the message bus between the dashboard server and the root worker,
+  now only listens on 127.0.0.1. It was reachable on every network interface
+  (behind passwords and, when enabled, HSI's firewall).
+
 ## [1.99.14] - 2026-12-07
 
 ### Changed
