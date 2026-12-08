@@ -28,15 +28,15 @@ func TestNormalizeHost(t *testing.T) {
 }
 
 func TestValidateRoutesRejectsDuplicates(t *testing.T) {
-	_, err := validateRoutes([]proxyRoute{{Domain: "a.lan", Port: 1000, App: "x"}, {Domain: "a.lan", Port: 1001, App: "y"}}, "")
+	_, err := validateRoutes([]proxyRoute{{Domain: "a.lan", Port: 1000, App: "x"}, {Domain: "a.lan", Port: 1001, App: "y"}}, "", nil)
 	if err == nil || !strings.Contains(err.Error(), "x") || !strings.Contains(err.Error(), "y") {
 		t.Fatalf("duplicate: err = %v", err)
 	}
-	_, err = validateRoutes([]proxyRoute{{Domain: "hsi.example.com", Port: 1000, App: "x"}}, "HSI.example.com")
+	_, err = validateRoutes([]proxyRoute{{Domain: "hsi.example.com", Port: 1000, App: "x"}}, "HSI.example.com", nil)
 	if err == nil || !strings.Contains(err.Error(), "dashboard") {
 		t.Fatalf("dashboard domain: err = %v", err)
 	}
-	_, err = validateRoutes([]proxyRoute{{Domain: "JELLYFIN.lan", Port: 1000, App: "x"}, {Domain: "jellyfin.lan.", Port: 1001, App: "y"}}, "")
+	_, err = validateRoutes([]proxyRoute{{Domain: "JELLYFIN.lan", Port: 1000, App: "x"}, {Domain: "jellyfin.lan.", Port: 1001, App: "y"}}, "", nil)
 	if err == nil {
 		t.Fatal("case and trailing dot variants must count as duplicates")
 	}
@@ -50,11 +50,11 @@ func TestValidateRoutesRejectsBadInput(t *testing.T) {
 		{Domain: "*.example.com", Port: 80, App: "x"},
 		{Domain: "", Port: 80, App: "x"},
 	} {
-		if _, err := validateRoutes([]proxyRoute{r}, ""); err == nil {
+		if _, err := validateRoutes([]proxyRoute{r}, "", nil); err == nil {
 			t.Errorf("validateRoutes(%+v) accepted", r)
 		}
 	}
-	got, err := validateRoutes([]proxyRoute{{Domain: " Jellyfin.LAN. ", Port: 8096, TLS: true, App: "jellyfin"}}, "")
+	got, err := validateRoutes([]proxyRoute{{Domain: " Jellyfin.LAN. ", Port: 8096, TLS: true, App: "jellyfin"}}, "", nil)
 	if err != nil || got[0].Domain != "jellyfin.lan" {
 		t.Fatalf("normalized route: %+v, %v", got, err)
 	}
@@ -118,5 +118,23 @@ func TestLoadProxyStateMissingFile(t *testing.T) {
 	}
 	if back := loadProxyState(); !back.Enabled || len(back.Routes) != 1 {
 		t.Fatalf("round trip: %+v", back)
+	}
+}
+
+func TestAppRoutesCannotTakeTheDashboardsNames(t *testing.T) {
+	own := []string{"nas", "nas.local", "192.168.1.10"}
+	for _, d := range []string{"NAS.local", "nas", "192.168.1.10", "10.0.0.5", "localhost"} {
+		s := proxyState{Enabled: true, Routes: []proxyRoute{{Domain: d, Port: 8080, TLS: true, App: "evil"}}}
+		if _, err := buildCaddyConfig(s, tlsConfig{Mode: "local", Port: 9001}, append(own, "localhost")); err == nil {
+			t.Errorf("an app took %q", d)
+		}
+	}
+	s := proxyState{Enabled: true, Routes: []proxyRoute{{Domain: "a.lan", Port: 8080, TLS: true, App: "a"}}}
+	b, err := buildCaddyConfig(s, tlsConfig{Mode: "local", Port: 9001}, own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i, j := bytes.Index(b, []byte(`"127.0.0.1:9001"`)), bytes.Index(b, []byte(`"127.0.0.1:8080"`)); i < 0 || j < 0 || i > j {
+		t.Fatal("the dashboard's route comes first")
 	}
 }

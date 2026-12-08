@@ -202,7 +202,7 @@ func planProxySettings(raw json.RawMessage) (*opPlan, *fsError) {
 	s := loadProxyState()
 	next := s
 	next.DashboardDomain, next.AcmeEmail = domain, email
-	if _, err := validateRoutes(next.Routes, domain); err != nil {
+	if _, err := validateRoutes(next.Routes, domain, currentTLSNames().list()); err != nil {
 		return nil, &fsError{Code: "ERR", Message: err.Error()}
 	}
 	steps := []planStep{proxyStateStep("Save the proxy's settings", next)}
@@ -239,7 +239,7 @@ func applyProxyRoutes(raw json.RawMessage) map[string]any {
 		_ = saveProxyState(s)
 		return map[string]any{"applied": false, "error": err.Error()}
 	}
-	routes, err := validateRoutes(req.Routes, s.DashboardDomain)
+	routes, err := validateRoutes(req.Routes, s.DashboardDomain, currentTLSNames().list())
 	if err != nil {
 		return fail(err)
 	}
