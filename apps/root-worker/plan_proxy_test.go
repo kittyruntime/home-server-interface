@@ -221,3 +221,17 @@ func TestProxyRoutesWhileOffOnlyStores(t *testing.T) {
 		t.Fatalf("stored, nothing run: %v", *ran)
 	}
 }
+
+func TestProxyEnableCreatesTheAuthority(t *testing.T) {
+	stubProxy(t, true)
+	_ = saveTLSConfig(tlsConfig{Mode: "off", Port: 9001})
+	p := planFor(t, "proxy.enable", map[string]any{})
+	if _, ok, _ := p.execute(); !ok {
+		t.Fatal("plan failed")
+	}
+	for _, f := range []string{"ca.crt", "ca.key"} {
+		if _, err := os.Stat(filepath.Join(tlsDir(), f)); err != nil {
+			t.Fatalf("%s: %v (Caddy loads the key as a credential)", f, err)
+		}
+	}
+}

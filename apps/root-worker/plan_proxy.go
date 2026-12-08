@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"net/mail"
 	"os"
+	"path/filepath"
 	"strings"
+	"time"
 
 	nats "github.com/nats-io/nats.go"
 )
@@ -141,6 +143,11 @@ func planProxyEnable(json.RawMessage) (*opPlan, *fsError) {
 	before, _ := os.ReadFile(caddyConfigPath())
 	start := cmdStep(caddyUnit, "Start the proxy now and at every boot", []string{"systemctl", "enable", "--now", caddyUnit})
 	start.OnFailure = "warn"
+	if _, err := os.Stat(filepath.Join(tlsDir(), "ca.key")); err != nil {
+		steps = append(steps, planStep{Kind: "create", Target: filepath.Join(tlsDir(), "ca.crt"),
+			Summary: "Create the local authority that signs the certificates of local names",
+			run:     func() (string, error) { _, _, err := ensureAuthority(time.Now()); return "", err }})
+	}
 	steps = append(steps,
 		proxyStateStep("Turn the built-in proxy on", next),
 		planStep{Kind: "update", Target: caddyConfigPath(), Summary: "Write the proxy's configuration",
