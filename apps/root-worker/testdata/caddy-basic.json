@@ -41,6 +41,35 @@
               "handle": [
                 {
                   "handler": "reverse_proxy",
+                  "transport": {
+                    "protocol": "http",
+                    "tls": {
+                      "insecure_skip_verify": true
+                    }
+                  },
+                  "upstreams": [
+                    {
+                      "dial": "127.0.0.1:9001"
+                    }
+                  ]
+                }
+              ],
+              "match": [
+                {
+                  "host": [
+                    "hsi.example.com",
+                    "nas",
+                    "nas.local",
+                    "192.168.1.10"
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "handle": [
+                {
+                  "handler": "reverse_proxy",
                   "upstreams": [
                     {
                       "dial": "127.0.0.1:8096"
@@ -72,35 +101,6 @@
                 {
                   "host": [
                     "photos.example.com"
-                  ]
-                }
-              ],
-              "terminal": true
-            },
-            {
-              "handle": [
-                {
-                  "handler": "reverse_proxy",
-                  "transport": {
-                    "protocol": "http",
-                    "tls": {
-                      "insecure_skip_verify": true
-                    }
-                  },
-                  "upstreams": [
-                    {
-                      "dial": "127.0.0.1:9001"
-                    }
-                  ]
-                }
-              ],
-              "match": [
-                {
-                  "host": [
-                    "hsi.example.com",
-                    "nas",
-                    "nas.local",
-                    "192.168.1.10"
                   ]
                 }
               ],
