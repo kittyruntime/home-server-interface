@@ -93,11 +93,11 @@ func planTLSEnable(raw json.RawMessage) (*opPlan, *fsError) {
 	next.Mode = "local"
 	next.StandardPorts = false // turned on again through tls.standardPorts, which checks the ports
 	next.IssuedFor = names.list()
-	return &opPlan{Op: "tls.enable", Observed: tlsObserved(), Steps: []planStep{
+	return &opPlan{Op: "tls.enable", Observed: tlsObserved(), Steps: append([]planStep{
 		localCertStep(names),
 		tlsConfigStep(fmt.Sprintf("Serve HSI over HTTPS on port %d", c.Port), next),
 		tlsRestartStep(),
-	}}, nil
+	}, proxyRefreshStep()...)}, nil
 }
 
 func planTLSUseLocal(raw json.RawMessage) (*opPlan, *fsError) {
@@ -180,6 +180,7 @@ func planTLSImport(raw json.RawMessage) (*opPlan, *fsError) {
 	}
 	if c.Mode == "off" || c.Mode == "proxy" || c.Mode == "" {
 		steps = append(steps, tlsRestartStep())
+		steps = append(steps, proxyRefreshStep()...)
 	}
 
 	sum := sha256.Sum256([]byte(req.Cert + req.Key))
@@ -211,10 +212,10 @@ func planTLSProxy(raw json.RawMessage) (*opPlan, *fsError) {
 	if len(req.TrustedProxies) > 0 {
 		trusting = strings.Join(req.TrustedProxies, ", ")
 	}
-	return &opPlan{Op: "tls.proxy", Observed: tlsObserved(), Steps: []planStep{
+	return &opPlan{Op: "tls.proxy", Observed: tlsObserved(), Steps: append([]planStep{
 		tlsConfigStep("Serve HSI over plain HTTP behind a reverse proxy, trusting "+trusting, next),
 		tlsRestartStep(),
-	}}, nil
+	}, proxyRefreshStep()...)}, nil
 }
 
 func planTLSStandardPorts(raw json.RawMessage) (*opPlan, *fsError) {
@@ -227,6 +228,9 @@ func planTLSStandardPorts(raw json.RawMessage) (*opPlan, *fsError) {
 	c := loadTLSConfig()
 	if !tlsOn(c) {
 		return nil, &fsError{Code: "ERR", Message: "Turn HTTPS on first: ports 443 and 80 are only used with HTTPS"}
+	}
+	if req.Enabled && loadProxyState().Enabled {
+		return nil, &fsError{Code: "ERR", Message: "HTTPS stays on its own port while the built-in proxy holds ports 443 and 80"}
 	}
 	if c.StandardPorts == req.Enabled {
 		return nil, &fsError{Code: "ENOOP", Message: "Ports 443 and 80 are already set this way"}

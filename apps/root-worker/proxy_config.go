@@ -39,6 +39,7 @@ type proxyState struct {
 	DashboardDomain string       `json:"dashboardDomain"`
 	AcmeEmail       string       `json:"acmeEmail"`
 	Routes          []proxyRoute `json:"routes"`
+	LastError       string       `json:"lastError,omitempty"`
 }
 
 func proxyDir() string       { return envOr("HSI_CADDY_DIR", "/var/lib/hsi/caddy") }

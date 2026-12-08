@@ -281,7 +281,7 @@ var (
 func firewallHsiPorts() []int {
 	c := loadTLSConfig()
 	ports := []int{c.Port}
-	if c.StandardPorts {
+	if c.StandardPorts || loadProxyState().Enabled {
 		for _, p := range []int{443, 80} {
 			if p != c.Port {
 				ports = append(ports, p)

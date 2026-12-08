@@ -1224,6 +1224,8 @@ func main() {
 		"root.tls.status":                handleTLSStatus,
 		"root.widget.command":            handleWidgetCommand,
 		"root.tls.issue":                 handleTLSIssue,
+		"root.proxy.status":              handleProxyStatus,
+		"root.proxy.routes":              handleProxyRoutes,
 		"root.backup.status":             handleBackupStatus,
 		"root.backup.runs":               handleBackupRuns,
 		"root.backup.runNow":             handleBackupRunNow,
@@ -1338,6 +1340,7 @@ func main() {
 	// Periodically clear orphaned share archives (safety net for a build whose
 	// caller timed out or disconnected before rm-temp ran).
 	startStagingSweep()
+	refreshProxyOnStart()
 	go func() {
 		sweepShareTemps(2 * time.Hour)
 		t := time.NewTicker(30 * time.Minute)
