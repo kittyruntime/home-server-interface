@@ -22,6 +22,17 @@ for (const pinnedUrl of ['javascript:alert(1)', 'data:text/html,<script>alert(1)
   assert.equal(odd.app?.icon, undefined)
 }
 
+// A port served by the built-in proxy can ask for the local authority's
+// certificate; the flag is only written when set.
+{
+  const port = { hostPort: 8096, containerPort: 8096, protocol: 'tcp' as const, domain: 'jellyfin.example.com', tls: true }
+  const on = generateComposeYaml({ ...zAppInput.parse({ name: 'jellyfin', image: 'jellyfin/jellyfin:latest' }), ports: [{ ...port, localCa: true }] })
+  assert.equal(parseComposeYaml(on).app?.ports[0]?.localCa, true)
+  const off = generateComposeYaml({ ...zAppInput.parse({ name: 'jellyfin', image: 'jellyfin/jellyfin:latest' }), ports: [{ ...port, localCa: false }] })
+  assert.doesNotMatch(off, /localCa/)
+  assert.equal(parseComposeYaml(off).app?.ports[0]?.localCa, undefined)
+}
+
 const legacyUnsafePin = parseComposeYaml(`services:\n  jellyfin:\n    image: jellyfin/jellyfin:latest\n    x-hsi:\n      pinnedUrl: javascript:alert(1)\n`)
 assert.ok(legacyUnsafePin.app, 'legacy unsafe pin metadata should not make a single-service app uneditable')
 assert.equal(legacyUnsafePin.app?.pinnedUrl, null)

@@ -15,6 +15,7 @@ export const PLAN_OPS = [
   'zfs.snapshot.create', 'zfs.snapshot.destroy', 'zfs.snapshot.rollback', 'zfs.snapshot.restore', 'zfs.snapshot.rules',
   'volume.expand', 'storage.reapply', 'removable.mount', 'removable.eject', 'storage.accept', 'system.identity', 'network.ipv4', 'firewall.apply',
   'tls.enable', 'tls.useLocal', 'tls.import', 'tls.proxy', 'tls.standardPorts',
+  'proxy.enable', 'proxy.disable', 'proxy.settings',
   'backup.plan.save', 'backup.plan.remove', 'backup.repository.save', 'backup.repository.remove', 'backup.restore',
   'vm.create', 'vm.start', 'vm.shutdown', 'vm.destroy', 'vm.reboot', 'vm.autostart', 'vm.remove', 'vm.network', 'network.bridge',
 ] as const

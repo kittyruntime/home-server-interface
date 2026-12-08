@@ -62,6 +62,17 @@ export default {
     runBehindAReverseProxy: 'Fonctionner derrière un proxy inverse',
     apply: 'Appliquer',
   },
+  ProxySection: {
+    failedToLoad: 'Impossible de charger l\'état du proxy',
+    turnTheProxyOn: 'Activer le proxy inverse intégré',
+    turnTheProxyOff: 'Désactiver le proxy inverse intégré',
+    turnOn: 'Activer',
+    turnOff: 'Désactiver',
+    saveTheProxySettings: 'Enregistrer les réglages du proxy',
+    save: 'Enregistrer',
+    noneHttp: 'Aucun (HTTP)',
+    localAuthority: 'Autorité locale',
+  },
   SharedLinksSection: {
     revoked: 'Révoqué',
     expired: 'Expiré',

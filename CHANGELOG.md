@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Built-in reverse proxy**: HSI can serve your apps at their own names
+  (`jellyfin.home.lan`, `photos.example.com`) with certificates, using Caddy.
+  Turn it on in Settings > Secure access; each app port with a domain is served
+  at that name. Local names get a certificate from HSI's local authority, which
+  your devices already trust; public names get one from Let's Encrypt. The proxy
+  takes ports 443 and 80, also serves the dashboard there, and the dashboard
+  keeps answering on its own port. The installer downloads Caddy; nothing changes
+  until you turn the proxy on.
+
+### Upgrade notes
+
+- Going back to an earlier version with the proxy on keeps it running with its
+  last configuration. That version does not know about it: the next time it
+  applies HSI's firewall, ports 443 and 80 close. Turn the proxy off before going
+  back, or re-open those ports with a firewall rule.
+
 ### Security
 
 - NATS, the message bus between the dashboard server and the root worker,
