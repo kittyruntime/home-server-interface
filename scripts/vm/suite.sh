@@ -1595,6 +1595,76 @@ vms_lxc_scenario() {
   log "In a privileged LXC container without ovmf: caps right, desktop refused, a BIOS VM created, run, shown and removed"
 }
 
+# The built-in reverse proxy: Caddy downloaded by the installer, turned on
+# while HSI holds 443 and 80, an app served at a local name with a certificate
+# from the local authority, the route gone with the name, the dashboard still
+# on its own port when Caddy stops, and everything let go when it is off.
+proxy_scenario() {
+  local ip raw ca=/var/lib/hsi/tls/ca.crt
+  vm_ssh '/usr/local/lib/hsi/caddy version | grep -q "^v2\."' || fail "the installer did not download Caddy"
+  vm_ssh '! systemctl is-enabled --quiet hsi-caddy.service' || fail "hsi-caddy is enabled before the proxy is turned on"
+  ip=$(vm_ssh "hostname -I | awk '{print \$1}'")
+
+  log "HSI on 443 and 80, then the proxy takes them"
+  apply_plan tls.standardPorts '{"enabled":true}' >/dev/null
+  vm_until 60 "HSI does not answer on 443" "curl -sf --cacert $ca https://$ip/health >/dev/null"
+  apply_plan proxy.enable '{}' >/dev/null
+  vm_until 60 "Caddy does not hold 443" "ss -ltnpH 'sport = :443' | grep -q caddy"
+  vm_until 60 "the dashboard does not answer through Caddy" "curl -sf --cacert $ca https://$ip/health | grep -q '\"status\":\"ok\"'"
+  vm_ssh "curl -sf --cacert $ca https://127.0.0.1:9001/health >/dev/null" || fail "the dashboard does not answer on its own port"
+  vm_ssh 'test "$(stat -c "%a %G" /var/lib/hsi/caddy/local.key)" = "640 hsi-caddy"' || fail "the local names' key is not readable by the proxy's group only"
+  vm_ssh '! grep -q "ca.key" /var/lib/hsi/caddy/caddy.json' || fail "Caddy's configuration names the authority's key"
+
+  log "An app at ittools.lan"
+  apply_plan app.install '{"id":"it-tools","name":"ittools","ports":[{"container":80,"host":8085}]}' apps >/dev/null
+  vm_until 300 "IT Tools does not answer on port 8085" 'curl -sf http://127.0.0.1:8085/ >/dev/null'
+  raw=$(vm_ssh 'cat /opt/containers/ittools/compose.yaml' | python3 -c '
+import sys
+y = sys.stdin.read().rstrip("\n")
+print(y + "\n    x-hsi:\n      ports:\n        - { containerPort: 80, domain: ittools.lan, tls: true, publicPort: null }")')
+  apply_plan app.save "$(python3 -c 'import json,sys; print(json.dumps({"name":"ittools","raw":sys.stdin.read()}))' <<<"$raw")" apps >/dev/null
+  vm_until 60 "ittools.lan is not served by the proxy" \
+    "curl -sf --cacert $ca --resolve ittools.lan:443:127.0.0.1 https://ittools.lan/ | grep -qi 'it-tools\\|IT Tools'"
+  vm_ssh "curl -s -o /dev/null -w '%{http_code}' --resolve ittools.lan:80:127.0.0.1 http://ittools.lan/" | grep -q 308 \
+    || fail "http://ittools.lan does not redirect to HTTPS"
+  api_query tls.proxyStatus | python3 -c '
+import json, sys
+s = json.load(sys.stdin)
+assert s["enabled"] and s["active"] and not s["lastError"], s
+assert [r for r in s["routes"] if r["domain"] == "ittools.lan" and r["port"] == 8085], s' || fail "the proxy status does not show the route"
+
+  log "The name removed: the route goes"
+  raw=$(python3 -c '
+import sys
+lines = sys.stdin.read().splitlines()
+out, skip = [], False
+for l in lines:
+    if l.strip() == "x-hsi:":
+        skip = True
+        continue
+    if skip and (l.startswith("      ") or not l.strip()):
+        continue
+    skip = False
+    out.append(l)
+print("\n".join(out))' <<<"$(vm_ssh 'cat /opt/containers/ittools/compose.yaml')")
+  grep -q ittools.lan <<<"$raw" && fail "could not remove the name from the compose.yaml"
+  apply_plan app.save "$(python3 -c 'import json,sys; print(json.dumps({"name":"ittools","raw":sys.stdin.read()}))' <<<"$raw")" apps >/dev/null
+  vm_until 60 "ittools.lan is still served" \
+    "! curl -sf -m 5 --cacert $ca --resolve ittools.lan:443:127.0.0.1 https://ittools.lan/ >/dev/null"
+
+  log "Caddy stopped: the dashboard still answers on its own port"
+  vm_ssh 'systemctl stop hsi-caddy.service'
+  vm_ssh "curl -sf --cacert $ca https://127.0.0.1:9001/health >/dev/null" || fail "the dashboard went down with Caddy"
+  vm_ssh 'systemctl start hsi-caddy.service'
+
+  log "The proxy turned off"
+  apply_plan proxy.disable '{}' >/dev/null
+  vm_ssh '! systemctl is-enabled --quiet hsi-caddy.service && ! systemctl is-active --quiet hsi-caddy.service' || fail "hsi-caddy still runs or starts at boot"
+  vm_until 30 "443 or 80 is still held" "! ss -ltnH '( sport = :443 or sport = :80 )' | grep -q ."
+  apply_plan app.remove '{"name":"ittools"}' apps >/dev/null
+  log "Proxy: on over HSI's own ports, an app served and unserved, the dashboard kept, off"
+}
+
 case "$scenario" in
   fresh)
     install_build
@@ -1698,6 +1768,15 @@ case "$scenario" in
     expect_running "$version"
     resume_mirror
     expect_mirror; expect_mirror_data
+    ;;
+  proxy)
+    { vm_apt_install docker.io docker-compose && vm_ssh 'docker compose version'; } || fail "could not install Docker"
+    install_build
+    expect_running "$version"
+    api_setup
+    proxy_scenario
+    vm_reboot
+    expect_running "$version"
     ;;
   features)
     { vm_apt_install samba smbclient nfs-kernel-server sshpass docker.io docker-compose && vm_ssh 'docker compose version'; } \
