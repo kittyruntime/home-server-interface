@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { parseComposeYaml } from '@app/compose'
 import { requestSync } from '../nats'
 import { scanStacks } from './containerStacks'
+import { log } from '../utils/log'
 
 // Built-in reverse proxy: every TCP port of an app with a domain becomes a
 // route. The root worker validates the list, keeps it and applies it to Caddy;
@@ -62,7 +63,7 @@ export function scheduleProxySync(): void {
   if (timer) clearTimeout(timer)
   timer = setTimeout(() => {
     timer = null
-    syncNow().catch(err => console.warn('[proxy] route sync failed:', err instanceof Error ? err.message : err))
+    syncNow().catch(err => log.warn({ err }, 'proxy: route sync failed'))
   }, deps.delayMs)
   timer.unref?.()
 }

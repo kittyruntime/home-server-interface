@@ -6,6 +6,7 @@ import RowEditor from '../ui/RowEditor.vue'
 import { trpc } from '../../lib/trpc'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { isLocalName } from '../../lib/proxy'
 
 const { t } = useI18n()
 
@@ -16,9 +17,11 @@ export interface PortMapping {
   domain?:       string
   tls?:          boolean
   publicPort?:   number
+  localCa?:      boolean
 }
 
-const props = defineProps<{ modelValue: PortMapping[]; appName?: string }>()
+// proxyOn: the built-in reverse proxy serves the ports that have a domain.
+const props = defineProps<{ modelValue: PortMapping[]; appName?: string; proxyOn?: boolean }>()
 defineEmits<{ 'update:modelValue': [v: PortMapping[]] }>()
 
 // Non-blocking "port already in use" warnings, keyed by row index.
@@ -105,7 +108,12 @@ async function runChecks() {
           @input="update({ publicPort: ($event.target as HTMLInputElement).value ? +($event.target as HTMLInputElement).value : undefined })"
           class="w-20 px-2 py-1 text-xs"
         />
+        <label v-if="proxyOn && item.domain && item.tls && !isLocalName(item.domain)" class="inline-flex items-center gap-1 text-xs text-base-content/80 cursor-pointer select-none">
+          <Checkbox :model-value="!!item.localCa" @update:model-value="update({ localCa: $event === true || undefined })" />
+          {{ t('ui.apps.PortsTable.useTheLocalAuthority') }}
+        </label>
       </div>
+      <p v-if="proxyOn && item.domain && item.protocol === 'tcp'" class="text-xs text-base-content/70 pl-1">{{ t('ui.apps.PortsTable.servedByTheProxy') }}</p>
     </template>
   </RowEditor>
 </template>

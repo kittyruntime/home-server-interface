@@ -67,6 +67,17 @@ export default {
     runBehindAReverseProxy: 'Run behind a reverse proxy',
     apply: 'Apply',
   },
+  ProxySection: {
+    failedToLoad: 'Failed to load the proxy status',
+    turnTheProxyOn: 'Turn the built-in reverse proxy on',
+    turnTheProxyOff: 'Turn the built-in reverse proxy off',
+    turnOn: 'Turn on',
+    turnOff: 'Turn off',
+    saveTheProxySettings: 'Save the proxy\'s settings',
+    save: 'Save',
+    noneHttp: 'None (HTTP)',
+    localAuthority: 'Local authority',
+  },
   SharedLinksSection: {
     revoked: 'Revoked',
     expired: 'Expired',
