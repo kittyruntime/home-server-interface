@@ -1,0 +1,45 @@
+version: 2
+updates:
+  # pnpm workspace: covers the root, apps/*, packages/* and website.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      npm-minor-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      npm-security:
+        applies-to: security-updates
+        update-types: [minor, patch]
+
+  # Release runtime installed with npm ci (runtime/package-lock.json).
+  - package-ecosystem: npm
+    directory: /runtime
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      runtime-minor-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+
+  - package-ecosystem: gomod
+    directory: /apps/root-worker
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      go:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
