@@ -278,3 +278,19 @@ func readLeaf(t *testing.T, path string) *x509.Certificate {
 	}
 	return c
 }
+
+func TestProxyStartRenewsAnExpiringCertificate(t *testing.T) {
+	stubProxy(t, true)
+	s := proxyState{Enabled: true, Routes: []proxyRoute{{Domain: "a.lan", Port: 8080, TLS: true, App: "a"}}}
+	_ = saveProxyState(s)
+	subjects, _ := proxyLocalSubjects(s, currentTLSNames().list())
+	if _, err := ensureProxyLocalCert(subjects, time.Now().Add(-serverLifetime+5*24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := renderCaddyConfig(s)
+	_ = writeFileAtomic(caddyConfigPath(), cfg, 0o644)
+	refreshProxyOnStart()
+	if c := readLeaf(t, proxyLocalCertPath()); time.Until(c.NotAfter) < 300*24*time.Hour {
+		t.Fatalf("the certificate expiring in 5 days was not renewed at start: %v", c.NotAfter)
+	}
+}

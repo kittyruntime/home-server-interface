@@ -86,7 +86,8 @@ func ensureProxyLocalCert(subjects []string, now time.Time) (bool, error) {
 }
 
 // refreshProxyCert renews the certificate of the local names when needed and
-// reloads the proxy; run with the daily renewal of the dashboard's certificate.
+// reloads the proxy. The worker runs it every day itself (startProxyCertWatch):
+// the dashboard's own renewal only runs in local mode.
 func refreshProxyCert(now time.Time) error {
 	s := loadProxyState()
 	if !s.Enabled {
@@ -101,4 +102,19 @@ func refreshProxyCert(now time.Time) error {
 		return err
 	}
 	return applyCaddyConfig(s)
+}
+
+// startProxyCertWatch checks the certificate of the local names once a day.
+func startProxyCertWatch() {
+	go func() {
+		t := time.NewTicker(24 * time.Hour)
+		defer t.Stop()
+		for now := range t.C {
+			if err := refreshProxyCert(now); err != nil {
+				s := loadProxyState()
+				s.LastError = "Renewing the certificate of local names: " + err.Error()
+				_ = saveProxyState(s)
+			}
+		}
+	}()
 }

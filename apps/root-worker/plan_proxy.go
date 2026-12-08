@@ -281,6 +281,11 @@ func refreshProxyOnStart() {
 		return
 	}
 	if cur, _ := os.ReadFile(caddyConfigPath()); string(cur) == string(cfg) {
+		// Same configuration: the certificate may still be due.
+		if err := refreshProxyCert(time.Now()); err != nil {
+			s.LastError = err.Error()
+			_ = saveProxyState(s)
+		}
 		return
 	}
 	if err := applyCaddyConfig(s); err != nil {

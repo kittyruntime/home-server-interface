@@ -1341,6 +1341,7 @@ func main() {
 	// caller timed out or disconnected before rm-temp ran).
 	startStagingSweep()
 	refreshProxyOnStart()
+	startProxyCertWatch()
 	go func() {
 		sweepShareTemps(2 * time.Hour)
 		t := time.NewTicker(30 * time.Minute)
