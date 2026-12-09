@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Apps: the Installed / App Store tabs fit in the page header instead of filling it to its bottom line.
+
 ## [1.100.0] - 2026-12-08
 
 ### Added
