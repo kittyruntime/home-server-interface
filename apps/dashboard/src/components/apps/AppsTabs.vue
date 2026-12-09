@@ -14,7 +14,7 @@ function onView(v: unknown) {
 
 <template>
   <ToggleGroup type="single" variant="tabs" size="sm" :aria-label="t('ui.apps.AppsPanel.view')" :model-value="appsView" @update:model-value="onView">
-    <ToggleGroupItem value="installed" :class="compact ? 'h-6 px-2.5 text-xs' : 'min-w-24'">{{ t('ui.apps.AppsPanel.installed') }}</ToggleGroupItem>
-    <ToggleGroupItem value="store" :class="compact ? 'h-6 px-2.5 text-xs' : 'min-w-24'">{{ t('ui.apps.AppsPanel.appStore') }}</ToggleGroupItem>
+    <ToggleGroupItem value="installed" :class="compact ? 'h-6 px-2.5 text-xs' : 'h-6 min-w-24'">{{ t('ui.apps.AppsPanel.installed') }}</ToggleGroupItem>
+    <ToggleGroupItem value="store" :class="compact ? 'h-6 px-2.5 text-xs' : 'h-6 min-w-24'">{{ t('ui.apps.AppsPanel.appStore') }}</ToggleGroupItem>
   </ToggleGroup>
 </template>
