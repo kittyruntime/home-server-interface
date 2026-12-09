@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.100.1] - 2026-12-09
+
 ### Fixed
 
 - Apps: the Installed / App Store tabs fit in the page header instead of filling it to its bottom line.
@@ -2975,7 +2977,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.100.0...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.100.1...HEAD
+[1.100.1]: https://github.com/kittyruntime/home-server-interface/compare/v1.100.0...v1.100.1
 [1.100.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.14...v1.100.0
 [1.99.14]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.13...v1.99.14
 [1.99.13]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.12...v1.99.13
