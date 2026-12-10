@@ -106,6 +106,10 @@ users:
     ssh_authorized_keys: ["$(cat "$VM_DIR/id_ed25519.pub")"]
 package_update: true
 packages: [curl, ca-certificates, python3, openssl]
+# Test installations never report to the telemetry service: every release,
+# including the published ones the update scenarios start from.
+bootcmd:
+  - grep -q hsi-telemetry /etc/hosts || echo '0.0.0.0 hsi-telemetry.theo-labs.dev' >> /etc/hosts
 USERDATA
   vm_seed hsi-vm
   local i

@@ -1673,6 +1673,8 @@ case "$scenario" in
       || fail "the hsi account's home is not /opt/hsi/home (hsi's, 0700), or /home/hsi exists"
     [[ $(vm_ssh "ss -ltnH 'sport = :4222' | awk '{print \$4}'") == "127.0.0.1:4222" ]] \
       || fail "NATS is not bound to 127.0.0.1:4222 only"
+    vm_ssh 'getent hosts hsi-telemetry.theo-labs.dev | grep -q "^0\.0\.0\.0 "' \
+      || fail "the test VM can reach the telemetry service"
     add_data
     vm_reboot
     expect_running "$version"; expect_data
