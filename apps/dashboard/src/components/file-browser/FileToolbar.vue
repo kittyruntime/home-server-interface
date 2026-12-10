@@ -256,10 +256,10 @@ async function openSearch() {
           :aria-label="t('ui.files.FileToolbar.viewMode')"
           @update:model-value="v => { if (v === 'list' || v === 'grid') emit('update:viewMode', v) }"
         >
-          <Tip :text="t('ui.files.FileToolbar.listView')"><ToggleGroupItem value="list" :aria-label="t('ui.files.FileToolbar.listView')">
+          <Tip :text="t('ui.files.FileToolbar.listView')"><ToggleGroupItem value="list" class="h-6" :aria-label="t('ui.files.FileToolbar.listView')">
             <ListIcon class="size-4" aria-hidden="true" />
           </ToggleGroupItem></Tip>
-          <Tip :text="t('ui.files.FileToolbar.gridView')"><ToggleGroupItem value="grid" :aria-label="t('ui.files.FileToolbar.gridView')">
+          <Tip :text="t('ui.files.FileToolbar.gridView')"><ToggleGroupItem value="grid" class="h-6" :aria-label="t('ui.files.FileToolbar.gridView')">
             <LayoutGridIcon class="size-4" aria-hidden="true" />
           </ToggleGroupItem></Tip>
         </ToggleGroup>

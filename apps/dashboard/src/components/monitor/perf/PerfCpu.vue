@@ -37,7 +37,7 @@ const color = RESOURCE_COLOR.cpu
       <PerfStat :label="t('monitor.perf.load')" :value="perf.cpu.loadavg.map(l => l.toFixed(2)).join(' / ')" />
       <PerfStat :label="t('monitor.perf.processes')" :value="perf.cpu.processes" />
       <PerfStat :label="t('monitor.perf.threads')" :value="perf.cpu.threads" />
-      <PerfStat :label="t('monitor.perf.uptime')" :value="fmtUptime(perf.uptime)" />
+      <PerfStat :label="t('monitor.perf.uptime')" :value="fmtUptime(perf.uptime, t('monitor.perf.dayUnit'))" />
     </dl>
   </div>
 </template>

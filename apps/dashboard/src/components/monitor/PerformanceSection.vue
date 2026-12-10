@@ -85,7 +85,7 @@ const current = computed(() => gauges.value.find(g => g.id === selected.value))
       </div>
       <p v-if="perf" class="flex flex-wrap gap-x-4 text-xs text-base-content/70">
         <span v-if="host"><span class="font-mono text-base-content/90">{{ host.hostname }}</span> · Linux {{ host.release }} ({{ host.arch }})</span>
-        <span>{{ t('monitor.perf.uptime') }} <span class="tabular-nums text-base-content/90">{{ fmtUptime(perf.uptime) }}</span></span>
+        <span>{{ t('monitor.perf.uptime') }} <span class="tabular-nums text-base-content/90">{{ fmtUptime(perf.uptime, t('monitor.perf.dayUnit')) }}</span></span>
       </p>
       <LivePauseButton v-if="perf" />
     </div>

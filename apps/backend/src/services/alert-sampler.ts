@@ -231,7 +231,33 @@ async function checkRemoteMounts(): Promise<CheckOutcome> {
   return remoteMountAlerts(mounts ?? [])
 }
 
+const WORKER_TARGET = 'root-worker'
+
+/**
+ * Whether the root worker answers. Every other check needs it and is skipped
+ * when it is down, so without this one the server would look well. A second
+ * try 30 s later lets a restart (an update) pass without an alert.
+ */
+export async function workerOutcome(
+  ping: () => Promise<unknown> = () => requestSync('root.health', {}, 5_000),
+  wait: (ms: number) => Promise<void> = ms => new Promise(resolve => setTimeout(resolve, ms)),
+): Promise<CheckOutcome> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await ping()
+      return { found: [], checked: [WORKER_TARGET] }
+    } catch {
+      if (attempt === 0) await wait(30_000)
+    }
+  }
+  return {
+    found: [{ target: WORKER_TARGET, severity: 'critical', message: 'The root worker does not answer: disks, apps and backups can be neither read nor changed' }],
+    checked: [WORKER_TARGET],
+  }
+}
+
 const checkers: Checker[] = [
+  { source: 'system.worker', check: () => workerOutcome() },
   { source: 'storage.raid', check: checkRaid },
   { source: 'storage.smart', check: checkSmart },
   { source: 'storage.raid-check', check: checkRaidConsistency },

@@ -505,6 +505,25 @@ await testRenderWebhookRequest()
 
 const { diffAlerts } = await import('../services/alert-sampler')
 
+// A worker that does not answer is an alert, not "all is well"; a restart
+// (one missed answer) is not.
+async function testWorkerAlert() {
+  const { workerOutcome } = await import('../services/alert-sampler')
+  const waits: number[] = []
+  const wait = async (ms: number) => { waits.push(ms) }
+  const up = await workerOutcome(async () => ({}), wait)
+  assert.deepEqual([up.found, up.checked, waits], [[], ['root-worker'], []])
+  let calls = 0
+  const restarting = await workerOutcome(async () => { if (calls++ === 0) throw new Error('no responders') }, wait)
+  assert.deepEqual([restarting.found, waits], [[], [30_000]])
+  const down = await workerOutcome(async () => { throw new Error('no responders') }, wait)
+  assert.equal(down.found.length, 1)
+  assert.equal(down.found[0].severity, 'critical')
+  assert.equal(down.found[0].target, 'root-worker')
+  assert.deepEqual(down.checked, ['root-worker'])
+}
+await testWorkerAlert()
+
 async function testDiffAlerts() {
   const prev = [
     { target: '/a', severity: 'warning', message: 'Disk usage: 81% (warning, threshold 80%)' },
@@ -3388,7 +3407,15 @@ async function testBackupFinalFixes() {
 await testBackupFinalFixes()
 
 async function testTelemetryChannelOptOutAndPayload() {
-  const { telemetryChannel, getTelemetryStatus, setTelemetryEnabled, firstHeartbeatDelay } = await import('../services/telemetry')
+  const { telemetryChannel, getTelemetryStatus, setTelemetryEnabled, firstHeartbeatDelay, telemetryDisabledByEnv, isTestBuild, HEARTBEAT_MS } = await import('../services/telemetry')
+  // Test runs never report: CI runners, and the builds the VM tests install.
+  assert.equal(telemetryDisabledByEnv({ CI: 'true' }), true, 'CI runner')
+  assert.equal(telemetryDisabledByEnv({ CI: 'false' }), false)
+  assert.equal(telemetryDisabledByEnv({}), false)
+  assert.equal(isTestBuild('v1.99.15-vmtest.304'), true)
+  assert.equal(isTestBuild('v1.72.0-rc.1'), false)
+  assert.equal(isTestBuild('v1.100.1'), false)
+  assert.equal(HEARTBEAT_MS, 6 * 60 * 60 * 1000, 'a heartbeat every 6 hours')
   const prod = { NODE_ENV: 'production' }
   assert.equal(telemetryChannel('v1.71.0', prod), 'stable')
   assert.equal(telemetryChannel('v1.72.0-rc.1', prod), 'beta')
