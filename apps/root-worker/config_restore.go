@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -331,6 +332,9 @@ func validAccounts(acc accountsFile) error {
 	return nil
 }
 
+// syncFilesystems flushes every pending write to disk (stubbed in tests).
+var syncFilesystems = syscall.Sync
+
 func runChecked(argv ...string) error {
 	if out, err := runArgv(argv); err != nil {
 		return fmt.Errorf("%s: %s", strings.Join(argv, " "), cmdErrMessage(out, err))
@@ -451,6 +455,9 @@ func applyBackup(dir string, now time.Time) error {
 			}
 		}
 	}
+	// The backend swaps the database once this returns: the accounts must be
+	// on disk before, or a power cut leaves its users without accounts.
+	syncFilesystems()
 
 	stamp := now.UTC().Format("20060102-150405")
 	owner := func(p string) (int, int) {
@@ -521,7 +528,50 @@ func applyBackup(dir string, now time.Time) error {
 	if err := restoreBackupConfig(dir, stamp); err != nil {
 		return err
 	}
-	return restoreTLS(dir, stamp, now)
+	if err := restoreTLS(dir, stamp, now); err != nil {
+		return err
+	}
+	return restoreProxy(dir, stamp)
+}
+
+// restoreProxy takes the archive's dashboard name and ACME email. Whether the
+// proxy runs stays this server's (it decides who holds 443 and 80), and its
+// routes come from the apps. A running proxy follows the restored settings
+// and HTTPS mode; an invalid archived value is left out.
+func restoreProxy(dir, stamp string) error {
+	s := loadProxyState()
+	if b, err := os.ReadFile(filepath.Join(dir, "system", "proxy", "proxy.json")); err == nil {
+		var a proxyState
+		if json.Unmarshal(b, &a) != nil {
+			return errors.New("system/proxy/proxy.json is not valid")
+		}
+		next := s
+		if d, _, err := proxySettings(a.DashboardDomain, ""); err == nil {
+			if _, err := validateRoutes(s.Routes, d, currentTLSNames().list()); err == nil {
+				next.DashboardDomain = d
+			}
+		}
+		if _, e, err := proxySettings("", a.AcmeEmail); err == nil {
+			next.AcmeEmail = e
+		}
+		if next.DashboardDomain != s.DashboardDomain || next.AcmeEmail != s.AcmeEmail {
+			if fileExists(proxyStatePath()) {
+				_ = keepAside(proxyStatePath(), ".before-restore-"+stamp)
+			}
+			if err := saveProxyState(next); err != nil {
+				return err
+			}
+			s = next
+		}
+	}
+	if s.Enabled {
+		// The restore went through: a proxy that cannot follow keeps its
+		// previous configuration and says so in its status.
+		if err := applyCaddyConfig(s); err != nil {
+			slog.Warn("restore: the built-in proxy kept its configuration", "error", err)
+		}
+	}
+	return nil
 }
 
 // restoreBackupConfig puts back the backup plans, the repository secrets and every

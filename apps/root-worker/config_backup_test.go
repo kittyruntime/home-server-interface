@@ -213,3 +213,18 @@ func TestBuildBackupTarIncludesBackupConfig(t *testing.T) {
 		t.Fatalf("secrets missing")
 	}
 }
+
+func TestBackupHoldsTheProxySettings(t *testing.T) {
+	dir := stubBackupHost(t)
+	stubProxy(t, true)
+	if err := saveProxyState(proxyState{Enabled: true, DashboardDomain: "hsi.example.com", AcmeEmail: "me@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := buildBackupTar(dir, nil, "1.100.1", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	b, ok := readTar(t, filepath.Join(dir, "backup.tar"))["system/proxy/proxy.json"]
+	if !ok || !strings.Contains(string(b), "hsi.example.com") {
+		t.Fatalf("proxy.json missing: %q", b)
+	}
+}
