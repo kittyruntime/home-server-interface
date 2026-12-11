@@ -245,7 +245,7 @@ export default {
   },
   TelemetrySection: {
     telemetry: 'Telemetry',
-    everySixHoursHsiSends: 'Every 6 hours, HSI sends an anonymous heartbeat: its version, release channel and a hardware summary. No file names, users, addresses or settings. It helps decide which systems to support.',
+    everySixHoursHsiSends: 'Every 6 hours, HSI sends an anonymous heartbeat: its version, release channel, a hardware summary, which features are on, rough counts (1, 2-5, 6-20...) and the App Store apps installed. No names, file names, domains, addresses or text typed on the server. It helps decide what to support and improve.',
     retry: 'Retry',
     sendTheHeartbeat: 'Send the heartbeat',
     turnedOffOnTheServer: 'Turned off on the server with',

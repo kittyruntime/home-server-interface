@@ -244,7 +244,7 @@ export default {
   },
   TelemetrySection: {
     telemetry: 'Télémétrie',
-    everySixHoursHsiSends: 'Toutes les 6 heures, HSI envoie un signal anonyme : sa version, son canal de publication et un résumé du matériel. Aucun nom de fichier, utilisateur, adresse ou réglage. Cela aide à choisir les systèmes à prendre en charge.',
+    everySixHoursHsiSends: 'Toutes les 6 heures, HSI envoie un signal anonyme : sa version, son canal de publication, un résumé du matériel, les fonctions activées, des ordres de grandeur (1, 2-5, 6-20...) et les apps de l’App Store installées. Aucun nom, nom de fichier, domaine, adresse ni texte saisi sur le serveur. Cela aide à choisir quoi prendre en charge et améliorer.',
     retry: 'Réessayer',
     sendTheHeartbeat: 'Envoyer le signal',
     turnedOffOnTheServer: 'Désactivé sur le serveur avec',
