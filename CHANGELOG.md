@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Telemetry: the heartbeat also says how HSI is used, in fixed values and
+  ranges only: which features are on, rough counts (0, 1, 2-5, 6-20, 21+) of
+  users, places, apps and backup plans, the App Store apps installed (their
+  catalog ids), the last update result, worker restarts, open alerts per kind,
+  the interface languages, the kernel version and whether the server is
+  virtualized. Never names, domains, addresses or text typed on the server.
+  Settings > Telemetry shows exactly what is sent.
 - Telemetry: the anonymous heartbeat is sent every 6 hours instead of once a
   day. Test runs no longer report: CI runners (`CI=true`), the builds the VM
   tests install, and every release installed in a test VM.

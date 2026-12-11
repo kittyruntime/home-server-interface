@@ -131,9 +131,19 @@ pauses changes, and reloads once the server is back.
 
 ### Telemetry
 
-Every 6 hours, HSI sends an anonymous heartbeat: its version, release channel and
-a hardware summary. No file names, users, addresses or settings. It helps
-decide which systems to support. Settings > Telemetry shows exactly what is
+Every 6 hours, HSI sends an anonymous heartbeat. It holds:
+
+- its version and release channel, and a hardware summary (processor, memory,
+  disk sizes and types, kernel version, whether it runs in a virtual machine);
+- which features are on (HTTPS mode, built-in proxy, firewall, Docker, virtual
+  machines, ZFS, RAID, LVM, encryption, SMB, SFTP, two-step verification);
+- rough counts, in ranges (0, 1, 2-5, 6-20, 21+): users, places, apps, backup
+  plans, open alerts per kind;
+- the App Store apps installed (their catalog ids, nothing for apps added by
+  hand), the result of the last update and the interface languages in use.
+
+Never names, file names, domains, addresses, serial numbers, time zones or any
+text typed on the server. It helps decide what to support and improve. Settings > Telemetry shows exactly what is
 sent and turns it off. `HSI_TELEMETRY_ENABLED=false` on the server turns it off whatever the switch
 says, see [Configuration](/home-server-interface/reference/configuration/#environment-variables-backend). To have an
 installation's data deleted, send its installation ID, shown there, with the
