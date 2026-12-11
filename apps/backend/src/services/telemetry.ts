@@ -3,11 +3,12 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { collectUsage, type Usage } from './telemetry-usage'
 
 /** One heartbeat every 6 hours: the service counts installations seen per day. */
 export const HEARTBEAT_MS = 6 * 60 * 60 * 1000
 const RETRY_MS = 60 * 60 * 1000
-const CLIENT_REVISION = 4
+const CLIENT_REVISION = 5
 const TELEMETRY_URL = process.env.HSI_TELEMETRY_URL ?? 'https://hsi-telemetry.theo-labs.dev/v1/heartbeat'
 const DATA_DIR = process.env.INSTALL_DIR ? path.join(process.env.INSTALL_DIR, 'data') : path.resolve('data')
 const STATE_FILE = path.join(DATA_DIR, 'telemetry-last-sent')
@@ -143,20 +144,22 @@ async function getHsiVersion() {
   return 'v0.0.0'
 }
 
-export async function getTelemetryPayload(dir = DATA_DIR, env: Env = process.env) {
-  const [installation_id, version, distro, cpu, disks] = await Promise.all([
-    getInstallationId(dir), getHsiVersion(), getDistroInformation(), getCpuInformation(), getDiskInformation(),
+export async function getTelemetryPayload(dir = DATA_DIR, env: Env = process.env, usage: () => Promise<Usage> = collectUsage) {
+  const [installation_id, version, distro, cpu, disks, used] = await Promise.all([
+    getInstallationId(dir), getHsiVersion(), getDistroInformation(), getCpuInformation(), getDiskInformation(), usage(),
   ])
+  const { environment, ...rest } = used
   return {
-    schema_version: 2 as const, channel: telemetryChannel(version, env), installation_id, hsi: { version },
-    system: { os: 'linux' as const, arch: os.arch(), distro, cpu, memory: getMemoryInformation(), disks },
+    schema_version: 3 as const, channel: telemetryChannel(version, env), installation_id, hsi: { version },
+    system: { os: 'linux' as const, arch: os.arch(), distro, cpu, memory: getMemoryInformation(), disks, ...environment },
+    ...rest,
   }
 }
 
 /** What Settings shows: whether heartbeats are sent, and exactly what. */
-export async function getTelemetryStatus(dir = DATA_DIR, env: Env = process.env) {
+export async function getTelemetryStatus(dir = DATA_DIR, env: Env = process.env, usage: () => Promise<Usage> = collectUsage) {
   const disabledBy = telemetryDisabledByEnv(env) ? 'environment' as const : await telemetryDisabledBySettings(dir) ? 'settings' as const : null
-  return { enabled: disabledBy === null, disabledBy, payload: await getTelemetryPayload(dir, env) }
+  return { enabled: disabledBy === null, disabledBy, payload: await getTelemetryPayload(dir, env, usage) }
 }
 
 export async function shouldSendTelemetry() {
