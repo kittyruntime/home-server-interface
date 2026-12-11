@@ -189,15 +189,9 @@ func planProxySettings(raw json.RawMessage) (*opPlan, *fsError) {
 	if err := json.Unmarshal(raw, &req); err != nil {
 		return nil, badRequest(err)
 	}
-	domain := normalizeHost(req.DashboardDomain)
-	if domain != "" && !validHostname(domain) {
-		return nil, &fsError{Code: "ERR", Message: fmt.Sprintf("%q is not a valid name", req.DashboardDomain)}
-	}
-	email := strings.TrimSpace(req.AcmeEmail)
-	if email != "" {
-		if a, err := mail.ParseAddress(email); err != nil || a.Address != email {
-			return nil, &fsError{Code: "ERR", Message: fmt.Sprintf("%q is not an email address", req.AcmeEmail)}
-		}
+	domain, email, err := proxySettings(req.DashboardDomain, req.AcmeEmail)
+	if err != nil {
+		return nil, &fsError{Code: "ERR", Message: err.Error()}
 	}
 	s := loadProxyState()
 	next := s
@@ -211,6 +205,21 @@ func planProxySettings(raw json.RawMessage) (*opPlan, *fsError) {
 			run: func() (string, error) { return "", applyCaddyConfig(next) }})
 	}
 	return &opPlan{Op: "proxy.settings", Observed: proxyObserved(), Steps: steps}, nil
+}
+
+// proxySettings checks and normalizes the dashboard's name and the ACME email.
+func proxySettings(dashboardDomain, acmeEmail string) (string, string, error) {
+	domain := normalizeHost(dashboardDomain)
+	if domain != "" && !validHostname(domain) {
+		return "", "", fmt.Errorf("%q is not a valid name", dashboardDomain)
+	}
+	email := strings.TrimSpace(acmeEmail)
+	if email != "" {
+		if a, err := mail.ParseAddress(email); err != nil || a.Address != email {
+			return "", "", fmt.Errorf("%q is not an email address", acmeEmail)
+		}
+	}
+	return domain, email, nil
 }
 
 // proxyRefreshStep follows a change of how the dashboard is served (its

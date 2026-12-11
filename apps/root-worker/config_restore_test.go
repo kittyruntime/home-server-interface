@@ -462,3 +462,59 @@ func TestApplyRestoresBackupConfig(t *testing.T) {
 		t.Fatalf("%s", all)
 	}
 }
+
+// The backend swaps the database once the worker answers: the accounts it
+// made must be on disk by then, or a power cut leaves users without accounts.
+func TestApplySyncsTheAccountsToDisk(t *testing.T) {
+	dest := unpackedBackup(t)
+	stubAccounts(t, map[string][2]int{}, map[string]int{})
+	ran := stubRun(t)
+	var atSync []string
+	prev := syncFilesystems
+	t.Cleanup(func() { syncFilesystems = prev })
+	syncFilesystems = func() { atSync = append(atSync, argvLines(*ran)) }
+	if err := applyBackup(dest, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if len(atSync) == 0 || !strings.Contains(atSync[0], "useradd -u 1001") {
+		t.Fatalf("no sync after the accounts were made: %q", atSync)
+	}
+}
+
+func proxyArchive(t *testing.T, s proxyState) string {
+	t.Helper()
+	dir := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(dir, "system", "proxy"), 0o755)
+	b, _ := json.Marshal(s)
+	if err := os.WriteFile(filepath.Join(dir, "system", "proxy", "proxy.json"), b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// The proxy's names come back; whether it runs (who holds 443 and 80) stays
+// this server's, as HSI's own HTTPS mode does.
+func TestRestoreTakesTheProxySettingsNotItsState(t *testing.T) {
+	stubProxy(t, true)
+	_ = saveProxyState(proxyState{Enabled: false, Routes: []proxyRoute{{Domain: "app.lan", Port: 8080}}})
+	arch := proxyArchive(t, proxyState{Enabled: true, DashboardDomain: "hsi.example.com", AcmeEmail: "me@example.com",
+		Routes: []proxyRoute{{Domain: "old.lan", Port: 1}}})
+	if err := restoreProxy(arch, "s1"); err != nil {
+		t.Fatal(err)
+	}
+	s := loadProxyState()
+	if s.Enabled || s.DashboardDomain != "hsi.example.com" || s.AcmeEmail != "me@example.com" || len(s.Routes) != 1 || s.Routes[0].Domain != "app.lan" {
+		t.Fatalf("restored: %+v", s)
+	}
+	// Invalid archived values are left out.
+	if err := restoreProxy(proxyArchive(t, proxyState{DashboardDomain: "bad name", AcmeEmail: "nope"}), "s2"); err != nil {
+		t.Fatal(err)
+	}
+	if s := loadProxyState(); s.DashboardDomain != "hsi.example.com" || s.AcmeEmail != "me@example.com" {
+		t.Fatalf("invalid values taken: %+v", s)
+	}
+	// No proxy in the archive: nothing changes.
+	if err := restoreProxy(t.TempDir(), "s3"); err != nil {
+		t.Fatal(err)
+	}
+}

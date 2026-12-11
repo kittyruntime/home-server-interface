@@ -4,7 +4,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const DAY_MS = 24 * 60 * 60 * 1000
+/** One heartbeat every 6 hours: the service counts installations seen per day. */
+export const HEARTBEAT_MS = 6 * 60 * 60 * 1000
 const RETRY_MS = 60 * 60 * 1000
 const CLIENT_REVISION = 4
 const TELEMETRY_URL = process.env.HSI_TELEMETRY_URL ?? 'https://hsi-telemetry.theo-labs.dev/v1/heartbeat'
@@ -21,12 +22,18 @@ export function telemetryChannel(version: string, env: Env = process.env): Telem
   if (override === 'stable' || override === 'beta' || override === 'dev') return override
   // Installed releases run with NODE_ENV=production; a checkout without a
   // version falls back to v0.0.0.
-  if (env.NODE_ENV !== 'production' || version === 'v0.0.0') return 'dev'
+  if (env.NODE_ENV !== 'production' || version === 'v0.0.0' || isTestBuild(version)) return 'dev'
   return /^v\d+\.\d+\.\d+-/.test(version) ? 'beta' : 'stable'
 }
 
+/** Off when asked, and on CI runners (smoke tests of the built release). */
 export function telemetryDisabledByEnv(env: Env = process.env) {
-  return /^(0|false|off|no)$/i.test(env.HSI_TELEMETRY_ENABLED ?? 'true')
+  return /^(0|false|off|no)$/i.test(env.HSI_TELEMETRY_ENABLED ?? 'true') || /^(1|true)$/i.test(env.CI ?? '')
+}
+
+/** The pre-releases the VM tests build and install (.github/workflows/vm-tests.yml). */
+export function isTestBuild(version: string) {
+  return /^v\d+\.\d+\.\d+-vmtest\./.test(version)
 }
 
 /** Turned off from Settings; HSI_TELEMETRY_ENABLED=false wins over this. */
@@ -153,12 +160,12 @@ export async function getTelemetryStatus(dir = DATA_DIR, env: Env = process.env)
 }
 
 export async function shouldSendTelemetry() {
-  if (telemetryDisabledByEnv() || await telemetryDisabledBySettings()) return false
+  if (telemetryDisabledByEnv() || await telemetryDisabledBySettings() || isTestBuild(await getHsiVersion())) return false
   try {
     const raw = (await readText(STATE_FILE)).trim()
     const state = raw.startsWith('{') ? JSON.parse(raw) as { sentAt?: unknown; clientRevision?: unknown } : { sentAt: Number.parseInt(raw, 10), clientRevision: 0 }
     const lastSent = typeof state.sentAt === 'number' ? state.sentAt : Number.NaN
-    return state.clientRevision !== CLIENT_REVISION || !Number.isFinite(lastSent) || Date.now() - lastSent >= DAY_MS
+    return state.clientRevision !== CLIENT_REVISION || !Number.isFinite(lastSent) || Date.now() - lastSent >= HEARTBEAT_MS
   } catch { return true }
 }
 
@@ -196,7 +203,7 @@ export function startTelemetry(log?: { warn: (message: string) => void }) {
       schedule(RETRY_MS)
       return
     }
-    schedule(DAY_MS)
+    schedule(HEARTBEAT_MS)
   }
   schedule(firstHeartbeatDelay())
 }

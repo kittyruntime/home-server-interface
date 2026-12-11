@@ -112,7 +112,7 @@ administrators.
 | Secure access | Admins | HTTPS, certificates and reverse proxies, see [Secure access](/home-server-interface/guide/secure-access/) |
 | Network | Admins | The server's IPv4 address and DNS, see [Network](/home-server-interface/guide/network/) |
 | Updates | Admins | Install HSI updates, restart HSI, reboot the server (below) |
-| Telemetry | Admins | The anonymous daily heartbeat (below) |
+| Telemetry | Admins | The anonymous heartbeat (below) |
 | Backup & restore | Admins | Encrypted configuration backup, see [Backup and restore](/home-server-interface/guide/backup-restore/) |
 | Data backups | Admins | Sync and versioned backup plans, see [Backups of your data](/home-server-interface/guide/data-backups/) |
 
@@ -131,7 +131,7 @@ pauses changes, and reloads once the server is back.
 
 ### Telemetry
 
-Once a day, HSI sends an anonymous heartbeat: its version, release channel and
+Every 6 hours, HSI sends an anonymous heartbeat: its version, release channel and
 a hardware summary. No file names, users, addresses or settings. It helps
 decide which systems to support. Settings > Telemetry shows exactly what is
 sent and turns it off. `HSI_TELEMETRY_ENABLED=false` on the server turns it off whatever the switch

@@ -14,6 +14,10 @@
               "handle": [
                 {
                   "handler": "reverse_proxy",
+                  "load_balancing": {
+                    "try_duration": "10s",
+                    "try_interval": "250ms"
+                  },
                   "upstreams": [
                     {
                       "dial": "127.0.0.1:8080"
@@ -41,6 +45,10 @@
               "handle": [
                 {
                   "handler": "reverse_proxy",
+                  "load_balancing": {
+                    "try_duration": "10s",
+                    "try_interval": "250ms"
+                  },
                   "transport": {
                     "protocol": "http",
                     "tls": {
@@ -70,6 +78,10 @@
               "handle": [
                 {
                   "handler": "reverse_proxy",
+                  "load_balancing": {
+                    "try_duration": "10s",
+                    "try_interval": "250ms"
+                  },
                   "upstreams": [
                     {
                       "dial": "127.0.0.1:8096"
@@ -90,6 +102,10 @@
               "handle": [
                 {
                   "handler": "reverse_proxy",
+                  "load_balancing": {
+                    "try_duration": "10s",
+                    "try_interval": "250ms"
+                  },
                   "upstreams": [
                     {
                       "dial": "127.0.0.1:2342"

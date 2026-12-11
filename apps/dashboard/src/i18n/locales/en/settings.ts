@@ -245,9 +245,9 @@ export default {
   },
   TelemetrySection: {
     telemetry: 'Telemetry',
-    onceADayHsiSends: 'Once a day, HSI sends an anonymous heartbeat: its version, release channel and a hardware summary. No file names, users, addresses or settings. It helps decide which systems to support.',
+    everySixHoursHsiSends: 'Every 6 hours, HSI sends an anonymous heartbeat: its version, release channel and a hardware summary. No file names, users, addresses or settings. It helps decide which systems to support.',
     retry: 'Retry',
-    sendTheDailyHeartbeat: 'Send the daily heartbeat',
+    sendTheHeartbeat: 'Send the heartbeat',
     turnedOffOnTheServer: 'Turned off on the server with',
     whatIsSent: 'What is sent',
     toHaveThisInstallationS: 'To have this installation\'s data deleted, send its installation ID,',
