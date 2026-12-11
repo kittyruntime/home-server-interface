@@ -3469,7 +3469,7 @@ async function testTelemetryUsage() {
   const counts = async () => ({ users: 3, places: 1, twoFactor: 0, locales: ['fr', 'fr', 'xx'], alerts: [{ source: 'storage.raid', count: 2 }, { source: 'Bad Source!', count: 1 }] })
   const replies: Record<string, unknown> = {
     'root.tls.status': { mode: 'local', standardPorts: true },
-    'root.proxy.status': { enabled: true, routes: [{ domain: 'secret.example.com' }] },
+    'root.proxy.status': { enabled: true, routes: [{ domain: 'leakmarker-domain' }] },
     'root.firewall.status': { config: { enabled: false } },
     'root.docker.status': { installed: true, running: true },
     'root.vm.list': { vms: [] },
@@ -3496,7 +3496,7 @@ async function testTelemetryUsage() {
   assert.deepEqual(u.reliability, { last_update: 'rolled_back', worker_restarts: '2-5', alerts: { 'storage.raid': '2-5' } })
   assert.deepEqual(u.locales, ['fr'])
   assert.deepEqual(u.environment, { kernel: '6.8', virtualization: 'kvm' })
-  assert.ok(!JSON.stringify(u).includes('secret.example.com'), 'no domain leaves')
+  assert.ok(!JSON.stringify(u).includes('leakmarker'), 'no domain leaves')
 
   // The worker down: unknown, not false.
   const down = await collectUsage({
