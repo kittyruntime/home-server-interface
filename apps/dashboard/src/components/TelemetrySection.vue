@@ -50,7 +50,7 @@ onMounted(load)
   <div>
     <h2 class="text-lg font-semibold text-base-content mb-1">{{ t('ui.settings.TelemetrySection.telemetry') }}</h2>
     <p class="text-sm text-base-content/70 mb-6 max-w-xl">
-      {{ t('ui.settings.TelemetrySection.onceADayHsiSends') }}
+      {{ t('ui.settings.TelemetrySection.everySixHoursHsiSends') }}
     </p>
 
     <LoadingState v-if="loading" />
@@ -59,7 +59,7 @@ onMounted(load)
     <div v-else-if="status" class="space-y-4 max-w-xl">
       <Card class="flex flex-row items-center justify-between gap-4 px-4 py-3">
         <div class="min-w-0">
-          <p class="text-sm text-base-content">{{ t('ui.settings.TelemetrySection.sendTheDailyHeartbeat') }}</p>
+          <p class="text-sm text-base-content">{{ t('ui.settings.TelemetrySection.sendTheHeartbeat') }}</p>
           <p v-if="status.disabledBy === 'environment'" class="text-xs text-base-content/70 mt-0.5">
             {{ t('ui.settings.TelemetrySection.turnedOffOnTheServer') }} <code class="font-mono">HSI_TELEMETRY_ENABLED</code>.
           </p>
@@ -67,7 +67,7 @@ onMounted(load)
         <Switch
           :model-value="status.enabled"
           :disabled="saving || status.disabledBy === 'environment'"
-          :aria-label="t('ui.settings.TelemetrySection.sendTheDailyHeartbeat')"
+          :aria-label="t('ui.settings.TelemetrySection.sendTheHeartbeat')"
           @update:model-value="setEnabled"
         />
       </Card>

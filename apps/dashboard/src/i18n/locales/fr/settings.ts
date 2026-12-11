@@ -244,9 +244,9 @@ export default {
   },
   TelemetrySection: {
     telemetry: 'Télémétrie',
-    onceADayHsiSends: 'Une fois par jour, HSI envoie un signal anonyme : sa version, son canal de publication et un résumé du matériel. Aucun nom de fichier, utilisateur, adresse ou réglage. Cela aide à choisir les systèmes à prendre en charge.',
+    everySixHoursHsiSends: 'Toutes les 6 heures, HSI envoie un signal anonyme : sa version, son canal de publication et un résumé du matériel. Aucun nom de fichier, utilisateur, adresse ou réglage. Cela aide à choisir les systèmes à prendre en charge.',
     retry: 'Réessayer',
-    sendTheDailyHeartbeat: 'Envoyer le signal quotidien',
+    sendTheHeartbeat: 'Envoyer le signal',
     turnedOffOnTheServer: 'Désactivé sur le serveur avec',
     whatIsSent: 'Ce qui est envoyé',
     toHaveThisInstallationS: 'Pour faire supprimer les données de cette installation, joignez son identifiant d’installation,',

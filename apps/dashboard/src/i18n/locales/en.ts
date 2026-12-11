@@ -406,6 +406,7 @@ export default {
       processes: 'Processes',
       threads: 'Threads',
       uptime: 'Up time',
+      dayUnit: 'd',
       load: 'Load (1, 5, 15 min)',
       cores: 'Cores',
       memUse: 'Memory in use',

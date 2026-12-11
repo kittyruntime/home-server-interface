@@ -42,8 +42,10 @@ test('search matches name, command, user or pid', () => {
 
 test('readable uptime, rate and clock speed', async () => {
   const { fmtUptime, fmtRate, fmtGhz } = await import('../src/lib/perf-math.ts')
-  assert.equal(fmtUptime(4 * 86400 + 3 * 3600 + 12 * 60 + 5), '4:03:12:05')
-  assert.equal(fmtUptime(59), '0:00:00:59')
+  // Days named, not a fourth colon field: 4:03:12:05 reads as a time.
+  assert.equal(fmtUptime(4 * 86400 + 3 * 3600 + 12 * 60 + 5), '4 d 03:12:05')
+  assert.equal(fmtUptime(4 * 86400 + 5, 'j'), '4 j 00:00:05')
+  assert.equal(fmtUptime(59), '00:00:59')
   assert.equal(fmtRate(0), '0 B/s')
   assert.equal(fmtRate(1536), '1.5 KB/s')
   assert.equal(fmtGhz(2400), '2.40 GHz')

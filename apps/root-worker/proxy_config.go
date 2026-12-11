@@ -127,6 +127,9 @@ func validateRoutes(routes []proxyRoute, dashboardDomain string, ownNames []stri
 
 func proxyHandler(dial string, tlsUpstream bool) map[string]any {
 	h := map[string]any{"handler": "reverse_proxy", "upstreams": []any{map[string]any{"dial": dial}}}
+	// A restarting upstream refuses connections for a few seconds: retry the
+	// connection (only requests not yet sent are retried) instead of a 502.
+	h["load_balancing"] = map[string]any{"try_duration": "10s", "try_interval": "250ms"}
 	if tlsUpstream {
 		// Loopback only: the dashboard's own certificate does not name 127.0.0.1
 		// when it was imported.

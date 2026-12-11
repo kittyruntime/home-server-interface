@@ -116,7 +116,7 @@ usePoll(load, 60_000)
         @click="toggle"
       >
         <ChevronRightIcon :class="['size-4 shrink-0 text-base-content/60 transition-transform', expanded && 'rotate-90']" aria-hidden="true" />
-        <span class="select-none text-lg font-semibold tracking-tight text-base-content">{{ t('ui.apps.UnmanagedContainers.unmanaged') }}</span>
+        <span class="select-none text-sm font-medium text-base-content/80">{{ t('ui.apps.UnmanagedContainers.unmanaged') }}</span>
         <Badge v-if="!loading && containers.length" variant="secondary" class="h-4 min-w-[18px] rounded-full px-1.5 text-2xs tabular-nums">
           {{ containers.length }}
         </Badge>

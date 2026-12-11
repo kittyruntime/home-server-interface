@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Telemetry: the anonymous heartbeat is sent every 6 hours instead of once a
+  day. Test runs no longer report: CI runners (`CI=true`), the builds the VM
+  tests install, and every release installed in a test VM.
+- Built-in reverse proxy: while the dashboard or an app restarts, requests wait
+  up to 10 seconds for it instead of failing at once with a 502.
+- Configuration backups hold the built-in proxy's settings (the dashboard's
+  name and the ACME email). A restore takes them; whether the proxy runs stays
+  as it is on this server.
+- Monitor: the up time names its days (`21 d 16:34:21`, `21 j` in French).
+
+### Fixed
+
+- Dashboard: "All is well on the server" no longer shows while the root worker
+  does not answer: a critical alert says so, after a second check 30 seconds
+  later so that a restart raises nothing.
+- Monitor > Alerts shows critical alerts as critical whatever their wording.
+- Configuration restore: the accounts it makes are written to disk before the
+  database is swapped, so a power cut at that moment cannot leave users without
+  their system accounts.
+- Files: the list / grid switch fits in the toolbar.
+- Apps: the "Unmanaged containers" heading no longer outweighs the page.
+
 ## [1.100.1] - 2026-12-09
 
 ### Fixed

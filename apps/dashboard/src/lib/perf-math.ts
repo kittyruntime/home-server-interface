@@ -45,10 +45,13 @@ export function matchesProcess(p: ProcessLike, query: string): boolean {
 }
 
 /** Days:hours:minutes:seconds, the same in every language. */
-export function fmtUptime(sec: number): string {
+/** 4 d 03:12:05 (dayUnit is the translated "d"), or 03:12:05 under a day. */
+export function fmtUptime(sec: number, dayUnit = 'd'): string {
   const s = Math.max(0, Math.floor(sec))
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${Math.floor(s / 86400)}:${pad(Math.floor((s % 86400) / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`
+  const days = Math.floor(s / 86400)
+  const time = `${pad(Math.floor((s % 86400) / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`
+  return days ? `${days} ${dayUnit} ${time}` : time
 }
 
 export function fmtRate(bps: number): string {

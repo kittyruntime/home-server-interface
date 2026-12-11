@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 
 const { t } = useI18n()
 
-type Alert = { id: string; source: string; target: string; message: string; lastSeenAt: string | Date }
+type Alert = { id: string; source: string; target: string; message: string; severity?: string; lastSeenAt: string | Date }
 
 const loading = ref(true)
 const error   = ref('')
@@ -70,7 +70,7 @@ const filteredAlerts = computed(() =>
     : alerts.value.filter(a => a.source.startsWith(sourceFilter.value)),
 )
 
-const isCritical = (a: Alert) => /critical/i.test(a.message) || a.source === 'storage.raid'
+const isCritical = (a: Alert) => a.severity === 'critical' || /critical/i.test(a.message) || a.source === 'storage.raid'
 
 async function load() {
   loading.value = true

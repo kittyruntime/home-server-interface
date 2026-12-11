@@ -271,6 +271,11 @@ func buildBackupTar(dir string, usernames []string, hsiVersion string, now time.
 		}
 	}
 
+	// The built-in proxy's settings (its certificates stay on this server).
+	if fileExists(proxyStatePath()) {
+		files = append(files, backupFile{path: "system/proxy/proxy.json", src: proxyStatePath()})
+	}
+
 	// Read every entry once: the manifest needs the sums before the files.
 	contents := make([][]byte, len(files))
 	var total int64

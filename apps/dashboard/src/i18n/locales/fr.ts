@@ -407,6 +407,7 @@ export default {
       processes: 'Processus',
       threads: 'Threads',
       uptime: 'Allumé depuis',
+      dayUnit: 'j',
       load: 'Charge (1, 5, 15 min)',
       cores: 'Cœurs',
       memUse: 'Mémoire utilisée',

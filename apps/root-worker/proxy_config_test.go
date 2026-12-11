@@ -138,3 +138,14 @@ func TestAppRoutesCannotTakeTheDashboardsNames(t *testing.T) {
 		t.Fatal("the dashboard's route comes first")
 	}
 }
+
+// While the dashboard or an app restarts, requests wait for it a few seconds
+// instead of failing at once with a 502.
+func TestProxyWaitsForARestartingUpstream(t *testing.T) {
+	for _, tlsUp := range []bool{false, true} {
+		lb, _ := proxyHandler("127.0.0.1:9001", tlsUp)["load_balancing"].(map[string]any)
+		if lb["try_duration"] != "10s" || lb["try_interval"] != "250ms" {
+			t.Fatalf("tls upstream %v: %v", tlsUp, lb)
+		}
+	}
+}
