@@ -24,10 +24,10 @@
     "@nats-io/jetstream": "^3.5.0",
     "@nats-io/transport-node": "^3.5.0",
     "@prisma/client": "7.10.1",
-    "@trpc/server": "^11.36.9",
+    "@trpc/server": "^11.36.11",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "12.11.1",
-    "fastify": "^5.12.8",
+    "fastify": "^5.12.9",
     "jsonwebtoken": "^9.0.3",
     "nodemailer": "^10.6.6",
     "smol-toml": "1.9.1",
@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "@types/nodemailer": "^8.0.2",
     "@types/web-push": "3.6.4",
     "esbuild": "0.28.2"
