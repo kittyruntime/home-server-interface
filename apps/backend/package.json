@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^24.19.4",
+    "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/web-push": "3.6.4",
     "esbuild": "0.28.2"
