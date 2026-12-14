@@ -1,6 +1,4 @@
 export { default as Item } from './Item.vue'
-export { default as ItemDescription } from './ItemDescription.vue'
-export { default as ItemTitle } from './ItemTitle.vue'
 
 export interface ItemVariants {
   variant?: 'default' | 'outline' | 'muted'
