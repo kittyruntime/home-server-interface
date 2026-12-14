@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Telemetry: a development build (version `v0.0.0`) sends nothing, like the
   builds the VM tests install.
+- Dependencies updated to their latest compatible versions (vue-router 5.7,
+  vue-i18n 11.4.28, Vite 8.4.2, tRPC 11.36.9, nodemailer 10.6.6, Astro,
+  golang.org/x/sys 0.51 on the worker, among others). TypeScript stays on 6,
+  better-sqlite3 on 12 and knip on 5 until the tools around them follow.
+
+### Security
+
+- Documentation site: css-what 8.1.0, which fixes three advisories on
+  crafted selectors (build-time only; nothing in HSI uses it).
 
 ## [1.101.0] - 2026-12-11
 
