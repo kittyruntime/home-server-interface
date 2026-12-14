@@ -16,16 +16,16 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/language-data": "^6.5.2",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.2",
+    "@codemirror/view": "^6.44.3",
     "@floating-ui/dom": "^1.8.0",
     "@fontsource/inter": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/space-mono": "^5.3.1",
     "@lezer/highlight": "^1.2.5",
-    "@lucide/vue": "^1.88.0",
+    "@lucide/vue": "^1.89.0",
     "@novnc/novnc": "1.7.0",
-    "@trpc/client": "^11.36.7",
-    "@trpc/server": "^11.36.7",
+    "@trpc/client": "^11.36.9",
+    "@trpc/server": "^11.36.9",
     "@vueuse/core": "^15.1.0",
     "chart.js": "^4.6.3",
     "clsx": "^2.1.1",
@@ -36,9 +36,9 @@
     "tailwind-merge": "^3.7.3",
     "vue": "^3.5.47",
     "vue-chartjs": "^5.3.7",
-    "vue-i18n": "11.4.26",
-    "vue-router": "^5.6.1",
-    "vue-sonner": "^2.0.9",
+    "vue-i18n": "11.4.28",
+    "vue-router": "^5.7.0",
+    "vue-sonner": "^2.1.0",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
@@ -51,7 +51,7 @@
     "tailwindcss": "^4.3.5",
     "tsx": "4.23.15",
     "typescript": "~6.0.3",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vue-tsc": "3.4.1"
   }
 }
