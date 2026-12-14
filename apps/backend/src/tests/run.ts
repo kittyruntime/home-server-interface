@@ -3415,6 +3415,7 @@ async function testTelemetryChannelOptOutAndPayload() {
   assert.equal(isTestBuild('v1.99.15-vmtest.304'), true)
   assert.equal(isTestBuild('v1.72.0-rc.1'), false)
   assert.equal(isTestBuild('v1.100.1'), false)
+  assert.equal(isTestBuild('v0.0.0'), true, 'a development build is not an installation')
   assert.equal(HEARTBEAT_MS, 6 * 60 * 60 * 1000, 'a heartbeat every 6 hours')
   const prod = { NODE_ENV: 'production' }
   assert.equal(telemetryChannel('v1.71.0', prod), 'stable')

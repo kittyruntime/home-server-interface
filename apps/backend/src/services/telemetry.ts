@@ -23,7 +23,7 @@ export function telemetryChannel(version: string, env: Env = process.env): Telem
   if (override === 'stable' || override === 'beta' || override === 'dev') return override
   // Installed releases run with NODE_ENV=production; a checkout without a
   // version falls back to v0.0.0.
-  if (env.NODE_ENV !== 'production' || version === 'v0.0.0' || isTestBuild(version)) return 'dev'
+  if (env.NODE_ENV !== 'production' || isTestBuild(version)) return 'dev'
   return /^v\d+\.\d+\.\d+-/.test(version) ? 'beta' : 'stable'
 }
 
@@ -32,9 +32,12 @@ export function telemetryDisabledByEnv(env: Env = process.env) {
   return /^(0|false|off|no)$/i.test(env.HSI_TELEMETRY_ENABLED ?? 'true') || /^(1|true)$/i.test(env.CI ?? '')
 }
 
-/** The pre-releases the VM tests build and install (.github/workflows/vm-tests.yml). */
+/**
+ * Not an installation: the pre-releases the VM tests build and install
+ * (.github/workflows/vm-tests.yml), and a checkout without a version (v0.0.0).
+ */
 export function isTestBuild(version: string) {
-  return /^v\d+\.\d+\.\d+-vmtest\./.test(version)
+  return version === 'v0.0.0' || /^v\d+\.\d+\.\d+-vmtest\./.test(version)
 }
 
 /** Turned off from Settings; HSI_TELEMETRY_ENABLED=false wins over this. */
