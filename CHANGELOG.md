@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Telemetry: a development build (version `v0.0.0`) sends nothing, like the
+  builds the VM tests install.
+
 ## [1.101.0] - 2026-12-11
 
 ### Changed
