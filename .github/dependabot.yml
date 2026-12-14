@@ -7,6 +7,20 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 10
+    ignore:
+      # typescript-eslint and vue-tsc do not support TypeScript 7 yet.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # HSI runs on Node 22: newer types would allow APIs it does not have.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Pinned to the version releases ship, through @prisma/adapter-better-sqlite3.
+      - dependency-name: better-sqlite3
+        update-types: ["version-update:semver-major"]
+      # knip 6 parses with a native oxc-parser that needs a CPU with AVX; the
+      # development VM's generic QEMU CPU lacks it.
+      - dependency-name: knip
+        update-types: ["version-update:semver-major"]
     groups:
       npm-minor-patch:
         applies-to: version-updates

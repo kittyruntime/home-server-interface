@@ -45,7 +45,8 @@
     ],
     "overrides": {
       "tsx": "4.23.15",
-      "effect": "^3.22.1"
+      "effect": "^3.22.1",
+      "css-what": "^8.1.0"
     }
   },
   "devDependencies": {
@@ -54,7 +55,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-vue": "^10.13.0",
     "globals": "^17.15.0",
-    "knip": "^6.55.0",
+    "knip": "^5.88.1",
     "typescript-eslint": "^8.75.0",
     "vue-eslint-parser": "^10.5.1"
   }
