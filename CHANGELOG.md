@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.101.1] - 2026-12-14
+
 ### Changed
 
 - Telemetry: a development build (version `v0.0.0`) sends nothing, like the
@@ -3024,7 +3026,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.101.0...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.101.1...HEAD
+[1.101.1]: https://github.com/kittyruntime/home-server-interface/compare/v1.101.0...v1.101.1
 [1.101.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.100.1...v1.101.0
 [1.100.1]: https://github.com/kittyruntime/home-server-interface/compare/v1.100.0...v1.100.1
 [1.100.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.99.14...v1.100.0
