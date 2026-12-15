@@ -2,7 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
-  ArrowUpIcon, BotIcon, CheckIcon, CircleAlertIcon, LoaderCircleIcon, MenuIcon, PlusIcon, SettingsIcon, SquareIcon, Trash2Icon, WrenchIcon, XIcon,
+  ArrowUpIcon, BotIcon, CircleAlertIcon, LoaderCircleIcon, MenuIcon, PlusIcon, SettingsIcon, SquareIcon, Trash2Icon, XIcon,
 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -10,6 +10,7 @@ import LoadingState from '../ui/LoadingState.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import AgentRequestCard, { type AgentRequest } from './AgentRequestCard.vue'
 import AssistantSettingsCard from './AssistantSettingsCard.vue'
+import AssistantToolGroup from './AssistantToolGroup.vue'
 import { trpc } from '../../lib/trpc'
 import { useAuth } from '../../lib/auth'
 import { useToast } from '../../lib/toast'
@@ -22,7 +23,7 @@ import { AGENT_DECIDED_EVENT, assistantAvailable, ChatHttpError, followChat, ref
 // that need approval show up in the chat; the conversation goes on once
 // they are decided.
 
-const { t, te } = useI18n()
+const { t } = useI18n()
 const { isAdmin } = useAuth()
 const toast = useToast()
 const { confirm } = useConfirm()
@@ -53,6 +54,21 @@ let controller: AbortController | null = null
 
 const current = computed(() => conversations.value.find(c => c.id === currentId.value) ?? null)
 
+type ToolItem = Extract<Item, { kind: 'tool' }>
+type Block = { key: number; item: Exclude<Item, ToolItem> } | { key: number; tools: ToolItem[] }
+
+// Tools run in a row are shown as one foldable group.
+const blocks = computed(() => {
+  const out: Block[] = []
+  items.value.forEach((item, i) => {
+    const prev = out[out.length - 1]
+    if (item.kind !== 'tool') out.push({ key: i, item })
+    else if (prev && 'tools' in prev) prev.tools.push(item)
+    else out.push({ key: i, tools: [item] })
+  })
+  return out
+})
+
 async function loadStatus() {
   try { status.value = await trpc.assistant.status.query() } catch { /* the footer waits */ }
 }
@@ -64,12 +80,6 @@ const usageLine = computed(() => {
   return status.value.dailyLimit === null ? t('assistant.usage', values) : t('assistant.usageLimit', values)
 })
 
-/** What the tool does, in the interface language; its name when unknown. */
-function toolLabel(name: string): string {
-  const key = `assistant.tools.${name}`
-  return te(key) ? t(key) : name
-}
-
 function scrollDown() {
   void nextTick(() => { if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight })
 }
@@ -78,15 +88,6 @@ async function loadConversations() {
   try {
     conversations.value = await trpc.assistant.conversations.query()
   } catch { /* kept as it was */ }
-}
-
-/** The tool's main argument, shown next to its name. */
-function toolTarget(args: string): string {
-  try {
-    const a = JSON.parse(args) as Record<string, unknown>
-    const v = a.path ?? a.name ?? a.query ?? a.op ?? (Array.isArray(a.paths) ? a.paths.join(', ') : undefined)
-    return typeof v === 'string' ? v : ''
-  } catch { return '' }
 }
 
 // The conversation open last, opened again when coming back to the chat.
@@ -395,33 +396,31 @@ onBeforeUnmount(() => {
             </template>
           </EmptyState>
 
-          <template v-for="(item, i) in items" :key="i">
-            <div v-if="item.kind === 'user'" class="flex justify-end">
-              <p class="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary px-4 py-2 text-sm text-primary-content">{{ item.text }}</p>
-            </div>
-            <!-- eslint-disable-next-line vue/no-v-html -- escaped by renderMarkdown -->
-            <div v-else-if="item.kind === 'assistant'" class="assistant-md text-sm text-base-content" v-html="renderMarkdown(item.text)" />
-            <div v-else-if="item.kind === 'tool'" class="flex items-center gap-2 text-xs text-base-content/70">
-              <LoaderCircleIcon v-if="item.ok === null && streaming" class="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
-              <CheckIcon v-else-if="item.ok !== false" class="size-3.5 shrink-0 text-success" aria-hidden="true" />
-              <CircleAlertIcon v-else class="size-3.5 shrink-0 text-error" aria-hidden="true" />
-              <WrenchIcon class="size-3 shrink-0" aria-hidden="true" />
-              <span :title="item.name">{{ toolLabel(item.name) }}</span>
-              <span v-if="toolTarget(item.args)" class="min-w-0 truncate font-mono" :title="toolTarget(item.args)">{{ toolTarget(item.args) }}</span>
-            </div>
-            <p v-else-if="item.kind === 'event'" class="text-center text-2xs text-base-content/70">{{ item.text }}</p>
-            <template v-else-if="item.kind === 'approval'">
-              <AgentRequestCard
-                v-if="actions[item.id]"
-                :request="actions[item.id]!" :busy="deciding === item.id" :disabled="deciding !== null || streaming"
-                @decide="approve => decide(item.id, approve)"
-              />
+          <template v-for="(block, b) in blocks" :key="block.key">
+            <AssistantToolGroup v-if="'tools' in block" :tools="block.tools" :streaming="streaming" :active="streaming && b === blocks.length - 1" />
+            <template v-else>
+              <div v-if="block.item.kind === 'user'" class="flex justify-end">
+                <p class="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary px-4 py-2 text-sm text-primary-content">{{ block.item.text }}</p>
+              </div>
+              <!-- eslint-disable-next-line vue/no-v-html -- escaped by renderMarkdown -->
+              <div v-else-if="block.item.kind === 'assistant'" class="assistant-md text-sm text-base-content" v-html="renderMarkdown(block.item.text)" />
+              <p v-else-if="block.item.kind === 'event'" class="text-center text-2xs text-base-content/70">{{ block.item.text }}</p>
+              <template v-else-if="block.item.kind === 'approval'">
+                <!-- A constant id: the decide handler closes over it. -->
+                <template v-for="id in [block.item.id]" :key="id">
+                  <AgentRequestCard
+                    v-if="actions[id]"
+                    :request="actions[id]" :busy="deciding === id" :disabled="deciding !== null || streaming"
+                    @decide="approve => decide(id, approve)"
+                  />
+                </template>
+              </template>
+              <p v-else class="flex items-start gap-2 rounded-md border border-error/40 px-3 py-2 text-xs text-error">
+                <CircleAlertIcon class="mt-px size-3.5 shrink-0" aria-hidden="true" /><span class="break-words">{{ block.item.text }}</span>
+              </p>
             </template>
-            <p v-else class="flex items-start gap-2 rounded-md border border-error/40 px-3 py-2 text-xs text-error">
-              <CircleAlertIcon class="mt-px size-3.5 shrink-0" aria-hidden="true" /><span class="break-words">{{ item.text }}</span>
-            </p>
           </template>
-          <div v-if="streaming && items[items.length - 1]?.kind !== 'assistant'" class="flex items-center gap-2 text-xs text-base-content/70">
+          <div v-if="streaming && !['assistant', 'tool'].includes(items[items.length - 1]?.kind ?? '')" class="flex items-center gap-2 text-xs text-base-content/70">
             <LoaderCircleIcon class="size-3.5 animate-spin" aria-hidden="true" /> {{ t('assistant.thinking') }}
           </div>
         </div>

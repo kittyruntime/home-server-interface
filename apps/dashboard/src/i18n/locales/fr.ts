@@ -966,6 +966,8 @@ export default {
       files: 'Quels sont les plus gros dossiers de mes Places ?',
     },
     thinking: 'Réflexion…',
+    toolsUsed: '{n} outil utilisé | {n} outils utilisés',
+    toolsFailed: '{n} en échec | {n} en échec',
     running: 'L’assistant travaille',
     message: 'Message',
     placeholder: 'Demandez à l’assistant…',
