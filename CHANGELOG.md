@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Assistant: the tools it runs in a row fold into one line. While it works,
+  the line shows the current step and slides to the next; once done, it
+  reads "Used 5 tools" (and how many failed). A click unfolds the list.
+
 ## [1.101.1] - 2026-12-14
 
 ### Changed

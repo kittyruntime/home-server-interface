@@ -965,6 +965,8 @@ export default {
       files: 'What are the largest folders in my Places?',
     },
     thinking: 'Thinking…',
+    toolsUsed: 'Used {n} tool | Used {n} tools',
+    toolsFailed: '{n} failed | {n} failed',
     running: 'The assistant is working',
     message: 'Message',
     placeholder: 'Ask the assistant…',
