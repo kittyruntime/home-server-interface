@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.102.0] - 2026-12-16
+
 ### Changed
 
 - Assistant: the tools it runs in a row fold into one line. While it works,
@@ -3034,7 +3036,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.101.1...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.102.0...HEAD
+[1.102.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.101.1...v1.102.0
 [1.101.1]: https://github.com/kittyruntime/home-server-interface/compare/v1.101.0...v1.101.1
 [1.101.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.100.1...v1.101.0
 [1.100.1]: https://github.com/kittyruntime/home-server-interface/compare/v1.100.0...v1.100.1
