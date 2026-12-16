@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Assistant: the tools it runs in a row fold into one line. While it works,
   the line shows the current step and slides to the next; once done, it
   reads "Used 5 tools" (and how many failed). A click unfolds the list.
+- Dependencies: patch updates (tRPC 11.36.11, Fastify 5.12.9, vue-i18n
+  11.4.29, Lucide icons, Starlight 0.43.3).
 
 ## [1.101.1] - 2026-12-14
 
