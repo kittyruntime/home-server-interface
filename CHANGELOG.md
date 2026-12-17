@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Assistant: the working line goes through each step at a pace one can read
+  instead of flashing past them, and stays on the last one rather than
+  "Thinking…". It shows where it is ("12/25"), and the tool loading step has
+  a name.
+
 ## [1.102.0] - 2026-12-16
 
 ### Changed

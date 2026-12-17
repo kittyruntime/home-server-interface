@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { computed, ref, useId } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { CheckIcon, ChevronRightIcon, CircleAlertIcon, LoaderCircleIcon, WrenchIcon } from '@lucide/vue'
 
 // The tools the assistant ran in a row, folded into one line: while they run
-// it shows what the assistant is doing now, once done how many it used. A
-// click unfolds the list.
+// it walks through its steps at a pace one can read, once done it shows how
+// many it used. A click unfolds the list.
 
 export interface ToolCall { id: string; name: string; args: string; ok: boolean | null }
 
@@ -36,12 +36,36 @@ function toolTarget(args: string): string {
   } catch { return '' }
 }
 
-const last = computed(() => props.tools[props.tools.length - 1]!)
 const failed = computed(() => props.tools.filter(c => c.ok === false).length)
-// While running: the tool at work, or the assistant thinking about its result.
-const now = computed(() => last.value.ok === null
-  ? { key: last.value.id, label: toolLabel(last.value.name), target: toolTarget(last.value.args) }
-  : { key: `${last.value.id}:done`, label: t('assistant.thinking'), target: '' })
+
+// The step on the line. Tools often come in bursts faster than one can read:
+// the line moves on by one step at a time, staying on each a moment, and
+// hurries when it falls far behind. It stays on the last step until the next.
+const STEP_MS = 900
+const HURRIED_MS = 300
+// A group already under way when the chat opens starts at its latest step.
+const shown = ref(props.tools.length - 1)
+let shownAt = Date.now()
+let timer: ReturnType<typeof setTimeout> | undefined
+
+function schedule() {
+  const behind = props.tools.length - 1 - shown.value
+  if (timer || behind <= 0) return
+  const wait = Math.max(0, (behind > 4 ? HURRIED_MS : STEP_MS) - (Date.now() - shownAt))
+  timer = setTimeout(() => {
+    timer = undefined
+    shown.value++
+    shownAt = Date.now()
+    schedule()
+  }, wait)
+}
+watch(() => props.tools.length, schedule, { immediate: true })
+onBeforeUnmount(() => clearTimeout(timer))
+
+const now = computed(() => {
+  const call = props.tools[Math.min(shown.value, props.tools.length - 1)]!
+  return { key: call.id, label: toolLabel(call.name), target: toolTarget(call.args) }
+})
 </script>
 
 <template>
@@ -70,7 +94,7 @@ const now = computed(() => last.value.ok === null
           </span>
         </Transition>
       </span>
-      <span v-if="active && tools.length > 1" class="shrink-0 tabular-nums text-base-content/50">{{ tools.length }}</span>
+      <span v-if="active && tools.length > 1" class="shrink-0 tabular-nums text-base-content/50">{{ Math.min(shown, tools.length - 1) + 1 }}/{{ tools.length }}</span>
       <ChevronRightIcon
         class="size-3.5 shrink-0 opacity-60 transition-transform duration-(--dur-base) ease-(--ease-out) group-hover/tools:opacity-100"
         :class="open && 'rotate-90'" aria-hidden="true"

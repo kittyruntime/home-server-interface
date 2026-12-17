@@ -975,6 +975,7 @@ export default {
     stop: 'Arrêter',
     disclaimer: 'L’assistant peut se tromper. Ce qu’il lit est envoyé au fournisseur d’IA.',
     tools: {
+      load_tools: 'Prépare ses outils',
       list_places: 'Liste les Places',
       list_files: 'Liste un dossier',
       file_info: 'Lit les détails d’un fichier',

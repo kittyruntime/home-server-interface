@@ -974,6 +974,7 @@ export default {
     stop: 'Stop',
     disclaimer: 'The assistant can be wrong. What it reads is sent to the AI provider.',
     tools: {
+      load_tools: 'Gets its tools ready',
       list_places: 'Lists the Places',
       list_files: 'Lists a folder',
       file_info: 'Reads file details',
