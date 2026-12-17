@@ -26,6 +26,7 @@ model User {
   agentActions     AgentAction[]
   assistantConversations AssistantConversation[]
   assistantUsage AssistantUsage[]
+  assistantProfile AssistantProfile?
   dashboardBoards DashboardBoard[]
   dashboardWalls  DashboardWall[]
   twoFactor       UserTwoFactor?

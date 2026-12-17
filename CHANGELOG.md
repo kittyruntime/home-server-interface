@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Assistant: each account now sets up its own assistant under Settings > AI
+  access > My assistant, or from the gear in the chat: the model (among
+  those the administrator allows), instructions about itself, and a
+  read-only switch. The chat shows the model in use and switches it from the
+  composer. Administrators describe the NAS for everyone, pick the models
+  people may use, and find the general settings grouped in clearer blocks.
+  A setting of an account never goes beyond what the administrator allows.
+
 ### Changed
 
 - Assistant: the working line goes through each step at a pace one can read

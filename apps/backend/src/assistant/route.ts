@@ -7,7 +7,7 @@ import { authenticateRequest } from '../utils/request-auth'
 import { HSI_VERSION } from '../version'
 import { ALL_TOOLS, runGuarded, toolContext, toolErrorPayload } from '../mcp/context'
 import { loadExclusions } from '../services/ai-exclusions'
-import { assistantAllowed, loadAssistantConfig, recordUsage, tokensUsedToday } from '../services/assistant-settings'
+import { assistantAllowed, effectiveAssistant, loadAssistantConfig, loadAssistantProfile, recordUsage, tokensUsedToday } from '../services/assistant-settings'
 import { streamChat } from '../services/assistant-provider'
 import { log } from '../utils/log'
 import {
@@ -89,7 +89,8 @@ export async function startTurn(session: Session, input: { conversationId?: stri
         emit({ type: 'user', text: input.message })
       }
       const user = chatUser(session)
-      const toolset = chatTools(ALL_TOOLS, user, config.readOnly)
+      const effective = effectiveAssistant(config, await loadAssistantProfile(session.userId))
+      const toolset = chatTools(ALL_TOOLS, user, effective.readOnly)
       const used = await prisma.assistantMessage.findMany({ where: { conversationId, role: 'tool' }, distinct: ['toolName'], select: { toolName: true } })
       const loaded = familiesUsed(used.map(m => m.toolName), toolset.defs)
       const exclusions = await loadExclusions()
@@ -98,9 +99,9 @@ export async function startTurn(session: Session, input: { conversationId?: stri
         where: { conversationId }, orderBy: { createdAt: 'desc' }, take: HISTORY_MESSAGES,
         select: { role: true, content: true, toolCalls: true, toolCallId: true },
       })
-      const target = { baseUrl: config.baseUrl, apiKey: config.apiKey, model: config.model }
+      const target = { baseUrl: config.baseUrl, apiKey: config.apiKey, model: effective.model }
       await runTurn(
-        systemPrompt({ username: account?.username ?? 'the user', isAdmin: session.isAdmin, version: HSI_VERSION, now: new Date(), readOnly: config.readOnly }),
+        systemPrompt({ username: account?.username ?? 'the user', isAdmin: session.isAdmin, version: HSI_VERSION, now: new Date(), readOnly: effective.readOnly, nasContext: effective.nasContext, userInstructions: effective.userInstructions }),
         historyForModel(stored.reverse()),
         {
           stream: (messages, tools, onText) => streamChat(target, messages, tools, onText, signal, { reportUsage: REPORTS_USAGE.has(config.provider) }),

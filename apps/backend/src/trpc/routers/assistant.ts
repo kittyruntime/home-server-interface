@@ -2,7 +2,8 @@ import { TRPCError } from '@trpc/server'
 import { z } from 'zod'
 import { router, protectedProcedure, adminProcedure } from '../index'
 import {
-  ASSISTANT_PROVIDERS, assistantAllowed, assistantSettingsView, loadAssistantConfig, saveAssistantSettings, tokensUsedToday, type AssistantProvider,
+  ASSISTANT_PROVIDERS, AssistantInputError, allowedModels, assistantAllowed, assistantSettingsView, effectiveAssistant, loadAssistantConfig,
+  loadAssistantProfile, saveAssistantProfile, saveAssistantSettings, tokensUsedToday, type AssistantProvider,
 } from '../../services/assistant-settings'
 import { listModels } from '../../services/assistant-provider'
 import { SecretsError } from '../../services/secrets'
@@ -30,13 +31,16 @@ function parse(s: string | null): unknown {
 export const assistantRouter = router({
   // Whether this account can chat, with which model, and what it used today.
   status: protectedProcedure.query(async ({ ctx }) => {
-    const config = await loadAssistantConfig()
+    const config = await loadAssistantConfig(ctx.prisma)
     const available = assistantAllowed(config, ctx.user)
+    const effective = available ? effectiveAssistant(config, await loadAssistantProfile(ctx.user.userId, ctx.prisma)) : null
     return {
       available,
-      model: available ? config.model : null,
-      readOnly: config.readOnly,
-      usedToday: available ? await tokensUsedToday(ctx.user.userId) : 0,
+      model: effective?.model ?? null,
+      models: available ? allowedModels(config) : [],
+      readOnly: effective?.readOnly ?? config.readOnly,
+      adminReadOnly: config.readOnly,
+      usedToday: available ? await tokensUsedToday(ctx.user.userId, ctx.prisma) : 0,
       dailyLimit: config.dailyTokenLimit,
     }
   }),
@@ -53,16 +57,42 @@ export const assistantRouter = router({
       readOnly: z.boolean().default(false),
       dailyTokenLimit: z.number().int().min(1_000).max(100_000_000).nullable().default(null),
       apiKey: z.string().trim().min(1).max(500).nullable().optional(),
+      instructions: z.string().default(''),
+      models: z.array(z.string()).max(50).default([]),
     }))
     .mutation(async ({ input }) => {
       if (input.enabled && !input.model) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Choose a model first' })
       try {
         await saveAssistantSettings(input)
       } catch (e) {
+        if (e instanceof AssistantInputError) throw new TRPCError({ code: 'BAD_REQUEST', message: e.message })
         if (e instanceof SecretsError) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'HSI_SECRETS_KEY is missing: the key cannot be stored' })
         throw e
       }
       return assistantSettingsView()
+    }),
+
+  // This account's own choices: model, instructions, read-only. The model
+  // shown is the one a turn would use.
+  profile: protectedProcedure.query(async ({ ctx }) => {
+    const config = await loadAssistantConfig(ctx.prisma)
+    const profile = (await loadAssistantProfile(ctx.user.userId, ctx.prisma)) ?? { model: '', instructions: '', readOnly: false }
+    return { ...profile, model: effectiveAssistant(config, profile).model }
+  }),
+
+  saveProfile: protectedProcedure
+    .input(z.object({ model: z.string(), instructions: z.string(), readOnly: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const config = await loadAssistantConfig(ctx.prisma)
+      if (!assistantAllowed(config, ctx.user)) throw new TRPCError({ code: 'FORBIDDEN', message: 'The assistant is not available to this account' })
+      try {
+        await saveAssistantProfile(ctx.user.userId, input, config, ctx.prisma)
+      } catch (e) {
+        if (e instanceof AssistantInputError) throw new TRPCError({ code: 'BAD_REQUEST', message: e.message })
+        throw e
+      }
+      const profile = (await loadAssistantProfile(ctx.user.userId, ctx.prisma))!
+      return { ...profile, model: effectiveAssistant(config, profile).model }
     }),
 
   // Reaches the provider with these settings and lists its models. Without a

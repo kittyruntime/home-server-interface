@@ -20,6 +20,27 @@ model AssistantSettings {
   // Place ids): their files are never read, listed or changed by one.
   excludedPlaceIds String @default("[]")
   updatedAt DateTime @updatedAt
+  // Instructions added to every account's conversations (at most 2000
+  // characters), before the account's own.
+  instructions String @default("")
+  // Models an account may pick instead of the default one (JSON array of model
+  // ids); empty: only the default.
+  models String @default("[]")
+}
+
+// An account's own settings for the assistant. They never open more than the
+// administrator allows: the model must be the default or an allowed one, and
+// read-only applies if either side asks for it.
+model AssistantProfile {
+  userId       String   @id
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // The model chosen among the allowed ones; empty: the default.
+  model        String   @default("")
+  // The account's own instructions (at most 2000 characters).
+  instructions String   @default("")
+  // The account asks for read-only, whatever the administrator allows.
+  readOnly     Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
 }
 
 model AssistantConversation {

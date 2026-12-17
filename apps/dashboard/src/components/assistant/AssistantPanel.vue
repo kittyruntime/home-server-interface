@@ -6,10 +6,12 @@ import {
 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import LoadingState from '../ui/LoadingState.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import AgentRequestCard, { type AgentRequest } from './AgentRequestCard.vue'
 import AssistantSettingsCard from './AssistantSettingsCard.vue'
+import MyAssistantCard from './MyAssistantCard.vue'
 import AssistantToolGroup from './AssistantToolGroup.vue'
 import { trpc } from '../../lib/trpc'
 import { useAuth } from '../../lib/auth'
@@ -71,6 +73,25 @@ const blocks = computed(() => {
 
 async function loadStatus() {
   try { status.value = await trpc.assistant.status.query() } catch { /* the footer waits */ }
+}
+
+// Switching the model keeps the rest of this account's profile as it is.
+const switchingModel = ref(false)
+// Bumped after every switch so the select is redrawn from the real model.
+const modelKey = ref(0)
+async function switchModel(model: string) {
+  if (switchingModel.value || !status.value || model === status.value.model) return
+  switchingModel.value = true
+  try {
+    const profile = await trpc.assistant.profile.query()
+    await trpc.assistant.saveProfile.mutate({ model, instructions: profile.instructions, readOnly: profile.readOnly })
+  } catch (e: any) {
+    toast.error(e?.message ?? t('assistant.modelSaveFailed'))
+  } finally {
+    await loadStatus()
+    modelKey.value++
+    switchingModel.value = false
+  }
 }
 
 const fmt = (n: number) => n.toLocaleString()
@@ -332,7 +353,17 @@ onBeforeUnmount(() => {
       <Button v-if="configuring" size="sm" variant="ghost" @click="configuring = false">
         <XIcon /> {{ t('assistant.backToChat') }}
       </Button>
-      <AssistantSettingsCard v-if="isAdmin" @saved="onConfigured" />
+      <template v-if="configuring">
+        <div>
+          <p class="eyebrow mb-2">{{ t('assistant.mine.section') }}</p>
+          <MyAssistantCard @saved="loadStatus" />
+        </div>
+        <div v-if="isAdmin">
+          <p class="eyebrow mb-2">{{ t('assistant.generalSettings') }}</p>
+          <AssistantSettingsCard @saved="onConfigured" />
+        </div>
+      </template>
+      <AssistantSettingsCard v-else-if="isAdmin" @saved="onConfigured" />
     </div>
   </div>
 
@@ -346,7 +377,7 @@ onBeforeUnmount(() => {
         <Button size="sm" variant="outline" class="flex-1 justify-start" @click="startNew">
           <PlusIcon /> {{ t('assistant.new') }}
         </Button>
-        <Button v-if="isAdmin" size="icon-sm" variant="ghost" :aria-label="t('assistant.settingsLabel')" @click="configuring = true">
+        <Button size="icon-sm" variant="ghost" :aria-label="t('assistant.settingsLabel')" @click="configuring = true">
           <SettingsIcon />
         </Button>
         <Button size="icon-sm" variant="ghost" class="md:hidden" :aria-label="t('common.close')" @click="listOpen = false">
@@ -442,10 +473,27 @@ onBeforeUnmount(() => {
             <ArrowUpIcon />
           </Button>
         </div>
-        <p class="mx-auto mt-1.5 flex max-w-3xl flex-wrap justify-between gap-x-4 gap-y-0.5 text-2xs text-base-content/70">
+        <div class="mx-auto mt-1.5 flex max-w-3xl flex-wrap justify-between gap-x-4 gap-y-0.5 text-2xs text-base-content/70">
           <span>{{ t('assistant.disclaimer') }}</span>
-          <span v-if="usageLine" class="tabular-nums">{{ usageLine }}</span>
-        </p>
+          <span class="flex items-center gap-3">
+            <template v-if="status?.model">
+              <template v-if="status.models.length > 1">
+                <label for="assistant-model-switch" class="sr-only">{{ t('assistant.modelLabel') }}</label>
+                <NativeSelect
+                  id="assistant-model-switch" :key="modelKey" :model-value="status.model" :disabled="streaming || switchingModel"
+                  wrapper-class="w-auto max-w-56" class="select-xs h-7 min-h-0 font-mono text-2xs"
+                  @update:model-value="v => switchModel(String(v))"
+                >
+                  <NativeSelectOption v-for="(m, i) in status.models" :key="m" :value="m">
+                    {{ i === 0 ? t('assistant.modelDefault', { model: m }) : m }}
+                  </NativeSelectOption>
+                </NativeSelect>
+              </template>
+              <span v-else class="max-w-56 truncate font-mono">{{ status.model }}</span>
+            </template>
+            <span v-if="usageLine" class="tabular-nums">{{ usageLine }}</span>
+          </span>
+        </div>
       </form>
     </section>
   </div>

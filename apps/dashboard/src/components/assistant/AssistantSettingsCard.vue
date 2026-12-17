@@ -5,7 +5,9 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import ModelPicker from './ModelPicker.vue'
 import BusyLabel from '../ui/BusyLabel.vue'
 import LoadingState from '../ui/LoadingState.vue'
 import ErrorState from '../ui/ErrorState.vue'
@@ -49,7 +51,10 @@ const model = ref('')
 const access = ref<'admins' | 'everyone'>('admins')
 const readOnly = ref(false)
 const dailyLimit = ref('')
-const models = ref<string[]>([])
+const providerModels = ref<string[]>([])
+const allowedModels = ref<string[]>([])
+const instructions = ref('')
+const INSTRUCTIONS_MAX = 2000
 const testResult = ref<{ ok: boolean; text: string } | null>(null)
 
 // The daily limit as typed: empty is no limit; below 1000 is refused.
@@ -70,6 +75,8 @@ function fill(s: Settings) {
   model.value = s.model
   access.value = s.access
   readOnly.value = s.readOnly
+  allowedModels.value = [...s.models]
+  instructions.value = s.instructions
   dailyLimit.value = s.dailyTokenLimit === null ? '' : String(s.dailyTokenLimit)
   apiKey.value = ''
   removeKey.value = false
@@ -89,8 +96,9 @@ async function load() {
 
 function pickProvider(p: Provider) {
   if (PRESETS[provider.value] === baseUrl.value || !baseUrl.value) baseUrl.value = PRESETS[p]
+  if (p !== provider.value) allowedModels.value = []
   provider.value = p
-  models.value = []
+  providerModels.value = []
   testResult.value = null
 }
 
@@ -100,7 +108,7 @@ async function test() {
   try {
     const r = await trpc.assistant.testSettings.mutate({ baseUrl: baseUrl.value, ...(apiKey.value.trim() && { apiKey: apiKey.value.trim() }) })
     if (r.ok) {
-      models.value = r.models
+      providerModels.value = r.models
       testResult.value = { ok: true, text: t('assistant.settings.testOk', { n: r.models.length }) }
     } else {
       testResult.value = { ok: false, text: r.error }
@@ -119,6 +127,7 @@ async function save() {
     fill(await trpc.assistant.saveSettings.mutate({
       enabled: enabled.value, provider: provider.value, baseUrl: baseUrl.value, model: model.value.trim(), access: access.value,
       readOnly: readOnly.value, dailyTokenLimit: limitValue.value,
+      models: allowedModels.value, instructions: instructions.value,
       ...(key ? { apiKey: key } : removeKey.value ? { apiKey: null } : {}),
     }))
     toast.success(t('assistant.settings.saved'))
@@ -146,76 +155,98 @@ onMounted(load)
       <Switch v-model="enabled" :aria-label="t('assistant.settings.enabled')" />
     </div>
 
-    <div class="grid gap-3 sm:grid-cols-2">
+    <section class="space-y-3 border-t border-base-300 pt-4" aria-labelledby="assistant-block-connection">
+      <p id="assistant-block-connection" class="eyebrow">{{ t('assistant.settings.blocks.connection') }}</p>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label for="assistant-provider" class="block text-xs text-base-content/70 mb-1">{{ t('assistant.settings.provider') }}</label>
+          <NativeSelect id="assistant-provider" :model-value="provider" class="w-full" @update:model-value="v => pickProvider(v as Provider)">
+            <NativeSelectOption v-for="p in PROVIDERS" :key="p" :value="p">{{ t(`assistant.settings.providers.${p}`) }}</NativeSelectOption>
+          </NativeSelect>
+        </div>
+        <div>
+          <label for="assistant-url" class="block text-xs text-base-content/70 mb-1">{{ t('assistant.settings.baseUrl') }}</label>
+          <Input id="assistant-url" v-model="baseUrl" placeholder="https://…/v1" class="w-full px-3 py-1.5 text-sm font-mono" />
+        </div>
+      </div>
+
       <div>
-        <label for="assistant-provider" class="block text-xs text-base-content/70 mb-1">{{ t('assistant.settings.provider') }}</label>
-        <NativeSelect id="assistant-provider" :model-value="provider" class="w-full" @update:model-value="v => pickProvider(v as Provider)">
-          <NativeSelectOption v-for="p in PROVIDERS" :key="p" :value="p">{{ t(`assistant.settings.providers.${p}`) }}</NativeSelectOption>
+        <label for="assistant-key" class="block text-xs text-base-content/70 mb-1">
+          {{ t('assistant.settings.apiKey') }}<template v-if="!needsKey"> ({{ t('assistant.settings.optional') }})</template>
+        </label>
+        <div class="flex items-center gap-2">
+          <Input
+            id="assistant-key" v-model="apiKey" type="password" autocomplete="off"
+            :placeholder="stored?.keySet && !removeKey ? t('assistant.settings.keyKept') : t('assistant.settings.keyPlaceholder')"
+            class="flex-1 px-3 py-1.5 text-sm"
+          />
+          <Button v-if="stored?.keySet && !removeKey && !apiKey" size="sm" variant="ghost" @click="removeKey = true">{{ t('assistant.settings.removeKey') }}</Button>
+          <Button size="sm" variant="outline" :disabled="testing || !baseUrl || (needsKey && !hasKey)" @click="test">
+            <BusyLabel :busy="testing" :busy-label="t('assistant.settings.testing')">{{ t('assistant.settings.test') }}</BusyLabel>
+          </Button>
+        </div>
+        <p v-if="stored?.keyUnreadable" class="mt-1 text-xs text-error">{{ t('assistant.settings.keyUnreadable') }}</p>
+        <p v-else-if="removeKey" class="mt-1 text-xs text-base-content/70">{{ t('assistant.settings.keyRemoved') }}</p>
+        <p v-if="testResult" class="mt-1 text-xs break-words" :class="testResult.ok ? 'text-success' : 'text-error'">{{ testResult.text }}</p>
+      </div>
+    </section>
+
+    <section class="space-y-3 border-t border-base-300 pt-4" aria-labelledby="assistant-block-models">
+      <p id="assistant-block-models" class="eyebrow">{{ t('assistant.settings.blocks.models') }}</p>
+      <div>
+        <label for="assistant-model" class="block text-xs text-base-content/70 mb-1">{{ t('assistant.settings.model') }}</label>
+        <Input id="assistant-model" v-model="model" list="assistant-models" :placeholder="t('assistant.settings.modelPlaceholder')" class="w-full px-3 py-1.5 text-sm font-mono" />
+        <datalist id="assistant-models">
+          <option v-for="m in providerModels" :key="m" :value="m" />
+        </datalist>
+        <p class="mt-1 text-xs text-base-content/70">{{ t('assistant.settings.modelHint') }}</p>
+      </div>
+      <div>
+        <p class="block text-xs text-base-content/70 mb-1">{{ t('assistant.settings.allowedModels') }}</p>
+        <ModelPicker v-model="allowedModels" :suggestions="providerModels" :exclude="model" />
+        <p class="mt-1 text-xs text-base-content/70">{{ t('assistant.settings.allowedModelsHint') }}</p>
+      </div>
+    </section>
+
+    <section class="space-y-3 border-t border-base-300 pt-4" aria-labelledby="assistant-block-access">
+      <p id="assistant-block-access" class="eyebrow">{{ t('assistant.settings.blocks.access') }}</p>
+      <div>
+        <label for="assistant-access" class="block text-xs text-base-content/70 mb-1">{{ t('assistant.settings.access') }}</label>
+        <NativeSelect id="assistant-access" v-model="access" class="w-full">
+          <NativeSelectOption value="admins">{{ t('assistant.settings.accessAdmins') }}</NativeSelectOption>
+          <NativeSelectOption value="everyone">{{ t('assistant.settings.accessEveryone') }}</NativeSelectOption>
         </NativeSelect>
       </div>
-      <div>
-        <label for="assistant-url" class="block text-xs text-base-content/70 mb-1">{{ t('assistant.settings.baseUrl') }}</label>
-        <Input id="assistant-url" v-model="baseUrl" placeholder="https://…/v1" class="w-full px-3 py-1.5 text-sm font-mono" />
-      </div>
-    </div>
 
-    <div>
-      <label for="assistant-key" class="block text-xs text-base-content/70 mb-1">
-        {{ t('assistant.settings.apiKey') }}<template v-if="!needsKey"> ({{ t('assistant.settings.optional') }})</template>
-      </label>
-      <div class="flex items-center gap-2">
-        <Input
-          id="assistant-key" v-model="apiKey" type="password" autocomplete="off"
-          :placeholder="stored?.keySet && !removeKey ? t('assistant.settings.keyKept') : t('assistant.settings.keyPlaceholder')"
-          class="flex-1 px-3 py-1.5 text-sm"
-        />
-        <Button v-if="stored?.keySet && !removeKey && !apiKey" size="sm" variant="ghost" @click="removeKey = true">{{ t('assistant.settings.removeKey') }}</Button>
-      </div>
-      <p v-if="stored?.keyUnreadable" class="mt-1 text-xs text-error">{{ t('assistant.settings.keyUnreadable') }}</p>
-      <p v-else-if="removeKey" class="mt-1 text-xs text-base-content/70">{{ t('assistant.settings.keyRemoved') }}</p>
-    </div>
-
-    <div>
-      <div class="flex items-end gap-2">
-        <div class="min-w-0 flex-1">
-          <label for="assistant-model" class="block text-xs text-base-content/70 mb-1">{{ t('assistant.settings.model') }}</label>
-          <Input id="assistant-model" v-model="model" list="assistant-models" :placeholder="t('assistant.settings.modelPlaceholder')" class="w-full px-3 py-1.5 text-sm font-mono" />
-          <datalist id="assistant-models">
-            <option v-for="m in models" :key="m" :value="m" />
-          </datalist>
+      <div class="flex items-start justify-between gap-4">
+        <div class="min-w-0">
+          <p class="text-sm text-base-content">{{ t('assistant.settings.readOnly') }}</p>
+          <p class="mt-0.5 text-xs text-base-content/70">{{ t('assistant.settings.readOnlyHint') }}</p>
         </div>
-        <Button size="sm" variant="outline" :disabled="testing || !baseUrl || (needsKey && !hasKey)" @click="test">
-          <BusyLabel :busy="testing" :busy-label="t('assistant.settings.testing')">{{ t('assistant.settings.test') }}</BusyLabel>
-        </Button>
+        <Switch v-model="readOnly" :aria-label="t('assistant.settings.readOnly')" />
       </div>
-      <p v-if="testResult" class="mt-1 text-xs break-words" :class="testResult.ok ? 'text-success' : 'text-error'">{{ testResult.text }}</p>
-      <p v-else class="mt-1 text-xs text-base-content/70">{{ t('assistant.settings.modelHint') }}</p>
-    </div>
 
-    <div>
-      <label for="assistant-access" class="block text-xs text-base-content/70 mb-1">{{ t('assistant.settings.access') }}</label>
-      <NativeSelect id="assistant-access" v-model="access" class="w-full">
-        <NativeSelectOption value="admins">{{ t('assistant.settings.accessAdmins') }}</NativeSelectOption>
-        <NativeSelectOption value="everyone">{{ t('assistant.settings.accessEveryone') }}</NativeSelectOption>
-      </NativeSelect>
-    </div>
-
-    <div class="flex items-start justify-between gap-4">
-      <div class="min-w-0">
-        <p class="text-sm text-base-content">{{ t('assistant.settings.readOnly') }}</p>
-        <p class="mt-0.5 text-xs text-base-content/70">{{ t('assistant.settings.readOnlyHint') }}</p>
+      <div>
+        <label for="assistant-limit" class="block text-xs text-base-content/70 mb-1">{{ t('assistant.settings.dailyLimit') }}</label>
+        <Input id="assistant-limit" v-model="dailyLimit" type="number" min="1000" step="1000" inputmode="numeric" placeholder="200000"
+          :aria-invalid="!limitValid || undefined" class="w-full sm:w-48 px-3 py-1.5 text-sm" />
+        <p class="mt-1 text-xs text-base-content/70">{{ t('assistant.settings.dailyLimitHint') }}</p>
       </div>
-      <Switch v-model="readOnly" :aria-label="t('assistant.settings.readOnly')" />
-    </div>
+    </section>
 
-    <div>
-      <label for="assistant-limit" class="block text-xs text-base-content/70 mb-1">{{ t('assistant.settings.dailyLimit') }}</label>
-      <Input id="assistant-limit" v-model="dailyLimit" type="number" min="1000" step="1000" inputmode="numeric" placeholder="200000"
-        :aria-invalid="!limitValid || undefined" class="w-full sm:w-48 px-3 py-1.5 text-sm" />
-      <p class="mt-1 text-xs text-base-content/70">{{ t('assistant.settings.dailyLimitHint') }}</p>
-    </div>
+    <section class="space-y-3 border-t border-base-300 pt-4" aria-labelledby="assistant-block-context">
+      <p id="assistant-block-context" class="eyebrow">{{ t('assistant.settings.blocks.context') }}</p>
+      <div>
+        <label for="assistant-instructions" class="block text-xs text-base-content/70 mb-1">{{ t('assistant.settings.instructions') }}</label>
+        <Textarea id="assistant-instructions" v-model="instructions" :maxlength="INSTRUCTIONS_MAX" rows="4" class="min-h-24 resize-y px-3 py-2 text-sm" />
+        <div class="mt-1 flex items-start justify-between gap-3">
+          <p class="text-xs text-base-content/70">{{ t('assistant.settings.instructionsHint') }}</p>
+          <p class="shrink-0 font-mono text-xs tabular-nums text-base-content/70" aria-live="off">{{ instructions.length }}/{{ INSTRUCTIONS_MAX }}</p>
+        </div>
+      </div>
+    </section>
 
-    <p class="text-xs text-base-content/70">{{ t('assistant.settings.privacy') }}</p>
+    <p class="border-t border-base-300 pt-4 text-xs text-base-content/70">{{ t('assistant.settings.privacy') }}</p>
 
     <div class="flex justify-end">
       <Button size="sm" :disabled="saving || !limitValid || (enabled && (!model.trim() || (needsKey && !hasKey)))" @click="save">

@@ -17,6 +17,8 @@ import LoadingState from './ui/LoadingState.vue'
 import ErrorState from './ui/ErrorState.vue'
 import AssistantSettingsCard from './assistant/AssistantSettingsCard.vue'
 import ClosedPlacesCard from './assistant/ClosedPlacesCard.vue'
+import MyAssistantCard from './assistant/MyAssistantCard.vue'
+import { assistantAvailable } from '../lib/assistant'
 
 // Access tokens for AI assistants (#138): an MCP client acts as this account
 // with one, limited to the scopes picked here. The secret is shown once.
@@ -128,6 +130,12 @@ onMounted(load)
     <h2 class="text-lg font-semibold text-base-content mb-1">{{ t('aiAccess.title') }}</h2>
     <p class="text-sm text-base-content/70 mb-2 max-w-xl">{{ t('aiAccess.intro') }}</p>
     <p class="text-xs text-base-content/70 mb-6 max-w-xl">{{ t('aiAccess.privacy') }}</p>
+
+    <!-- Each account's own choices for the built-in assistant -->
+    <div v-if="assistantAvailable" class="max-w-xl mb-8">
+      <p class="eyebrow mb-2">{{ t('assistant.mine.section') }}</p>
+      <MyAssistantCard />
+    </div>
 
     <!-- The built-in assistant (admins set it up) -->
     <div v-if="isAdmin" class="max-w-xl mb-8">
