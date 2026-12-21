@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.103.0] - 2026-12-21
+
 ### Added
 
 - Assistant: each account now sets up its own assistant under Settings > AI
@@ -3056,7 +3058,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.102.0...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.103.0...HEAD
+[1.103.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.102.0...v1.103.0
 [1.102.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.101.1...v1.102.0
 [1.101.1]: https://github.com/kittyruntime/home-server-interface/compare/v1.101.0...v1.101.1
 [1.101.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.100.1...v1.101.0
