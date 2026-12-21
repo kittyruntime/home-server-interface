@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of flashing past them, and stays on the last one rather than
   "Thinking…". It shows where it is ("12/25"), and the tool loading step has
   a name.
+- Dependencies: minor and patch updates (tRPC 11.37, vue-i18n 11.5, Vite
+  8.4.4, ESLint 10.17, Astro 7.5.2, Lucide icons and others), and semver
+  7.8.6 in the release runtime for a moderate advisory (GHSA-rfgr-cjwv-66j6).
 
 ## [1.102.0] - 2026-12-16
 
