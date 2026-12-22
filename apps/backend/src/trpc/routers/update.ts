@@ -6,8 +6,11 @@ import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { requestSync } from '../../nats'
 import { log } from '../../utils/log'
+import { compareVersions } from '../../utils/version'
 import { readWorkerUpdateStatus } from '../../services/update-watch'
 import { beginMaintenance } from '../../services/maintenance'
+import { changelogBetween, whatsNewFrom, WHATS_NEW_MAX, type ReleaseSection } from '../../services/whats-new'
+import { parsePrefs } from './user'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -72,6 +75,15 @@ export function readCurrentVersion(): string {
   } catch { return 'unknown' }
 }
 
+function releasesSince(from: string, current: string): ReleaseSection[] {
+  try {
+    return changelogBetween(fs.readFileSync(path.join(installDir(), 'CHANGELOG.md'), 'utf8'), from, current)
+  } catch (e) {
+    log.warn({ err: e }, 'update: could not read the changelog')
+    return []
+  }
+}
+
 type CheckResult = { latestVersion: string; checkedAt: string; releaseNotes?: string }
 
 function readCheck(): CheckResult | null {
@@ -81,15 +93,6 @@ function readCheck(): CheckResult | null {
     } catch { /* missing or unreadable: try the next location */ }
   }
   return null
-}
-
-function isNewer(candidate: string, current: string): boolean {
-  const toInts = (v: string) => v.replace(/^v/, '').split('.').map(x => parseInt(x) || 0)
-  const [caMaj = 0, caMin = 0, caPatch = 0] = toInts(candidate)
-  const [cuMaj = 0, cuMin = 0, cuPatch = 0] = toInts(current)
-  if (caMaj !== cuMaj) return caMaj > cuMaj
-  if (caMin !== cuMin) return caMin > cuMin
-  return caPatch > cuPatch
 }
 
 const GITHUB_REPO = 'kittyruntime/home-server-interface'
@@ -102,7 +105,8 @@ let restartScheduled = false
 // lets it through with a visible caveat.
 
 type PreflightStatus = 'ok' | 'warn' | 'fail'
-type PreflightCheck = { id: string; label: string; status: PreflightStatus; detail?: string }
+// The dashboard words each check from its id and status; value is what it names.
+type PreflightCheck = { id: 'disk' | 'services' | 'pending' | 'version' | 'release'; status: PreflightStatus; value?: string }
 
 const MIN_FREE_BYTES = 500 * 1024 * 1024 // 500 MB headroom for download + extract
 
@@ -139,7 +143,7 @@ export const updateRouter = router({
     const current  = readCurrentVersion()
     const check    = readCheck()
     const pending  = fs.existsSync(pendingUpdateFile())
-    const hasUpdate = check ? isNewer(check.latestVersion, current) : false
+    const hasUpdate = check ? compareVersions(check.latestVersion, current) > 0 : false
     const worker   = await readWorkerUpdateStatus()
     return {
       current,
@@ -154,6 +158,32 @@ export const updateRouter = router({
       rollbackCommand: worker?.rollbackCommand ?? null,
       repoUrl:      `https://github.com/${GITHUB_REPO}`,
     }
+  }),
+
+  // What this administrator has not seen yet of the installed version. `settle`
+  // asks the dashboard to record it as seen, whether there is something to show
+  // or not, so it is asked once.
+  whatsNew: adminProcedure.query(async ({ ctx }): Promise<{ current: string; settle: boolean; releases: ReleaseSection[]; more: boolean }> => {
+    const current = readCurrentVersion()
+    const none = { current, releases: [], more: false }
+    const user = await ctx.prisma.user.findUnique({ where: { id: ctx.user.userId }, select: { preferences: true, createdAt: true } })
+    const seen = parsePrefs(user?.preferences).whatsNewSeen
+    if (!user || seen === current || current === 'unknown') return { ...none, settle: false }
+    const worker = seen ? null : await readWorkerUpdateStatus()
+    // The worker did not answer: ask again at the next load.
+    if (!seen && !worker) return { ...none, settle: false }
+    const from = whatsNewFrom(seen, current, worker, user.createdAt)
+    // An older version than the one seen (a rollback) is not recorded: coming
+    // back to the newer one shows nothing twice.
+    if (from === null) return { ...none, settle: !seen }
+    const releases = releasesSince(from, current)
+    return { current, settle: true, releases: releases.slice(0, WHATS_NEW_MAX), more: releases.length > WHATS_NEW_MAX }
+  }),
+
+  // The installed version's own notes, to read them again from Settings.
+  notes: adminProcedure.query((): ReleaseSection[] => {
+    const current = readCurrentVersion()
+    return releasesSince('v0.0.0', current).filter(r => r.version === current)
   }),
 
   check: adminProcedure.mutation(async () => {
@@ -184,11 +214,11 @@ export const updateRouter = router({
     // 1. Free disk space on the install partition
     const free = await diskFreeBytes(installDir())
     if (free < 0) {
-      checks.push({ id: 'disk', label: 'Free disk space', status: 'warn', detail: 'Could not determine free space' })
+      checks.push({ id: 'disk', status: 'warn' })
     } else if (free < MIN_FREE_BYTES) {
-      checks.push({ id: 'disk', label: 'Free disk space', status: 'fail', detail: `Only ${fmtMb(free)} free, ${fmtMb(MIN_FREE_BYTES)} recommended` })
+      checks.push({ id: 'disk', status: 'fail', value: fmtMb(free) })
     } else {
-      checks.push({ id: 'disk', label: 'Free disk space', status: 'ok', detail: `${fmtMb(free)} available` })
+      checks.push({ id: 'disk', status: 'ok' })
     }
 
     // 2. HSI services are up (so the update can actually restart into the new
@@ -198,33 +228,33 @@ export const updateRouter = router({
     const states = await Promise.all(units.map(u => systemdActive(u)))
     const down = units.filter((_, i) => !states[i])
     if (down.length === 0) {
-      checks.push({ id: 'services', label: 'HSI services', status: 'ok', detail: 'hsi-server, hsi-worker, hsi-nats all active' })
+      checks.push({ id: 'services', status: 'ok' })
     } else {
-      checks.push({ id: 'services', label: 'HSI services', status: 'fail', detail: `Inactive: ${down.join(', ')}` })
+      checks.push({ id: 'services', status: 'fail', value: down.join(', ') })
     }
 
     // 3. No update already in flight
     const pending = fs.existsSync(pendingUpdateFile())
     checks.push(
       pending
-        ? { id: 'pending', label: 'No pending update', status: 'fail', detail: 'An update is already scheduled: restart to apply it first' }
-        : { id: 'pending', label: 'No pending update', status: 'ok' },
+        ? { id: 'pending', status: 'fail' }
+        : { id: 'pending', status: 'ok' },
     )
 
     // 4. Current version is known (otherwise we can't reason about the upgrade)
     const current = readCurrentVersion()
     checks.push(
       current === 'unknown'
-        ? { id: 'version', label: 'Current version', status: 'warn', detail: 'Could not determine the running version' }
-        : { id: 'version', label: 'Current version', status: 'ok', detail: current },
+        ? { id: 'version', status: 'warn' }
+        : { id: 'version', status: 'ok' },
     )
 
     // 5. A release check has succeeded at least once (GitHub reachable)
     const check = readCheck()
     checks.push(
       check
-        ? { id: 'release', label: 'Release info', status: 'ok', detail: `Last checked ${check.checkedAt}` }
-        : { id: 'release', label: 'Release info', status: 'warn', detail: 'Never checked for updates: run a check first' },
+        ? { id: 'release', status: 'ok' }
+        : { id: 'release', status: 'warn' },
     )
 
     const canApply = checks.every(c => c.status !== 'fail')

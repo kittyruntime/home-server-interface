@@ -7,29 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- What's new: after an update, administrators see what changed, once, versions
+  skipped included. Read it again under Settings > Updates.
+- Links to star HSI on GitHub, report a problem or suggest an idea, with the
+  release notes and under Settings > Updates.
+
 ### Changed
 
-- The dashboard opens much faster, above all away from home or on a weak
-  connection. Its files are compressed and kept by the browser until the next
-  update, the many small ones are packed together (some 30 requests to open
-  the overview, from about 150), and the page asks for the language and the
-  overview at once rather than one after the other. Styles and fonts are
-  lighter, and the chart library no longer holds back Monitor.
+- The dashboard opens up to four times faster, above all away from home or on
+  a weak connection: it downloads about five times less, in 30 requests or so
+  instead of 150, and the browser keeps its files until the next update.
+- Settings > Updates is simpler: one block for the version, one for restarts.
+  Before an update, only the checks that need your attention show, and going
+  back to the previous version is folded away.
 
 ### Fixed
 
+- Settings > Updates: an action that fails no longer hides the whole page, and
+  the checks before an update and the reason one failed are translated.
+- Release notes: an entry written over several lines reads as one.
 - Assistant: an account without access no longer learns which model is used,
   and removing or switching a model keeps the keyboard focus in place.
-- After an update, a page left open that asks for a file of the previous
-  version gets an error instead of the home page.
+- Telemetry: a damaged identifier file is replaced. Such a server was refused
+  by the service and no longer counted.
+- A page left open during an update no longer gets the home page in place of a
+  file of the previous version.
 
 ### Security
 
-- The root worker is built with Go 1.26.12. It was built with 1.26.0, without
-  the fixes Go's standard library has received since (HTTP, TLS, certificates,
-  JSON).
-- mysql2 3.27, which Prisma's command line brings along, for GHSA-f763-mv98-7rv9.
-  HSI uses SQLite and never connects to MySQL.
+- The service that runs as root is built with Go 1.26.12 instead of 1.26.0,
+  with the security fixes released since (HTTP, TLS, certificates, JSON).
+- mysql2 updated to 3.27 (GHSA-f763-mv98-7rv9). It comes with Prisma's command
+  line: HSI uses SQLite and never connects to MySQL.
 
 ## [1.103.0] - 2026-12-21
 

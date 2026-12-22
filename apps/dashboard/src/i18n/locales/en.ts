@@ -13,6 +13,17 @@ export default {
     section: 'Section',
     sections: 'Sections',
   },
+  whatsNew: {
+    title: "What's new",
+    updated: 'HSI is now on {version}',
+    close: 'Close',
+    more: 'Older versions are on the releases page.',
+    again: "What's new in this version",
+    none: 'This version has no notes.',
+    loadFailed: 'Could not read the notes of this version',
+    section: { added: 'Added', changed: 'Changed', deprecated: 'Deprecated', removed: 'Removed', fixed: 'Fixed', security: 'Security' },
+    links: { label: 'HSI on GitHub', star: 'Star on GitHub', pitch: 'HSI is free and open source. A star helps others find it.', issue: 'Report a problem', idea: 'Suggest a feature' },
+  },
   apps: {
     files: 'Files',
     apps: 'Apps',

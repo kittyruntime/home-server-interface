@@ -87,6 +87,7 @@ export default {
     plainHttp: 'HTTP simple',
   },
   update_result: {
+    atStep: 'à l’étape {p0} ({p1})',
     reinstalled: '{p0} réinstallée',
     updatedFromTo: 'Mis à jour de {p0} vers {p1}',
     updatedFromToButSome: 'Mis à jour de {p0} vers {p1}, mais certains réglages d’applications n’ont pas été repris.',

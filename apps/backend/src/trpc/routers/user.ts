@@ -22,6 +22,8 @@ const zPreferences = z.object({
   sidebarOrder: z.array(z.string()).optional(),
   locale:       z.enum(['en', 'fr']).optional(),
   confirmFileDelete: z.boolean().optional(),
+  // The last version whose changes this administrator was shown.
+  whatsNewSeen: z.string().max(32).optional().catch(undefined),
   appearance: z.object({
     theme: z.string().max(32).optional().catch(undefined),
     accent: z.string().max(16).optional().catch(undefined),

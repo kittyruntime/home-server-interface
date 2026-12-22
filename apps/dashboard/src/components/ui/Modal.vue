@@ -21,6 +21,8 @@ const props = withDefaults(defineProps<{
   showClose?: boolean
   /** Block Escape/backdrop/X while a critical operation runs (e.g. formatting). */
   preventClose?: boolean
+  /** Selector of the element to focus first; defaults to the first field. */
+  initialFocus?: string
 }>(), {
   panelClass: 'w-full max-w-md',
   closeOnBackdrop: true,
@@ -44,6 +46,7 @@ const { open, requestClose, finish, onCancel, onNativeClose, onPointerdown, onCl
   canClose: () => !props.preventClose,
   closeOnBackdrop: () => props.closeOnBackdrop,
   onClosed: () => emit('close'),
+  focus: props.initialFocus,
 })
 
 /* In a window, Escape is heard on the window element (not on the document, so
@@ -71,7 +74,7 @@ onBeforeUnmount(() => {
 /* Focus the first field rather than the header's close button. */
 onMounted(() => {
   if (!inWindow.value) return
-  const target = panel.value?.querySelector<HTMLElement>('[autofocus], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [data-slot="dialog-body"] button:not(:disabled), [data-slot="dialog-footer"] button:not(:disabled), [href]')
+  const target = panel.value?.querySelector<HTMLElement>(props.initialFocus ?? '[autofocus], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [data-slot="dialog-body"] button:not(:disabled), [data-slot="dialog-footer"] button:not(:disabled), [href]')
   ;(target ?? panel.value)?.focus()
 })
 

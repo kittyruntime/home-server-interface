@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
+import { compareVersions } from '../utils/version'
 import { decryptToFile } from './config-backup'
 
 // Restoring a configuration backup (#1): a preview first (what the backup
@@ -45,17 +46,6 @@ export function restoreCaller(c: { adminUserId: string | null; setupSession: boo
   if (c.adminUserId) return { userId: c.adminUserId, setup: false }
   if (c.setupSession && c.adminCount === 0) return { userId: '', setup: true }
   return null
-}
-
-/** Compares two versions (major.minor.patch, leading v optional). */
-export function compareVersions(a: string, b: string): number {
-  const parts = (v: string) => v.replace(/^v/, '').split(/[+-]/)[0]!.split('.').map(n => Number.parseInt(n, 10) || 0)
-  const x = parts(a), y = parts(b)
-  for (let i = 0; i < 3; i++) {
-    const d = (x[i] ?? 0) - (y[i] ?? 0)
-    if (d !== 0) return d
-  }
-  return 0
 }
 
 /** Removes a preview and its decrypted files at once (Cancel). */

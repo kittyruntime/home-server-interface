@@ -43,6 +43,7 @@ const FILES = {
   'zfs': () => import('./zfs'),
   'removable-drives': () => import('./removable-drives'),
   'vms': () => import('./vms'),
+  'whats-new': () => import('./whats-new'),
   'dashboard-files': () => import('./dashboard-files'),
   'proxy-routes': () => import('./proxy-routes'),
 }

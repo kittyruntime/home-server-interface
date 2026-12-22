@@ -15,7 +15,7 @@ export function rollbackCommand(fromWorker: string | null | undefined): string {
 
 export function lastResultText(r: UpdateResult | null): string | null {
   if (!r) return null
-  const why = `at step ${r.step} (${r.reason})`
+  const why = tr('lib.update_result.atStep', `at step ${r.step} (${r.reason})`, { p0: r.step, p1: r.reason })
   if (r.status === 'success' && r.step === 'repair') return tr('lib.update_result.reinstalled', `Reinstalled ${r.to}`, { p0: r.to })
   if (r.status === 'success') return tr('lib.update_result.updatedFromTo', `Updated from ${r.from} to ${r.to}`, { p0: r.from, p1: r.to })
   if (r.status === 'partial') return tr('lib.update_result.updatedFromToButSome', `Updated from ${r.from} to ${r.to}, but some application settings were not carried over.`, { p0: r.from, p1: r.to })

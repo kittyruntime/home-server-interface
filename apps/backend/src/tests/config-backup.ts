@@ -8,7 +8,8 @@ const { rm } = await import('node:fs/promises')
 // Configuration backup v2 (#1): envelope, preview, conflicts, apply, v1.
 {
   const { encryptToFile, decryptToFile, MAGIC_V1, MAGIC_V2 } = await import('../services/config-backup')
-  const { previewConfigRestore, applyConfigRestore, compareVersions, sweepRestores } = await import('../services/config-restore')
+  const { previewConfigRestore, applyConfigRestore, sweepRestores } = await import('../services/config-restore')
+  const { compareVersions } = await import('../utils/version')
   const { writeFile, readFile, mkdtemp: mkd, mkdir } = await import('node:fs/promises')
   const work = await mkd(join(tmpdir(), 'hsi-backup-test-'))
   const password = 'a-long-test-password-123'

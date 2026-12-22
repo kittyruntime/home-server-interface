@@ -92,6 +92,7 @@ export default {
     plainHttp: 'Plain HTTP',
   },
   update_result: {
+    atStep: 'at step {p0} ({p1})',
     reinstalled: 'Reinstalled {p0}',
     updatedFromTo: 'Updated from {p0} to {p1}',
     updatedFromToButSome: 'Updated from {p0} to {p1}, but some application settings were not carried over.',

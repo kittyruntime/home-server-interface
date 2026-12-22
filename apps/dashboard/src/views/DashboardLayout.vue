@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, defineAsyncComponent, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../lib/auth'
 import { useAlerts } from '../composables/useAlerts'
@@ -36,6 +36,7 @@ import PlanDialog from '../components/ui/PlanDialog.vue'
 import JobLogsDialog from '../components/JobLogsDialog.vue'
 import { Toaster } from '@/components/ui/sonner'
 import { maintenance } from '../lib/maintenance'
+import { takeWhatsNew, type WhatsNew } from '../lib/whats-new'
 import Dock from '../components/desktop/Dock.vue'
 import Launchpad from '../components/desktop/Launchpad.vue'
 import CommandPalette from '../components/CommandPalette.vue'
@@ -72,6 +73,13 @@ async function checkUpdateBadge() {
     const s = await trpc.update.status.query()
     updateAvailable.value = s.hasUpdate
   } catch { /* non-critical */ }
+}
+
+// After an update, what changed: once per administrator (lib/whats-new.ts).
+const WhatsNewDialog = defineAsyncComponent(() => import('../components/WhatsNewDialog.vue'))
+const whatsNew = ref<WhatsNew | null>(null)
+async function checkWhatsNew() {
+  if (isAdmin.value && !mustChangePassword.value) whatsNew.value = await takeWhatsNew()
 }
 
 // Desktop mode on a wide screen: windows over the wallpaper. In both layouts
@@ -297,6 +305,7 @@ onMounted(() => {
   window.addEventListener('resize', updateIsMobile)
   window.addEventListener('keydown', onPaletteKey, true)
   checkUpdateBadge()
+  void checkWhatsNew()
   syncPreferences()
   void refreshAssistantStatus()
   updateTimer = setInterval(checkUpdateBadge, 3_600_000) // hourly
@@ -599,6 +608,7 @@ onUnmounted(() => {
     <PlanDialog />
     <JobLogsDialog v-if="isAdmin" />
     <Launchpad v-if="launchpadOpen" @close="launchpadOpen = false" />
+    <WhatsNewDialog v-if="whatsNew && !maintenance.kind" :news="whatsNew" @close="whatsNew = null" />
     <CommandPalette v-if="paletteOpen" :apps="allowedApps()" @close="paletteOpen = false" />
   </div>
 </template>

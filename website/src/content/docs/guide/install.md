@@ -113,6 +113,10 @@ How an update is made safe:
   interrupted, the previous version and the snapshot are restored
   automatically.
 
+After an update, each administrator is shown once what changed, skipped versions
+included. The notes come with the release, so they need no Internet access; read
+them again under **Settings > Updates**.
+
 ### Roll back by hand
 
 ```bash

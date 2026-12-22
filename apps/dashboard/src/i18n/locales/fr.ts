@@ -14,6 +14,17 @@ export default {
     section: 'Section',
     sections: 'Sections',
   },
+  whatsNew: {
+    title: 'Nouveautés',
+    updated: 'HSI est passé en {version}',
+    close: 'Fermer',
+    more: 'Les versions plus anciennes sont sur la page des versions.',
+    again: 'Nouveautés de cette version',
+    none: 'Cette version n’a pas de notes.',
+    loadFailed: 'Impossible de lire les notes de cette version',
+    section: { added: 'Ajouts', changed: 'Changements', deprecated: 'Obsolète', removed: 'Retraits', fixed: 'Corrections', security: 'Sécurité' },
+    links: { label: 'HSI sur GitHub', star: 'Mettre une étoile sur GitHub', pitch: 'HSI est libre et gratuit. Une étoile aide d’autres personnes à le découvrir.', issue: 'Signaler un problème', idea: 'Proposer une idée' },
+  },
   apps: {
     files: 'Fichiers',
     apps: 'Applications',
