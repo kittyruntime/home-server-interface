@@ -84,6 +84,9 @@ export default defineConfig({
       output: {
         // Shared packs are named after every screen that uses them otherwise.
         chunkFileNames: chunk => (chunk.name.startsWith('shared') ? 'assets/shared-[hash].js' : 'assets/[name]-[hash].js'),
+        // Packs can import each other: without this, one may run before the
+        // code it needs (Vue itself) is ready, and the page stays blank.
+        strictExecutionOrder: true,
         codeSplitting: {
           groups: [{
             // Modules several screens share, mostly icons and small UI parts,

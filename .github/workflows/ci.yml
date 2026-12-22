@@ -144,8 +144,8 @@ jobs:
       - name: Build root-worker
         run: cd apps/root-worker && CGO_ENABLED=0 go build -o root-worker .
 
-      - name: Smoke-test backend artifact
-        run: pnpm smoke:backend
+      - name: Smoke-test the built application
+        run: pnpm smoke:backend && pnpm smoke:dashboard
 
   # The arm64 archive (Raspberry Pi 4 and 5 with a 64-bit OS), built and
   # checked on an arm64 runner: the tests, then the archive's worker and
