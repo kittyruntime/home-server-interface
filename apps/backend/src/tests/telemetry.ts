@@ -113,3 +113,29 @@ async function testTelemetryUsage() {
   assert.deepEqual([down.reliability.last_update, down.reliability.worker_restarts, down.environment.virtualization], [null, null, null])
 }
 await testTelemetryUsage()
+
+// The identifier is made once: it survives restarts and concurrent first reads,
+// and a damaged file does not silence the server for good.
+{
+  const { mkdtemp, readFile, readdir, rm, writeFile } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { getInstallationId } = await import('../services/telemetry')
+  const dir = await mkdtemp(join(tmpdir(), 'hsi-telemetry-id-'))
+  const file = join(dir, 'telemetry-installation-id')
+  try {
+    const ids = await Promise.all(Array.from({ length: 8 }, () => getInstallationId(dir)))
+    assert.equal(new Set(ids).size, 1, 'first reads made together agree')
+    assert.equal(await getInstallationId(dir), ids[0])
+    for (const damaged of ['', '\n', 'not-an-id']) {
+      await writeFile(file, damaged)
+      const id = await getInstallationId(dir)
+      assert.match(id, /^[0-9a-f-]{36}$/)
+      assert.equal((await readFile(file, 'utf8')).trim(), id)
+      assert.equal(await getInstallationId(dir), id)
+    }
+    assert.deepEqual(await readdir(dir), ['telemetry-installation-id'], 'nothing left behind')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}

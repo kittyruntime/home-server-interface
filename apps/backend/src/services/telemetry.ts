@@ -61,19 +61,29 @@ async function readText(filename: string) {
 export async function getInstallationId(dir = DATA_DIR): Promise<string> {
   const ID_FILE = path.join(dir, 'telemetry-installation-id')
   await fs.mkdir(dir, { recursive: true, mode: 0o700 })
+  let unreadable = false
   try {
     const id = (await readText(ID_FILE)).trim()
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return id
+    unreadable = true
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
   }
+  // Written aside, then linked in place: whoever comes first wins, and a power
+  // cut never leaves half an identifier. An unreadable one is replaced: the
+  // service refuses it, and this server would never be counted again.
   const id = randomUUID()
+  const tmp = `${ID_FILE}.${id}`
+  await fs.writeFile(tmp, `${id}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
   try {
-    await fs.writeFile(ID_FILE, `${id}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+    if (unreadable) await fs.rm(ID_FILE, { force: true })
+    await fs.link(tmp, ID_FILE)
     return id
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') return (await readText(ID_FILE)).trim()
     throw error
+  } finally {
+    await fs.rm(tmp, { force: true })
   }
 }
 

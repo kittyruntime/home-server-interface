@@ -110,6 +110,19 @@ expect_preferences() {
   log "Preferences intact"
 }
 
+# The anonymous telemetry identifier: a new one at each update would count the
+# same server several times.
+telemetry_id() {
+  api_query telemetry.status | python3 -c 'import json,sys; print(json.load(sys.stdin)["payload"]["installation_id"])'
+}
+
+expect_telemetry_id() {
+  local now
+  now=$(telemetry_id) || fail "could not read the telemetry identifier"
+  [[ -n "$now" && "$now" == "$1" ]] || fail "the telemetry identifier changed: $1, then $now"
+  log "Telemetry identifier unchanged"
+}
+
 # A release whose server exits at once: the installer must roll back by itself.
 broken_update() {
   local bad="v99.0.0" dir="$VM_DIR/broken"
@@ -1686,14 +1699,15 @@ case "$scenario" in
     expect_running "$published"
     add_data
     seed_preferences
+    installation=$(telemetry_id) || fail "could not read the telemetry identifier"
     install_build
-    expect_running "$version"; expect_ledger; expect_data; expect_preferences
+    expect_running "$version"; expect_ledger; expect_data; expect_preferences; expect_telemetry_id "$installation"
     api user.updatePreferences '{"appearance":{"theme":"dracula","accent":"red","radius":0,"density":"roomy"}}' >/dev/null
     log "Rolling back to $published"
     vm_ssh "echo $published | hsi-worker update rollback" > "$VM_DIR/rollback.log" 2>&1 || { tail -30 "$VM_DIR/rollback.log"; fail "rollback failed"; }
-    expect_running "$published"; expect_data; expect_preferences
+    expect_running "$published"; expect_data; expect_preferences; expect_telemetry_id "$installation"
     install_build
-    expect_running "$version"; expect_ledger; expect_data; expect_preferences
+    expect_running "$version"; expect_ledger; expect_data; expect_preferences; expect_telemetry_id "$installation"
     ;;
   storage)
     # Samba is optional for the installer; the volume's share needs it.
