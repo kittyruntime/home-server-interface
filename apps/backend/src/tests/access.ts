@@ -61,8 +61,12 @@ const context = (prisma: object, isAdmin = true) => ({ audit: {}, user: { userId
   assert.deepEqual(await resetPassword(db, 'lea', 'temporary-1', true, async () => true), { network: true })
   assert.ok(await bcrypt.compare('temporary-1', row.password) && row.mustChangePassword)
   assert.deepEqual(gone, ['walls', 'push'])
+  assert.ok(await authenticateSession(`Bearer ${signToken('lea', false, false, [], true)}`, async () => row), 'one opened afterwards holds')
+  // Set by hand: the reset takes long enough to end in another second.
+  const opened = JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString()).iat * 1000
+  row.sessionsSince = new Date(opened + 999)
   assert.ok(await session(), 'a session opened in that same second holds')
-  row.sessionsSince = new Date(Date.now() + 2_000)
+  row.sessionsSince = new Date(opened + 1000)
   assert.equal(await session(), null, 'an older one is over')
 
   row.sambaEnabled = false
