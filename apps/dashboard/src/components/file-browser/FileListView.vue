@@ -8,10 +8,9 @@ import { endFileDrag, useFolderDrop, type DropAction } from '../../lib/file-drag
 import { extensionOf, type Column, type SortField } from '../../lib/file-sort'
 import FileThumb from './FileThumb.vue'
 import FileTypeIcon from './FileTypeIcon.vue'
-import { Button } from '@/components/ui/button'
 import SortableHeader from '../ui/SortableHeader.vue'
 import { Input } from '@/components/ui/input'
-import { EyeIcon, FileTextIcon, PencilIcon } from '@lucide/vue'
+import { FileTextIcon } from '@lucide/vue'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Checkbox } from '@/components/ui/checkbox'
 import { formatDay } from '../../lib/format-date'
@@ -50,12 +49,11 @@ const emit = defineEmits<{
   'update:renameValue': [value: string]
   'selectAll': []
   'clearSelection': []
-  'openFile': [entry: Entry]
   'setSort': [field: SortField]
 }>()
 
 // A double click on the row opens; a click on the name of the item already
-// selected alone renames it after a pause (a touch tap opens, the pencil renames).
+// selected alone renames it after a pause (a touch tap opens).
 // One layout rendered (phone cards or the table), and only the items near the
 // screen: a folder of thousands of files stays responsive.
 const narrow = useNarrow()
@@ -158,15 +156,6 @@ function fileExt(name: string): string {
         </div>
       </div>
       <LoadingSpinner v-if="pendingPaths?.includes(entry.path)" class="text-sm shrink-0 text-base-content/70" />
-      <Button
-        v-else-if="renamingPath !== entry.path"
-        variant="ghost" size="icon-sm"
-        class="touch-target shrink-0 text-base-content/70"
-        :aria-label="`${$t('ui.files.FileBrowserPanel.rename')} ${entry.name}`"
-        @click.stop="emit('startRename', entry)"
-      >
-        <PencilIcon class="size-4" aria-hidden="true" />
-      </Button>
     </article>
     <div v-if="range.padBottom" :style="{ height: `${range.padBottom}px` }" aria-hidden="true" />
   </div>
@@ -305,28 +294,6 @@ function fileExt(name: string): string {
                            : 'text-base-content/80 hover:text-base-content']">
                 {{ entry.name }}
               </span>
-              <span v-if="entry.type === 'file' && fileExt(entry.name)" class="text-base-content/70 text-2xs font-mono shrink-0">
-                {{ fileExt(entry.name) }}
-              </span>
-              <Button
-                v-if="entry.type === 'file'"
-                variant="ghost" size="icon-xs"
-                @click.stop="emit('openFile', entry)"
-                :tooltip="$t('ui.files.FileListView.preview')"
-                :aria-label="`${$t('ui.files.FileListView.preview')} ${entry.name}`"
-                class="shrink-0 text-base-content/70 opacity-0 hover:text-primary focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
-              >
-                <EyeIcon class="size-4" aria-hidden="true" />
-              </Button>
-              <!-- A touch screen has no double click to rename -->
-              <Button
-                variant="ghost" size="icon-xs"
-                @click.stop="emit('startRename', entry)"
-                :aria-label="`${$t('ui.files.FileBrowserPanel.rename')} ${entry.name}`"
-                class="hidden pointer-coarse:inline-flex shrink-0 text-base-content/70"
-              >
-                <PencilIcon class="size-4" aria-hidden="true" />
-              </Button>
             </template>
           </div>
         </TableCell>

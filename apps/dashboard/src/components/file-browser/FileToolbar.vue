@@ -4,13 +4,14 @@ import { Separator } from '@/components/ui/separator'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import Tip from '../ui/Tip.vue'
 import { Button } from '@/components/ui/button'
-import { ArrowLeftIcon, BookmarkIcon, EyeIcon, ChevronDownIcon, ClipboardPasteIcon, CopyIcon, DownloadIcon, FileTextIcon, FolderPlusIcon, ImagesIcon, KeyRoundIcon, LayoutGridIcon, ListIcon, MenuIcon, PencilIcon, PlusIcon, RefreshCwIcon, ScissorsIcon, SearchIcon, Share2Icon, Trash2Icon, UploadIcon, XIcon } from '@lucide/vue'
-import { computed, inject, ref, nextTick, watch } from 'vue'
+import { ArrowLeftIcon, BookmarkIcon, ChevronDownIcon, ClipboardPasteIcon, CopyIcon, DownloadIcon, EllipsisIcon, FileTextIcon, FolderPlusIcon, MenuIcon, PencilIcon, PlusIcon, RefreshCwIcon, ScissorsIcon, SearchIcon, Share2Icon, Trash2Icon, UploadIcon, XIcon } from '@lucide/vue'
+import { inject, ref, nextTick, watch } from 'vue'
 import { Input } from '@/components/ui/input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import SortMenu from './SortMenu.vue'
-import { VIEWS, type FileView } from '../../lib/folder-view'
+import TypeFilter from './TypeFilter.vue'
+import ViewMenu from './ViewMenu.vue'
+import type { FileView } from '../../lib/folder-view'
+import type { Category } from '../../lib/file-category'
 import CopyPath from './CopyPath.vue'
 import { useFolderDrop, type DropAction } from '../../lib/file-drag'
 import { movesWindow, windowChromeKey } from '../../lib/window-chrome'
@@ -43,12 +44,10 @@ const props = defineProps<{
   clipboard: { paths: readonly string[]; mode: 'copy' | 'cut' } | null
   viewMode: FileView
   sidebarOpen: boolean
-  /** Files here have owners and modes (not on a FAT, exFAT or NTFS drive). */
-  permissions?: boolean
+  /** The files the type filter chooses among; none while it does not apply. */
+  filterable?: Entry[]
+  category: Category | null
 }>()
-
-// A file is shown (its preview), a folder is opened.
-const openLabel = computed(() => props.selectedEntries[0]?.type === 'file' ? t('ui.files.FileBrowserPanel.view') : t('ui.files.FileBrowserPanel.open'))
 
 const emit = defineEmits<{
   'goUp': []
@@ -57,9 +56,7 @@ const emit = defineEmits<{
   'copy': []
   'cut': []
   'startRename': [entry: Entry]
-  'open': [entry: Entry]
   'download': []
-  'openPermissions': []
   'share': []
   'delete': []
   'createFolder': []
@@ -68,6 +65,7 @@ const emit = defineEmits<{
   'paste': []
   'refresh': []
   'update:viewMode': [mode: FileView]
+  'update:category': [category: Category | null]
   'toggleSidebar': []
   'openDisplaySettings': []
   'toggleBookmark': []
@@ -153,17 +151,14 @@ async function openSearch() {
 
         <!-- Selection actions -->
         <template v-if="selectedCount > 0">
-          <span class="text-xs tabular-nums text-base-content/70 select-none pl-1 pr-0.5">{{ t('media.selected', { n: selectedCount }) }}</span>
+          <span class="text-xs tabular-nums text-base-content/70 select-none pl-1 pr-0.5">{{ selectedCount }}<span class="@max-xl:sr-only">{{ ` ${t('media.selected', selectedCount)}` }}</span></span>
           <Button variant="ghost" size="icon-xs" @click="emit('clearSelection')" :tooltip="t('ui.files.FileToolbar.clearSelection')" :aria-label="t('ui.files.FileToolbar.clearSelection')"
             class="text-base-content/70 hover:text-base-content/80">
             <XIcon class="w-3.5 h-3.5" aria-hidden="true" />
           </Button>
           <Separator orientation="vertical" class="data-[orientation=vertical]:h-3.5 mx-0.5 shrink-0" />
 
-          <!-- In the order of the context menu: get it, move it, change it, remove it, then its details. -->
-          <Button variant="ghost" size="icon-sm" v-if="selectedCount === 1" @click="emit('open', selectedEntries[0]!)" :tooltip="`${openLabel} (Enter)`" :aria-label="openLabel" aria-keyshortcuts="Enter" class="text-base-content/70">
-            <EyeIcon class="w-4 h-4" aria-hidden="true" />
-          </Button>
+          <!-- The everyday actions, in the order of the context menu, which has them all. -->
           <Button variant="ghost" size="icon-sm" v-if="selectedCount === 1 && selectedEntries[0]?.type === 'file'" @click="emit('download')" :tooltip="t('ui.files.FileToolbar.download')" :aria-label="t('ui.files.FileToolbar.downloadSelection')" class="text-base-content/70">
             <DownloadIcon class="w-4 h-4" aria-hidden="true" />
           </Button>
@@ -184,14 +179,11 @@ async function openSearch() {
           <Button variant="ghost" size="icon-sm" @click="emit('delete')" :tooltip="`${toTrash ? t('files.trash.moveToTrash') : t('ui.files.FileToolbar.delete')} (Del)`" :aria-label="toTrash ? t('files.trash.moveToTrash') : t('ui.files.FileToolbar.deleteSelection')" aria-keyshortcuts="Delete" class="text-base-content/70 hover:text-error hover:bg-error/10">
             <Trash2Icon class="w-4 h-4" aria-hidden="true" />
           </Button>
-          <Button variant="ghost" size="icon-sm" v-if="selectedCount === 1 && permissions !== false" @click="emit('openPermissions')" :tooltip="t('ui.files.FileToolbar.permissions')" :aria-label="t('ui.files.FileToolbar.editPermissions')" class="text-base-content/70">
-            <KeyRoundIcon class="w-4 h-4" aria-hidden="true" />
-          </Button>
-          <Separator orientation="vertical" class="data-[orientation=vertical]:h-3.5 mx-0.5 shrink-0" />
+          <Separator orientation="vertical" class="hidden data-[orientation=vertical]:h-3.5 mx-0.5 shrink-0 @xl:block" />
         </template>
 
-        <!-- New (folder / file) -->
-        <DropdownMenu v-if="currentPath">
+        <!-- New (folder / file). Adding steps aside while a selection is acted on. -->
+        <DropdownMenu v-if="currentPath && !selectedCount">
           <DropdownMenuTrigger as-child>
             <Button variant="ghost" size="sm" :aria-label="t('ui.files.FileToolbar.createNewFolderOrFile')" class="gap-1 px-2 text-xs text-base-content/70 data-[state=open]:bg-base-200 data-[state=open]:text-base-content">
               <PlusIcon aria-hidden="true" />
@@ -212,7 +204,7 @@ async function openSearch() {
         </DropdownMenu>
 
         <!-- Upload -->
-        <Button variant="ghost" size="sm" v-if="currentPath" @click="emit('uploadClick')" :tooltip="t('ui.files.FileToolbar.uploadFiles')" :aria-label="t('ui.files.FileToolbar.uploadFiles')"
+        <Button variant="ghost" size="sm" v-if="currentPath && !selectedCount" @click="emit('uploadClick')" :tooltip="t('ui.files.FileToolbar.uploadFiles')" :aria-label="t('ui.files.FileToolbar.uploadFiles')"
           class="gap-1 px-2 text-xs text-base-content/70">
           <UploadIcon aria-hidden="true" />
           <span class="hidden @xl:inline">{{ t('ui.files.FileToolbar.upload') }}</span>
@@ -225,54 +217,19 @@ async function openSearch() {
                      ? 'bg-warning/15 text-warning hover:bg-warning/25 hover:text-warning'
                      : 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary']">
           <ClipboardPasteIcon aria-hidden="true" />
-          <span class="hidden @xl:inline">{{ t('uip.files.FileToolbar.paste', { p0: clipboard.mode === 'cut' ? '(move)' : '', p1: clipboard.paths.length > 1 ? clipboard.paths.length + ' items' : '' }) }}</span>
+          <span class="hidden @xl:inline">{{ t('ui.files.FileToolbar.paste') }}{{ clipboard.paths.length > 1 ? ` (${clipboard.paths.length})` : '' }}</span>
         </Button>
 
-        <!-- Divider -->
-        <Separator v-if="currentPath" orientation="vertical" class="hidden @xl:block data-[orientation=vertical]:h-4 mx-1" />
+        <TypeFilter v-if="filterable && (!selectedCount || category)" :model-value="category" :entries="filterable" @update:model-value="v => emit('update:category', v)" />
 
-        <!-- Refresh: on a phone it stays in the long-press menu, so the actions fit on one row. -->
-        <Button variant="ghost" size="icon-sm" v-if="currentPath" @click="emit('refresh')" :tooltip="t('ui.files.FileToolbar.refresh')" :aria-label="t('ui.files.FileToolbar.refreshFolder')"
-          class="hidden @xl:inline-flex text-base-content/70 hover:text-base-content">
-          <RefreshCwIcon class="w-4 h-4" aria-hidden="true" />
-        </Button>
-
-        <!-- Bookmark the current folder (#199). On a phone it is in the folder's own
-             menu only, so the actions fit on one row. -->
-        <Button v-if="currentPath" variant="ghost" size="sm"
-          :tooltip="bookmarked ? t('files.bookmarks.remove') : t('files.bookmarks.add')"
-          :aria-label="bookmarked ? t('files.bookmarks.remove') : t('files.bookmarks.add')"
-          :aria-pressed="bookmarked"
-          :class="['hidden @md:inline-flex px-2', bookmarked ? 'text-primary' : 'text-base-content/70']"
-          @click="emit('toggleBookmark')">
-          <BookmarkIcon :class="bookmarked ? 'fill-current' : ''" aria-hidden="true" />
-        </Button>
-
-        <!-- Sort and hidden files (#196) -->
-        <SortMenu :view="viewMode" @open-display-settings="emit('openDisplaySettings')" />
-
-        <!-- View toggle -->
-        <ToggleGroup
-          type="single" variant="tabs" size="sm"
-          :model-value="viewMode"
-          :aria-label="t('ui.files.FileToolbar.viewMode')"
-          @update:model-value="v => { if (VIEWS.includes(v as FileView)) emit('update:viewMode', v as FileView) }"
-        >
-          <Tip :text="t('ui.files.FileToolbar.listView')"><ToggleGroupItem value="list" class="h-6" :aria-label="t('ui.files.FileToolbar.listView')">
-            <ListIcon class="size-4" aria-hidden="true" />
-          </ToggleGroupItem></Tip>
-          <Tip :text="t('ui.files.FileToolbar.gridView')"><ToggleGroupItem value="grid" class="h-6" :aria-label="t('ui.files.FileToolbar.gridView')">
-            <LayoutGridIcon class="size-4" aria-hidden="true" />
-          </ToggleGroupItem></Tip>
-          <Tip :text="t('media.galleryView')"><ToggleGroupItem value="gallery" class="h-6" :aria-label="t('media.galleryView')">
-            <ImagesIcon class="size-4" aria-hidden="true" />
-          </ToggleGroupItem></Tip>
-        </ToggleGroup>
+        <!-- View, order and hidden files (#196) -->
+        <!-- On a narrow bar a selection has the whole row. -->
+        <ViewMenu :class="selectedCount && 'hidden @xl:inline-flex'" :view="viewMode" @update:view="v => emit('update:viewMode', v)" @open-display-settings="emit('openDisplaySettings')" />
 
         <!-- Search: collapsed to an icon until opened, so it doesn't permanently
            claim ~150px from the breadcrumb (tight in a narrow desktop-mode
            window, tighter still on a phone). -->
-        <div v-if="currentPath" class="flex items-center @xl:ml-1 @xl:border-l @xl:border-base-300 @xl:pl-2">
+        <div v-if="currentPath" :class="['items-center', selectedCount && !searchOpen ? 'hidden @xl:flex' : 'flex']">
           <Button variant="ghost" size="icon-sm" v-if="!searchOpen" @click="openSearch" :tooltip="t('ui.files.FileToolbar.search')" :aria-label="t('ui.files.FileToolbar.searchThisFolder')"
             class="text-base-content/70 hover:text-base-content">
             <SearchIcon class="w-4 h-4" aria-hidden="true" />
@@ -294,6 +251,27 @@ async function openSearch() {
             </Button>
           </div>
         </div>
+
+        <!-- What the folder itself offers, used less often -->
+        <DropdownMenu v-if="currentPath && !selectedCount">
+          <Tip :text="t('files.moreActions')">
+            <DropdownMenuTrigger as-child>
+              <Button variant="ghost" size="icon-sm" :aria-label="t('files.moreActions')" class="text-base-content/70 data-[state=open]:bg-base-200 data-[state=open]:text-base-content">
+                <EllipsisIcon class="size-4" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+          </Tip>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem @select="emit('toggleBookmark')">
+              <BookmarkIcon :class="bookmarked ? 'fill-current' : ''" aria-hidden="true" />
+              {{ bookmarked ? t('files.bookmarks.remove') : t('files.bookmarks.add') }}
+            </DropdownMenuItem>
+            <DropdownMenuItem @select="emit('refresh')">
+              <RefreshCwIcon aria-hidden="true" />
+              {{ t('ui.files.FileToolbar.refresh') }}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <div v-if="chrome" :ref="el => { chrome!.controls.value = el as HTMLElement | null }"
         class="flex shrink-0 items-center border-l border-base-300 pl-1.5" />

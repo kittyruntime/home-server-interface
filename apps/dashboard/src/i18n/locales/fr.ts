@@ -1304,8 +1304,7 @@ export default {
       skip: 'Ignorer',
     },
     status: {
-      items: '{count} élément(s)',
-      selected: '{count} sélectionné(s)',
+      items: 'Aucun élément | 1 élément | {n} éléments',
       free: '{free} libres sur {total}',
       quota: 'Votre quota : {used} sur {limit}',
       quotaHint: 'Le maximum que votre compte peut utiliser sur ce volume, fixé par un administrateur.',
@@ -1409,8 +1408,8 @@ export default {
       failed: 'Impossible de copier le chemin',
       menu: 'Copier le chemin',
     },
+    moreActions: 'Autres actions',
     sort: {
-      menu: 'Tri et affichage',
       title: 'Trier',
       az: 'A-Z',
       za: 'Z-A',

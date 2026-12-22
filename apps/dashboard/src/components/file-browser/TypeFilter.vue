@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { ListFilterIcon } from '@lucide/vue'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Button } from '@/components/ui/button'
+import Tip from '../ui/Tip.vue'
 import { CATEGORIES, categoryOf, type Category } from '../../lib/file-category'
 
 // Narrows a mixed folder to one family of files. Out of the way where there is
@@ -20,12 +24,22 @@ const useful = computed(() => props.modelValue !== null || (media.value && count
 </script>
 
 <template>
-  <div v-if="useful" role="group" :aria-label="t('media.filter')" class="flex gap-1.5 overflow-x-auto border-b border-base-300 bg-base-100 px-3 py-2 [scrollbar-width:none]" @click.stop>
-    <button
-      v-for="c in [{ category: null, count: files }, ...counts]" :key="c.category ?? 'all'" type="button" :aria-pressed="modelValue === c.category"
-      :class="['shrink-0 rounded-full border px-3 py-1 text-xs outline-none transition-colors focus-visible:ring-3 focus-visible:ring-base-content/30 pointer-coarse:py-2',
-               modelValue === c.category ? 'border-base-content/40 bg-base-content/15 font-medium text-base-content' : 'border-base-300 text-base-content/70 hover:border-base-content/40 hover:text-base-content']"
-      @click="emit('update:modelValue', modelValue === c.category ? null : c.category)"
-    >{{ t(`media.category.${c.category ?? 'all'}`) }} <span class="ml-0.5 tabular-nums opacity-70">{{ c.count }}</span></button>
-  </div>
+  <DropdownMenu v-if="useful">
+    <Tip :text="t('media.filter')">
+      <DropdownMenuTrigger as-child>
+        <Button variant="ghost" size="sm" :aria-label="`${t('media.filter')} : ${t(`media.category.${modelValue ?? 'all'}`)}`"
+          :class="['gap-1 px-2 text-xs data-[state=open]:bg-base-200', modelValue ? 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary' : 'text-base-content/70 data-[state=open]:text-base-content']">
+          <ListFilterIcon aria-hidden="true" />
+          <span v-if="modelValue">{{ t(`media.category.${modelValue}`) }}</span>
+        </Button>
+      </DropdownMenuTrigger>
+    </Tip>
+    <DropdownMenuContent align="end" class="min-w-44">
+      <DropdownMenuRadioGroup :model-value="modelValue ?? 'all'" @update:model-value="v => emit('update:modelValue', v === 'all' ? null : v as Category)">
+        <DropdownMenuRadioItem v-for="c in [{ category: 'all', count: files }, ...counts]" :key="c.category" :value="c.category">
+          {{ t(`media.category.${c.category}`) }}<DropdownMenuShortcut>{{ c.count }}</DropdownMenuShortcut>
+        </DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup>
+    </DropdownMenuContent>
+  </DropdownMenu>
 </template>

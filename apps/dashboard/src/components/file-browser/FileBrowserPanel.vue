@@ -36,7 +36,6 @@ import FileListView from './FileListView.vue'
 import FileGridView from './FileGridView.vue'
 import FileGalleryView from './FileGalleryView.vue'
 import FileThumb from './FileThumb.vue'
-import TypeFilter from './TypeFilter.vue'
 import { categoryOf, isViewable, type Category } from '../../lib/file-category'
 import { chooseView, suggestedView, viewOf, type FileView } from '../../lib/folder-view'
 import FilePreviewModal from './preview/FilePreviewModal.vue'
@@ -322,6 +321,11 @@ function fileShortcut(e: KeyboardEvent): boolean {
 
 function onGlobalKeydown(e: KeyboardEvent) {
   if (!ownsKeys() || document.querySelector('[data-viewer]')) return
+  // Escape lets go of the selection, once no menu, tooltip or field wants it.
+  if (e.key === 'Escape' && !e.defaultPrevented && selected.value.size && !(e.target as HTMLElement | null)?.matches?.('input, textarea') && !document.querySelector('[role=menu]')) {
+    clearSelection()
+    return
+  }
   if (fileShortcut(e)) return
   // Ctrl+H shows or hides dotfiles, as in desktop file managers.
   if (e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'h' && !showShared.value) {
@@ -1104,11 +1108,10 @@ watch(pendingFolder, path => {
           @clear-selection="clearSelection"
           @copy="doCopy"
           @cut="doCut"
-          @open="openEntry"
+          v-model:category="category"
+          :filterable="currentPath && !isSearchMode && !loading ? sortedEntries : undefined"
           @start-rename="startRename"
           @download="downloadSelected"
-          :permissions="permissionsApply"
-          @open-permissions="openPermissions"
           @share="openShare"
           @delete="doDelete()"
           @create-folder="createFolder"
@@ -1125,8 +1128,6 @@ watch(pendingFolder, path => {
           @toggle-sidebar="sidebarOpen = !sidebarOpen"
           @search="handleSearch"
         />
-
-        <TypeFilter v-if="currentPath && !isSearchMode && !loading" v-model="category" :entries="sortedEntries" />
 
         <!-- Content area -->
         <ContextMenu @update:open="onMenuOpen">
@@ -1247,7 +1248,6 @@ watch(pendingFolder, path => {
                   @commit-rename="commitRename"
                   @cancel-rename="cancelRename"
                   @update:rename-value="renameValue = $event"
-                  @open-file="openFile"
                 />
 
                 <FileGalleryView
@@ -1304,7 +1304,6 @@ watch(pendingFolder, path => {
                   @update:rename-value="renameValue = $event"
                   @select-all="selectAll"
                   @clear-selection="clearSelection"
-                  @open-file="openFile"
                 />
               </template>
             </div>
@@ -1358,15 +1357,16 @@ watch(pendingFolder, path => {
               <ContextMenuItem @select="fileInput?.click()"><UploadIcon /> {{ t('ui.files.FileBrowserPanel.upload') }}</ContextMenuItem>
               <ContextMenuItem v-if="clipboard" :class="clipboard.mode === 'cut' ? 'text-warning' : 'text-primary'" @select="doPaste()">
                 <ClipboardPasteIcon class="text-current" />
-                {{ t('uip.files.FileBrowserPanel.paste', { p0: clipboard.mode === 'cut' ? '(move)' : '' }) }}<ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
+                {{ t('ui.files.FileToolbar.paste') }}<ContextMenuShortcut>Ctrl+V</ContextMenuShortcut>
               </ContextMenuItem>
               <ContextMenuItem v-if="versionsAvailable" @select="versionsOf = { path: currentPath!, kind: 'dir' }"><HistoryIcon /> {{ t('files.versions.folderMenu') }}</ContextMenuItem>
               <ContextMenuSeparator />
+              <ContextMenuItem v-if="!selected.size" @select="toggleBookmarkAt(currentPath!)"><BookmarkIcon /> {{ currentBookmarked ? t('files.bookmarks.remove') : t('files.bookmarks.add') }}</ContextMenuItem>
               <ContextMenuItem @select="refresh()"><RefreshCwIcon /> {{ t('ui.files.FileBrowserPanel.refresh') }}</ContextMenuItem>
             </template>
           </ContextMenuContent>
         </ContextMenu>
-        <FolderStatusBar :path="currentPath" :items="displayEntries.length" :selected="selected.size" @fs-type="v => folderFsType = v" />
+        <FolderStatusBar :path="currentPath" :items="displayEntries.length" @fs-type="v => folderFsType = v" />
       </template>
 
     </div>

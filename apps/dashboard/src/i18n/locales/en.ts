@@ -1303,8 +1303,7 @@ export default {
       skip: 'Skip',
     },
     status: {
-      items: '{count} item(s)',
-      selected: '{count} selected',
+      items: 'No items | 1 item | {n} items',
       free: '{free} free of {total}',
       quota: 'Your quota: {used} of {limit}',
       quotaHint: 'The most your account may use on this volume, set by an administrator.',
@@ -1408,8 +1407,8 @@ export default {
       failed: 'Could not copy the path',
       menu: 'Copy path',
     },
+    moreActions: 'More actions',
     sort: {
-      menu: 'Sort and display',
       title: 'Sort',
       az: 'A-Z',
       za: 'Z-A',

@@ -21,7 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A full-screen viewer for photos, videos and music: arrows or swipe to go on,
   zoom, slideshow, details, download, share and delete. Subtitles next to a
   video (`.srt`, `.vtt`) are offered.
-- Files can show only photos, videos, music, documents or archives.
+- Files can show only photos, videos, music, documents or archives, from the
+  filter button of a folder that mixes them.
 - Groups and places can be renamed, and a new user can join groups right away.
 
 ### Changed
@@ -29,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings > Users, Places and Groups: each opens a page where everything is
   set, access included. Only those who have an access are listed, and an access
   that comes from a group says which one. Groups are set from a user's page too.
+- The toolbar of Files is lighter: one View menu for the view, the order and
+  hidden files, and the actions on a selection take the place of New and Upload.
+  Bookmark and Refresh are in its "More actions" menu, Permissions in the
+  right-click menu. Rows no longer carry an eye, a pencil and an extension.
+- Escape clears the selection in Files.
 - An uploaded file keeps its original date instead of the date of the upload.
 - Writing, deleting or sharing now brings reading along, since nothing works
   without it.

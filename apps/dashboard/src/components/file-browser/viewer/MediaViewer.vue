@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, InfoIcon, MaximizeIcon, MinusIcon, PauseIcon, PlayIcon, PlusIcon, Share2Icon, Trash2Icon, XIcon } from '@lucide/vue'
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, InfoIcon, PauseIcon, PlayIcon, Share2Icon, Trash2Icon, XIcon, ZoomInIcon, ZoomOutIcon } from '@lucide/vue'
 import ViewerImage from './ViewerImage.vue'
 import ViewerInfo from './ViewerInfo.vue'
 import ViewerPlayer from './ViewerPlayer.vue'
@@ -167,12 +167,8 @@ onBeforeUnmount(() => {
             <p class="truncate text-sm font-medium">{{ current.name }}</p>
             <p class="text-xs text-white/70 tabular-nums" aria-live="polite">{{ t('media.position', { n: index + 1, total: items.length }) }}</p>
           </div>
-          <template v-if="image">
-            <ViewerButton class="max-sm:hidden" :label="t('media.zoomOut')" keys="-" :disabled="!zoomed" @click="picture?.zoomBy(1 / 1.4)"><MinusIcon /></ViewerButton>
-            <ViewerButton class="max-sm:hidden" :label="t('media.zoomIn')" keys="+" @click="picture?.zoomBy(1.4)"><PlusIcon /></ViewerButton>
-          </template>
+          <ViewerButton v-if="image" class="max-sm:hidden" :label="zoomed ? t('media.zoomOut') : t('media.zoomIn')" :keys="zoomed ? '0' : '+'" @click="zoomed ? picture?.fit() : picture?.zoomBy(2.5)"><ZoomOutIcon v-if="zoomed" /><ZoomInIcon v-else /></ViewerButton>
           <ViewerButton v-if="image && photos > 1" :label="playing ? t('media.stopSlides') : t('media.slides')" :pressed="playing" @click="playing = !playing"><PauseIcon v-if="playing" /><PlayIcon v-else /></ViewerButton>
-          <ViewerButton class="max-sm:hidden" :label="t('media.fullscreen')" keys="F" @click="fullscreen"><MaximizeIcon /></ViewerButton>
           <ViewerButton :label="t('media.details')" keys="I" :pressed="info" @click="info = !info"><InfoIcon /></ViewerButton>
           <ViewerButton :label="t('media.download')" @click="emit('download', current)"><DownloadIcon /></ViewerButton>
           <ViewerButton class="max-sm:hidden" :label="t('media.share')" @click="emit('share', current)"><Share2Icon /></ViewerButton>

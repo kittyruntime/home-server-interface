@@ -8,9 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import FileThumb from './FileThumb.vue'
 import FileTypeIcon from './FileTypeIcon.vue'
 import { categoryOf } from '../../lib/file-category'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { EyeIcon, PencilIcon } from '@lucide/vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import type { Transfer } from '../../lib/uploads'
 
@@ -43,11 +41,10 @@ const emit = defineEmits<{
   'commitRename': []
   'cancelRename': []
   'update:renameValue': [value: string]
-  'openFile': [entry: Entry]
 }>()
 
 // A double click on the row opens; a click on the name of the item already
-// selected alone renames it after a pause (a touch tap opens, the pencil renames).
+// selected alone renames it after a pause (a touch tap opens).
 // Only the items near the screen: a folder of thousands of files stays responsive.
 const gridRoot = ref<HTMLElement | null>(null)
 const GRID_GAP = 4 // gap-1
@@ -167,30 +164,9 @@ const folderDrop = useFolderDrop((dir, paths, action) => emit('dropInto', dir, p
         @click.stop.prevent="emit('selectEntry', entry, $event)"
       />
 
-      <!-- Rename: a touch screen has no double click on the name -->
-      <Button
-        v-if="renamingPath !== entry.path"
-        variant="ghost" size="icon-xs"
-        :aria-label="`${$t('ui.files.FileBrowserPanel.rename')} ${entry.name}`"
-        class="absolute top-1 right-1 z-1 hidden bg-base-100/80 pointer-coarse:inline-flex text-base-content/70"
-        @click.stop="emit('startRename', entry)"
-      >
-        <PencilIcon class="size-3.5" aria-hidden="true" />
-      </Button>
-
       <!-- Picture, or icon -->
       <div :class="['relative w-full shrink-0', card.picture]">
         <FileThumb :file="entry" :size="tileSize === 'l' ? 512 : 256" :fit="categoryOf(entry.name) === 'video' ? 'cover' : 'contain'" :icon="card.icon" :badge="tileSize !== 's'" class="size-full rounded-field" />
-        <Button
-          v-if="entry.type === 'file'"
-          variant="ghost" size="icon-xs"
-          @click.stop="emit('openFile', entry)"
-          :tooltip="$t('ui.files.FileGridView.preview')"
-          :aria-label="`${$t('ui.files.FileGridView.preview')} ${entry.name}`"
-          class="absolute top-0 right-0 bg-base-100/80 text-base-content/70 opacity-0 hover:text-primary focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:hidden"
-        >
-          <EyeIcon class="size-4" aria-hidden="true" />
-        </Button>
       </div>
 
       <!-- Name / Rename -->

@@ -15,19 +15,20 @@ A full file manager in the browser.
 The sidebar lists the Places you can open, your **bookmarks**, your **Shared
 links** and the **Trash**. The path above the files can be copied with a click.
 
-- **List, grid or gallery**: switch the view from the toolbar. The gallery shows
-  photos and videos by month. A folder mostly made of photos or videos opens in
-  the view that suits it; a view you pick in a folder is remembered for that
-  folder. **Sort and display**
-  sorts by name (A-Z or Z-A), last or first modified, size or type, picks the
-  columns of the list view (size, modified, type), the default view, and shows
-  or hides hidden files (those whose name starts with a dot). These choices are
-  kept on your account, so they follow you to another browser.
-- **Types**: in a folder that mixes them, show only photos, videos, music,
-  documents or archives.
+- **View**: one menu in the toolbar picks the list, the grid or the gallery,
+  the order (name, last or first modified, size, type), the size of the
+  pictures, and whether hidden files (those whose name starts with a dot) show.
+  The gallery shows photos and videos by month. A folder mostly made of photos
+  or videos opens in the view that suits it; a view you pick in such a folder is
+  remembered for it. The columns of the list and the default view are in the
+  Settings of Files. These choices are kept on your account, so they follow you
+  to another browser.
+- **File type**: in a folder that mixes them, the filter button shows only
+  photos, videos, music, documents or archives.
 - **Filter and search**: **Filter by name** narrows the open folder; **Search**
   looks for a name in the folder and every folder under it.
-- **Bookmarks**: add a folder from its menu, or drop it on the Bookmarks list.
+- **Bookmarks**: add the open folder from **More actions** in the toolbar, any
+  folder from its menu, or drop it on the Bookmarks list.
   Bookmarks can be renamed and reordered. One that points to a folder that is
   gone, or that you can no longer open, says so.
 - **Status line**: the number of items, the selection, and the free space on
@@ -35,8 +36,8 @@ links** and the **Trash**. The path above the files can be copied with a click.
 
 ## Working with files
 
-- **Select** with a click, Shift or Ctrl, or **Select all**. The toolbar and
-  the right-click menu act on the selection: open, view, rename, download, copy,
+- **Select** with a click, Shift or Ctrl, or **Select all**. The toolbar has
+  the everyday actions on the selection, the right-click menu has them all: open, view, rename, download, copy,
   cut, paste, share, permissions, properties, compress, extract and delete.
 - **Drag and drop**: drop files from your computer to upload them. Drop items
   on a folder to move them there; hold Ctrl or Alt to copy instead. A move can
@@ -60,6 +61,7 @@ links** and the **Trash**. The path above the files can be copied with a click.
 | Backspace | Go to the parent folder |
 | Delete | Delete the selection |
 | F2 | Rename the selected item |
+| Escape | Clear the selection |
 | Ctrl+A | Select everything in the folder |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut and paste |
 | Ctrl+F | Filter the folder by name |

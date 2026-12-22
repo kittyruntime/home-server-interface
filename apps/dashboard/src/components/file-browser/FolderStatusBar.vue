@@ -7,7 +7,7 @@ import { formatBytes } from '../../lib/file-details'
 // Below the listing (#201): how many items, and how much room is left on the
 // disk the current folder lives on; on a ZFS dataset where the account has
 // its own quota, that quota instead.
-const props = defineProps<{ path: string | null; items: number; selected: number }>()
+const props = defineProps<{ path: string | null; items: number }>()
 // The filesystem type of the folder, for the actions that depend on it.
 const emit = defineEmits<{ fsType: [type: string | undefined] }>()
 const { t } = useI18n()
@@ -39,7 +39,7 @@ const usedPct = computed(() => usage.value && usage.value.total > 0 ? (1 - usage
 <template>
   <div v-if="path" class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-base-300 bg-base-100 px-3 py-1.5 text-xs text-base-content/70" @click.stop>
     <span class="tabular-nums">
-      {{ t('files.status.items', { count: items }) }}<template v-if="selected"> · {{ t('files.status.selected', { count: selected }) }}</template>
+      {{ t('files.status.items', items) }}
     </span>
     <span v-if="quota" class="ml-auto flex items-center gap-2" :title="t('files.status.quotaHint')">
       <progress :class="['progress h-1.5 w-20', quota.used / quota.limit > 0.9 ? 'progress-error' : quota.used / quota.limit > 0.75 ? 'progress-warning' : 'progress-primary']" :value="Math.min(100, quota.used / quota.limit * 100)" max="100" :aria-label="t('files.status.quota', { used: formatBytes(quota.used), limit: formatBytes(quota.limit) })" />
