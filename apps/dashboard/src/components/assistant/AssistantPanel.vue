@@ -91,6 +91,9 @@ async function switchModel(model: string) {
     await loadStatus()
     modelKey.value++
     switchingModel.value = false
+    // The redraw drops the keyboard focus: give it back, unless it moved on.
+    await nextTick()
+    if (document.activeElement === document.body) document.getElementById('assistant-model-switch')?.focus()
   }
 }
 

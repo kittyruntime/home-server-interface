@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { XIcon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -20,6 +20,8 @@ const { t } = useI18n()
 const uid = useId()
 const draft = ref('')
 
+const root = ref<HTMLElement | null>(null)
+
 const options = computed(() => props.suggestions.filter(m => m !== props.exclude.trim() && !props.modelValue.includes(m)))
 
 function add() {
@@ -29,13 +31,19 @@ function add() {
   emit('update:modelValue', [...props.modelValue, m])
 }
 
-function remove(m: string) {
+// The button pressed goes away with its model: the keyboard moves on to the
+// next one, or to the input after the last.
+async function remove(m: string) {
+  const at = props.modelValue.indexOf(m)
   emit('update:modelValue', props.modelValue.filter(x => x !== m))
+  await nextTick()
+  const buttons = root.value?.querySelectorAll<HTMLElement>('li button') ?? []
+  ;(buttons[Math.min(at, buttons.length - 1)] ?? root.value?.querySelector<HTMLElement>('input'))?.focus()
 }
 </script>
 
 <template>
-  <div>
+  <div ref="root">
     <ul v-if="modelValue.length" class="mb-2 flex flex-wrap gap-1.5">
       <li v-for="m in modelValue" :key="m" class="inline-flex max-w-full items-center gap-1 rounded-md border border-base-300 bg-base-200/60 py-0.5 pl-2 pr-0.5">
         <span class="truncate font-mono text-xs text-base-content">{{ m }}</span>

@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url'
 import Fastify, { type FastifyServerFactory } from 'fastify'
 import cors from '@fastify/cors'
 import rateLimit from '@fastify/rate-limit'
-import fastifyStatic from '@fastify/static'
 import { fastifyTRPCPlugin } from '@trpc/server/adapters/fastify'
 
 import { healthRoutes } from './routes/health'
@@ -20,6 +19,7 @@ import { appRouter } from './trpc/routers/index'
 import { createContext } from './trpc/context'
 import { mcpRoutes } from './mcp/route'
 import { assistantRoutes } from './assistant/route'
+import { serveDashboard } from './services/dashboard-files'
 import { loggerOptions, setLogger } from './utils/log'
 export { connectNats, startEventSubscriber } from './nats'
 
@@ -140,17 +140,8 @@ export function buildApp(opts: BuildAppOptions = {}) {
     },
   })
 
-  // Serve the dashboard SPA, registered last so API routes take priority.
-  // wildcard: true (default) registers GET /* which serves existing files and
-  // calls reply.callNotFound() for missing ones, triggering the handler below.
-  app.register(fastifyStatic, {
-    root: DASHBOARD_DIR,
-  })
-
-  // SPA fallback: unknown routes → index.html (client-side routing)
-  app.setNotFoundHandler((_req, reply) => {
-    reply.sendFile('index.html')
-  })
+  // Registered last so API routes take priority.
+  serveDashboard(app, DASHBOARD_DIR)
 
   return app
 }

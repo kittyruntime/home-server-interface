@@ -73,11 +73,11 @@ export const assistantRouter = router({
     }),
 
   // This account's own choices: model, instructions, read-only. The model
-  // shown is the one a turn would use.
+  // shown is the one a turn would use, none for an account without access.
   profile: protectedProcedure.query(async ({ ctx }) => {
     const config = await loadAssistantConfig(ctx.prisma)
     const profile = (await loadAssistantProfile(ctx.user.userId, ctx.prisma)) ?? { model: '', instructions: '', readOnly: false }
-    return { ...profile, model: effectiveAssistant(config, profile).model }
+    return { ...profile, model: assistantAllowed(config, ctx.user) ? effectiveAssistant(config, profile).model : '' }
   }),
 
   saveProfile: protectedProcedure
