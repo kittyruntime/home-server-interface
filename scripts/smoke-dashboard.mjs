@@ -16,14 +16,17 @@ if (!chromePath) {
 }
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
+// Read ahead, by address: a request never names a file to open.
+const assets = readdirSync(join(DIST, 'assets'))
+const files = new Map(assets.map(name => [`/assets/${name}`, { type: TYPES[extname(name)] ?? 'application/octet-stream', body: readFileSync(join(DIST, 'assets', name)) }]))
+const index = { type: TYPES['.html'], body: readFileSync(join(DIST, 'index.html')) }
 const server = createServer((req, res) => {
   const path = new URL(req.url, 'http://x').pathname
   // No backend: the pages must show without one.
   if (path.startsWith('/trpc')) return res.writeHead(503).end('{}')
-  const asset = path.startsWith('/assets/') && !path.includes('..')
-  const file = join(DIST, asset ? path : 'index.html')
-  if (!existsSync(file)) return res.writeHead(404).end()
-  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file))
+  const file = files.get(path) ?? (path.startsWith('/assets/') ? undefined : index)
+  if (!file) return res.writeHead(404).end()
+  res.writeHead(200, { 'content-type': file.type }).end(file.body)
 })
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 const origin = `http://127.0.0.1:${server.address().port}`
@@ -82,7 +85,7 @@ try {
   await evaluate(`localStorage.setItem('token', ${JSON.stringify(`x.${claims}.x`)})`)
   await shows('/', 'aside nav button')
 
-  const scripts = readdirSync(join(DIST, 'assets')).filter(f => f.endsWith('.js'))
+  const scripts = assets.filter(f => f.endsWith('.js'))
   const failed = await evaluate(`Promise.all(${JSON.stringify(scripts)}.map(f => import('/assets/' + f).then(() => null, e => f + ': ' + e))).then(r => r.filter(Boolean))`)
   errors.push(...failed)
   if (!errors.length) console.log(`Dashboard smoke test passed (${scripts.length} scripts)`)
