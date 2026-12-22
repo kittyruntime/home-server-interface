@@ -23,6 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After an update, a page left open that asks for a file of the previous
   version gets an error instead of the home page.
 
+### Security
+
+- The root worker is built with Go 1.26.12. It was built with 1.26.0, without
+  the fixes Go's standard library has received since (HTTP, TLS, certificates,
+  JSON).
+- mysql2 3.27, which Prisma's command line brings along, for GHSA-f763-mv98-7rv9.
+  HSI uses SQLite and never connects to MySQL.
+
 ## [1.103.0] - 2026-12-21
 
 ### Added
