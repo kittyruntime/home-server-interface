@@ -59,18 +59,49 @@ func decoded(t *testing.T, data []byte) image.Image {
 
 func isRed(c color.Color) bool { r, _, b, _ := c.RGBA(); return r > b }
 
+func opened(t *testing.T, path string) *os.File {
+	t.Helper()
+	f, fsErr := openAsUser(userCtx{}, path)
+	if fsErr != nil {
+		t.Fatal(fsErr)
+	}
+	t.Cleanup(func() { f.Close() })
+	return f
+}
+
+// What replaces a file once it is opened is not what gets drawn.
+func TestThumbIsOfTheOpenedFile(t *testing.T) {
+	dir := t.TempDir()
+	path, secret := filepath.Join(dir, "a.jpg"), filepath.Join(dir, "secret.jpg")
+	writePhoto(t, path, 400, 200, 0)
+	writePhoto(t, secret, 200, 400, 0)
+	f := opened(t, path)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, path); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	data, _ := makeThumb(ctx, userCtx{}, f, 256)
+	if b := decoded(t, data).Bounds(); b.Dx() <= b.Dy() {
+		t.Fatalf("%v: the file put in its place was read", b)
+	}
+	if _, fe := openAsUser(userCtx{}, path); fe == nil {
+		t.Fatal("a link must not be followed")
+	}
+}
+
 func TestThumbWithoutFfmpeg(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "photo.jpg")
 	writePhoto(t, path, 800, 400, 6) // to be turned a quarter clockwise
-	img := decoded(t, decodeThumb(userCtx{}, path, 256))
+	img := decoded(t, decodeThumb(opened(t, path), 256))
 	if b := img.Bounds(); b.Dx() != 128 || b.Dy() != 256 {
 		t.Fatalf("size %v, want 128x256: upright", b)
 	}
 	if !isRed(img.At(64, 20)) || isRed(img.At(64, 236)) {
 		t.Fatal("the left of the picture must end up on top")
-	}
-	if decodeThumb(userCtx{}, filepath.Join(t.TempDir(), "gone.jpg"), 256) != nil {
-		t.Fatal("a missing file has no thumbnail")
 	}
 }
 
@@ -137,10 +168,10 @@ func TestThumbRefusesABomb(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	if data := ffmpegThumb(ctx, userCtx{}, path, thumbImage, 256, 0); data != nil {
+	if data := ffmpegThumb(ctx, userCtx{}, opened(t, path), thumbImage, 256, 0); data != nil {
 		t.Error("ffmpeg decoded it")
 	}
-	if data, _ := makeThumb(ctx, userCtx{}, path, 256); data != nil {
+	if data, _ := makeThumb(ctx, userCtx{}, opened(t, path), 256); data != nil {
 		t.Error("it has a thumbnail")
 	}
 }
@@ -216,13 +247,13 @@ func TestThumbWithFfmpeg(t *testing.T) {
 	// A name ffmpeg would read as a series of pictures.
 	photo := filepath.Join(dir, "holiday%03d.jpg")
 	writePhoto(t, photo, 800, 400, 6)
-	data, _ := makeThumb(ctx, userCtx{}, photo, 256)
+	data, _ := makeThumb(ctx, userCtx{}, opened(t, photo), 256)
 	if b := decoded(t, data).Bounds(); b.Dx() != 128 || b.Dy() != 256 {
 		t.Fatalf("photo %v, want 128x256", b)
 	}
 	small := filepath.Join(dir, "small.jpg")
 	writePhoto(t, small, 100, 50, 0)
-	data, _ = makeThumb(ctx, userCtx{}, small, 512)
+	data, _ = makeThumb(ctx, userCtx{}, opened(t, small), 512)
 	if b := decoded(t, data).Bounds(); b.Dx() != 100 {
 		t.Fatalf("a small picture is not blown up: %v", b)
 	}
@@ -238,26 +269,26 @@ func TestThumbWithFfmpeg(t *testing.T) {
 		if err := os.Rename(made, liar); err != nil {
 			t.Fatal(err)
 		}
-		if data, _ := makeThumb(ctx, userCtx{}, liar, 256); data == nil {
+		if data, _ := makeThumb(ctx, userCtx{}, opened(t, liar), 256); data == nil {
 			t.Errorf("%s: no thumbnail", ext)
 		}
 	}
 
 	film := filepath.Join(dir, "film.mkv")
 	run("-f", "lavfi", "-i", "testsrc=d=12:s=640x360:r=5", film)
-	data, duration := makeThumb(ctx, userCtx{}, film, 512)
+	data, duration := makeThumb(ctx, userCtx{}, opened(t, film), 512)
 	if b := decoded(t, data).Bounds(); b.Dx() != 512 || duration < 11.5 || duration > 12.5 {
 		t.Fatalf("film %v, %.1f s", b, duration)
 	}
 
 	song := filepath.Join(dir, "song.mp3")
 	run("-f", "lavfi", "-i", "sine=d=3", song)
-	if data, duration := makeThumb(ctx, userCtx{}, song, 256); data != nil || duration < 2.5 {
+	if data, duration := makeThumb(ctx, userCtx{}, opened(t, song), 256); data != nil || duration < 2.5 {
 		t.Fatalf("a song without a cover: %d bytes, %.1f s", len(data), duration)
 	}
 	covered := filepath.Join(dir, "covered.mp3")
 	run("-i", song, "-i", small, "-map", "0:a", "-map", "1:v", "-c:a", "copy", "-disposition:v", "attached_pic", covered)
-	if data, _ := makeThumb(ctx, userCtx{}, covered, 256); data == nil {
+	if data, _ := makeThumb(ctx, userCtx{}, opened(t, covered), 256); data == nil {
 		t.Fatal("the cover of a song is its thumbnail")
 	}
 
@@ -266,10 +297,14 @@ func TestThumbWithFfmpeg(t *testing.T) {
 	if err := os.WriteFile(fake, []byte("#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nfile://"+film+"\n#EXT-X-ENDLIST\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if data, _ := makeThumb(ctx, userCtx{}, fake, 256); data != nil {
+	if data, _ := makeThumb(ctx, userCtx{}, opened(t, fake), 256); data != nil {
 		t.Fatal("a playlist was followed")
 	}
-	if data, _ := makeThumb(ctx, userCtx{}, filepath.Join(dir, "notes.txt"), 256); data != nil {
+	notes := filepath.Join(dir, "notes.txt")
+	if err := os.WriteFile(notes, []byte("some notes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := makeThumb(ctx, userCtx{}, opened(t, notes), 256); data != nil {
 		t.Fatal("a text has no thumbnail")
 	}
 }

@@ -78,10 +78,14 @@ type thumbReq struct {
 	Size int `json:"size"`
 }
 
+// openedFile is how a command reads the file already opened for it, its first
+// extra descriptor. Given the path instead, it could be made to read another
+// file, put there since the first look.
+const openedFile = "file:/proc/self/fd/3"
+
 // ffmpegArgs asks for one frame, no larger than size on either side.
-// format, for a picture, is what it is by its content: left to the name,
-// ffmpeg takes "photo%03d.jpg" for a series and trusts the extension.
-func ffmpegArgs(path, format string, kind thumbKind, size int, at float64) []string {
+// format, for a picture, is what it is by its content.
+func ffmpegArgs(format string, kind thumbKind, size int, at float64) []string {
 	args := []string{"-nostdin", "-v", "error", "-filter_threads", "1", "-threads", "1", "-max_pixels", strconv.Itoa(maxFfmpegPixels), "-protocol_whitelist", "file,pipe", "-format_whitelist", thumbFormats}
 	if at > 0 {
 		args = append(args, "-ss", strconv.FormatFloat(at, 'f', 2, 64))
@@ -89,7 +93,7 @@ func ffmpegArgs(path, format string, kind thumbKind, size int, at float64) []str
 	if format != "" {
 		args = append(args, "-f", format)
 	}
-	args = append(args, "-i", "file:"+path)
+	args = append(args, "-i", openedFile)
 	if kind == thumbAudio {
 		args = append(args, "-an", "-map", "0:v:0")
 	}
@@ -104,8 +108,8 @@ func ffmpegArgs(path, format string, kind thumbKind, size int, at float64) []str
 }
 
 // userCommand prepares a command under the user's identity, at low priority and
-// with bounded memory (prlimit comes with util-linux, on every distribution).
-func userCommand(ctx context.Context, user userCtx, bin string, args ...string) (*exec.Cmd, bool) {
+// with bounded memory, and gives it f as descriptor 3 (prlimit comes with util-linux, on every distribution).
+func userCommand(ctx context.Context, user userCtx, f *os.File, bin string, args ...string) (*exec.Cmd, bool) {
 	if prlimit, err := exec.LookPath("prlimit"); err == nil {
 		args = append([]string{"--as=" + strconv.Itoa(maxFfmpegMemory), bin}, args...)
 		bin = prlimit
@@ -115,6 +119,7 @@ func userCommand(ctx context.Context, user userCtx, bin string, args ...string) 
 		bin = nice
 	}
 	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.ExtraFiles = []*os.File{f}
 	if user.uid != 0 {
 		cred, ok := credentialOf(user)
 		if !ok {
@@ -138,18 +143,18 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 	return b.Buffer.Write(p)
 }
 
-func ffmpegThumb(ctx context.Context, user userCtx, path string, kind thumbKind, size int, at float64) []byte {
+func ffmpegThumb(ctx context.Context, user userCtx, f *os.File, kind thumbKind, size int, at float64) []byte {
 	bin, err := exec.LookPath("ffmpeg")
 	if err != nil {
 		return nil
 	}
 	format := ""
 	if kind == thumbImage {
-		if format = pictureFormat(user, path); format == "" {
+		if format = pictureFormat(f); format == "" {
 			return nil
 		}
 	}
-	cmd, ok := userCommand(ctx, user, bin, ffmpegArgs(path, format, kind, size, at)...)
+	cmd, ok := userCommand(ctx, user, f, bin, ffmpegArgs(format, kind, size, at)...)
 	if !ok {
 		return nil
 	}
@@ -162,14 +167,9 @@ func ffmpegThumb(ctx context.Context, user userCtx, path string, kind thumbKind,
 }
 
 // pictureFormat names ffmpeg's reader for a picture from its first bytes.
-func pictureFormat(user userCtx, path string) string {
-	f := openAsUser(user, path)
-	if f == nil {
-		return ""
-	}
-	defer f.Close()
+func pictureFormat(f *os.File) string {
 	h := make([]byte, 12)
-	if n, _ := io.ReadFull(f, h); n < len(h) {
+	if n, _ := f.ReadAt(h, 0); n < len(h) {
 		return ""
 	}
 	switch s := string(h); {
@@ -193,29 +193,40 @@ func pictureFormat(user userCtx, path string) string {
 	return ""
 }
 
-// openAsUser opens a regular file with the user's rights, or gives nil.
-func openAsUser(user userCtx, path string) (f *os.File) {
+// openAsUser opens a regular file with the user's rights.
+func openAsUser(user userCtx, path string) (f *os.File, fsErr *fsError) {
 	open := func() error {
-		if opened, fe := openRegular(path); fe == nil {
-			f = opened
-		}
+		f, fsErr = openRegular(path)
 		return nil
 	}
 	if user.uid == 0 {
 		_ = open()
-	} else if runAsUser(user, open) != nil {
-		return nil
+	} else if err := runAsUser(user, open); err != nil {
+		return nil, &fsError{Code: "ERR", Message: err.Error()}
 	}
-	return f
+	return f, fsErr
+}
+
+// versionOf tells this very content from any other: the inode, and the change
+// time, which nobody can set. A date and a size can be copied onto another
+// file, to be served the thumbnail of the one it replaced.
+func versionOf(f *os.File) (os.FileInfo, string, *fsError) {
+	info, err := f.Stat()
+	if err != nil {
+		return nil, "", mapOsErr(err)
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return nil, "", &fsError{Code: "ERR", Message: "cannot tell which file this is"}
+	}
+	return info, fmt.Sprintf("%d:%d:%d.%09d", st.Dev, st.Ino, st.Ctim.Sec, st.Ctim.Nsec), nil
 }
 
 // decodeThumb shrinks a JPEG, PNG or GIF without ffmpeg.
-func decodeThumb(user userCtx, path string, size int) []byte {
-	f := openAsUser(user, path)
-	if f == nil {
+func decodeThumb(f *os.File, size int) []byte {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return nil
 	}
-	defer f.Close()
 	cfg, _, err := image.DecodeConfig(f)
 	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxDecodePixels/cfg.Height {
 		return nil
@@ -311,13 +322,13 @@ func upright(src *image.RGBA, turn int) *image.RGBA {
 	return dst
 }
 
-func durationOf(ctx context.Context, user userCtx, path string) float64 {
+func durationOf(ctx context.Context, user userCtx, f *os.File) float64 {
 	bin, err := exec.LookPath("ffprobe")
 	if err != nil {
 		return 0
 	}
-	cmd, ok := userCommand(ctx, user, bin, "-v", "error", "-threads", "1", "-max_pixels", strconv.Itoa(maxFfmpegPixels), "-protocol_whitelist", "file", "-format_whitelist", thumbFormats,
-		"-show_entries", "format=duration", "-of", "default=nk=1:nw=1", "-i", "file:"+path)
+	cmd, ok := userCommand(ctx, user, f, bin, "-v", "error", "-threads", "1", "-max_pixels", strconv.Itoa(maxFfmpegPixels), "-protocol_whitelist", "file", "-format_whitelist", thumbFormats,
+		"-show_entries", "format=duration", "-of", "default=nk=1:nw=1", "-i", openedFile)
 	if !ok {
 		return 0
 	}
@@ -335,25 +346,25 @@ func durationOf(ctx context.Context, user userCtx, path string) float64 {
 // makeThumb returns the JPEG and, for a video or a piece of music, how long
 // it lasts. No picture is not an error: a cover-less song, a format nothing
 // here reads.
-func makeThumb(ctx context.Context, user userCtx, path string, size int) (data []byte, duration float64) {
-	kind := thumbKindOf(path)
+func makeThumb(ctx context.Context, user userCtx, f *os.File, size int) (data []byte, duration float64) {
+	kind := thumbKindOf(f.Name())
 	switch kind {
 	case thumbImage:
-		if data = ffmpegThumb(ctx, user, path, kind, size, 0); data != nil {
+		if data = ffmpegThumb(ctx, user, f, kind, size, 0); data != nil {
 			return data, 0
 		}
-		return decodeThumb(user, path, size), 0
+		return decodeThumb(f, size), 0
 	case thumbVideo:
-		duration = durationOf(ctx, user, path)
+		duration = durationOf(ctx, user, f)
 		// Past the black start and the logos, never past the end.
 		if at := min(duration*0.1, 60); at > 0 {
-			if data = ffmpegThumb(ctx, user, path, kind, size, at); data != nil {
+			if data = ffmpegThumb(ctx, user, f, kind, size, at); data != nil {
 				return data, duration
 			}
 		}
-		return ffmpegThumb(ctx, user, path, kind, size, 0), duration
+		return ffmpegThumb(ctx, user, f, kind, size, 0), duration
 	case thumbAudio:
-		return ffmpegThumb(ctx, user, path, kind, size, 0), durationOf(ctx, user, path)
+		return ffmpegThumb(ctx, user, f, kind, size, 0), durationOf(ctx, user, f)
 	}
 	return nil, 0
 }
@@ -362,46 +373,26 @@ type readableResult struct {
 	Type  string `json:"type"` // "file", or "other" for what has no content to read
 	Size  int64  `json:"size"`
 	Mtime string `json:"mtime"`
-	// Version tells this very content from any other: the inode, and the change
-	// time, which nobody can set. A date and a size can be copied onto another
-	// file, to be served the thumbnail of the one it replaced.
+	// Version is that of versionOf.
 	Version string `json:"version"`
 }
 
 // readable opens the file as the user and says which version of it they may
 // read. A stat would not do: it works on a file whose content is refused.
-func readable(user userCtx, path string) (res *readableResult, fsErr *fsError) {
-	check := func() error {
-		f, fe := openRegular(path)
-		if fe != nil {
-			if fe.Code == "EACCES" || fe.Code == "ENOENT" {
-				fsErr = fe
-			} else {
-				res = &readableResult{Type: "other"}
-			}
-			return nil
+func readable(user userCtx, path string) (*readableResult, *fsError) {
+	f, fsErr := openAsUser(user, path)
+	if fsErr != nil {
+		if fsErr.Code == "EACCES" || fsErr.Code == "ENOENT" {
+			return nil, fsErr
 		}
-		defer f.Close()
-		info, err := f.Stat()
-		if err != nil {
-			fsErr = mapOsErr(err)
-			return nil
-		}
-		st, ok := info.Sys().(*syscall.Stat_t)
-		if !ok {
-			fsErr = &fsError{Code: "ERR", Message: "cannot tell which file this is"}
-			return nil
-		}
-		res = &readableResult{Type: "file", Size: info.Size(), Mtime: info.ModTime().UTC().Format(time.RFC3339Nano),
-			Version: fmt.Sprintf("%d:%d:%d.%09d", st.Dev, st.Ino, st.Ctim.Sec, st.Ctim.Nsec)}
-		return nil
+		return &readableResult{Type: "other"}, nil
 	}
-	if user.uid == 0 {
-		_ = check()
-	} else if err := runAsUser(user, check); err != nil {
-		return nil, &fsError{Code: "ERR", Message: err.Error()}
+	defer f.Close()
+	info, version, fsErr := versionOf(f)
+	if fsErr != nil {
+		return nil, fsErr
 	}
-	return res, fsErr
+	return &readableResult{Type: "file", Size: info.Size(), Mtime: info.ModTime().UTC().Format(time.RFC3339Nano), Version: version}, nil
 }
 
 func handleReadable(nc *nats.Conn, msg *nats.Msg) {
@@ -460,8 +451,20 @@ func handleThumb(nc *nats.Conn, msg *nats.Msg) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), thumbDeadline)
 		defer cancel()
-		data, duration := makeThumb(ctx, user, req.Path, req.Size)
+		f, fsErr := openAsUser(user, req.Path)
+		if fsErr != nil {
+			replyChunkErr(nc, msg.Reply, fsErr)
+			return
+		}
+		defer f.Close()
+		_, version, fsErr := versionOf(f)
+		if fsErr != nil {
+			replyChunkErr(nc, msg.Reply, fsErr)
+			return
+		}
+		data, duration := makeThumb(ctx, user, f, req.Size)
 		h := nats.Header{}
+		h.Set("X-Version", version)
 		if duration > 0 {
 			h.Set("X-Duration", strconv.FormatFloat(duration, 'f', 1, 64))
 		}

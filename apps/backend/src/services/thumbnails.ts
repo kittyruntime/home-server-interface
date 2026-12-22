@@ -11,6 +11,8 @@ import { log } from '../utils/log'
 export const THUMB_SIZES = [256, 512, 2048] as const
 export type ThumbSize = typeof THUMB_SIZES[number]
 export interface Thumb { data: Buffer; duration: number }
+/** `version`: of the file it was made from. */
+export interface MadeThumb extends Thumb { version: string }
 export interface ThumbRequest { path: string; size: ThumbSize; linuxUsername: string; allowedRoot: string }
 
 const DIR = process.env.INSTALL_DIR ? path.join(process.env.INSTALL_DIR, 'data', 'thumbnails') : path.resolve('data', 'thumbnails')
@@ -21,7 +23,7 @@ export interface ThumbDeps {
   dir: string
   /** Opens the file as the user: a stat works on a file whose content is refused. */
   readable(r: ThumbRequest): Promise<{ type: string; size: number | null; mtime: string; version: string }>
-  make(r: ThumbRequest): Promise<Thumb>
+  make(r: ThumbRequest): Promise<MadeThumb>
 }
 const defaults: ThumbDeps = {
   dir: DIR,
@@ -56,7 +58,10 @@ export async function thumbnail(r: ThumbRequest, deps: ThumbDeps = defaults): Pr
   const running = pending.get(key)
   if (running) return running
   const made = (async () => {
-    const thumb = await deps.make(r)
+    const { version, ...thumb } = await deps.make(r)
+    // Replaced since it was looked at: what was drawn may be private to the one
+    // asking, and must neither be kept nor shared under the name of the first.
+    if (version !== s.version) throw Object.assign(new Error('the file changed meanwhile'), { code: 'EAGAIN' })
     try {
       await mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
       const tmp = `${file}.${randomUUID()}`
