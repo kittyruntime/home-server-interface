@@ -100,7 +100,7 @@ export default {
     another: 'Generate another',
     hint: 'Give it to this person yourself. At least 6 characters.',
     mustChange: 'Ask for a new one at the next sign-in',
-    effects: 'Their open sessions end, on every device. Network folders take this password too.',
+    effects: 'Their open sessions end, on every device, and their AI access tokens are revoked. Network folders take this password too.',
     twoFactor: 'Two-step verification stays on: their code is still asked for.',
     submit: 'Reset the password',
     done: 'The password is changed. Copy it now: it will not be shown again.',

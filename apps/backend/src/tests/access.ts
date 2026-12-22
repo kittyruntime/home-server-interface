@@ -53,6 +53,7 @@ const context = (prisma: object, isAdmin = true) => ({ audit: {}, user: { userId
     user: { findUnique: async ({ where }: any) => where.id === 'lea' ? row : null, update: async ({ data }: any) => Object.assign(row, data) },
     dashboardWall: { deleteMany: async () => { gone.push('walls') } },
     pushSubscription: { deleteMany: async () => { gone.push('push') } },
+    apiToken: { updateMany: async ({ where, data }: any) => { assert.deepEqual(where, { userId: 'lea', revokedAt: null }); assert.ok(data.revokedAt instanceof Date); gone.push('tokens') } },
   } as any
   const token = signToken('lea', false, false, [], false)
   const session = () => authenticateSession(`Bearer ${token}`, async () => row)
@@ -60,7 +61,7 @@ const context = (prisma: object, isAdmin = true) => ({ audit: {}, user: { userId
 
   assert.deepEqual(await resetPassword(db, 'lea', 'temporary-1', true, async () => true), { network: true })
   assert.ok(await bcrypt.compare('temporary-1', row.password) && row.mustChangePassword)
-  assert.deepEqual(gone, ['walls', 'push'])
+  assert.deepEqual(gone, ['tokens', 'walls', 'push'])
   assert.ok(await authenticateSession(`Bearer ${signToken('lea', false, false, [], true)}`, async () => row), 'one opened afterwards holds')
   // Set by hand: the reset takes long enough to end in another second.
   const opened = JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString()).iat * 1000

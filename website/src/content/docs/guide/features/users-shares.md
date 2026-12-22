@@ -17,7 +17,7 @@ HSI is multi-user from the start.
   and Share. Changes take effect immediately.
 - **Forgotten password**: on a user's page, an administrator can **Reset** it to
   a temporary password, to change at the next sign-in. The user's open sessions
-  end, and network folders take the new password too.
+  end, their access tokens for AI assistants are revoked, and network folders take the new password too.
 - **Sign-in protection**: after 5 failed sign-ins for a username (or from one IP
   address) within 15 minutes, further attempts are blocked until the window
   expires.

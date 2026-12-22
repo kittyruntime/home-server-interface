@@ -85,18 +85,22 @@ export async function changePassword(
 /**
  * A new password set by an administrator for someone who lost theirs. It is
  * temporary (to change at the next sign-in, unless told otherwise), and every
- * session opened with the old one ends. `network` says whether the network
+ * session opened with the old one ends, as do the access tokens made from
+ * them: whoever knew the password may have made one. `network` says whether the network
  * password followed; null when the account has no network access.
  */
 export async function resetPassword(
   prisma: PrismaClient, userId: string, password: string, mustChange: boolean,
   sync: typeof syncSystemPassword = syncSystemPassword,
 ): Promise<{ network: boolean | null }> {
+  const hash = await bcrypt.hash(password, 12)
   const { sambaEnabled } = await prisma.user.update({
     where: { id: userId },
-    data: { password: await bcrypt.hash(password, 12), mustChangePassword: mustChange, sessionsSince: new Date() },
+    data: { password: hash, mustChangePassword: mustChange, sessionsSince: new Date() },
     select: { sambaEnabled: true },
   })
+  // After the sessions, so that none of them makes a new one in between.
+  await prisma.apiToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } })
   // As when one changes it oneself.
   await prisma.dashboardWall.deleteMany({ where: { ownerId: userId } })
   await prisma.pushSubscription.deleteMany({ where: { userId } })

@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings > Permissions shows everyone against every place in one grid, with
   what each person really gets, groups included. A click on a cell changes it.
 - An administrator can reset the password of someone who forgot it, from their
-  page: a temporary one to change at the next sign-in. Their open sessions end.
+  page: a temporary one to change at the next sign-in. Their open sessions end and
+  their access tokens are revoked.
 - Files shows thumbnails of pictures, videos and album covers. Videos, covers and
   formats such as HEIC need `ffmpeg` on the server; JPEG, PNG and GIF do not.
 - Files has a gallery view, by month, with a choice of picture size. A folder

@@ -100,7 +100,7 @@ export default {
     another: 'En générer un autre',
     hint: 'Transmettez-le vous-même à cette personne. Au moins 6 caractères.',
     mustChange: 'En demander un nouveau à la prochaine connexion',
-    effects: 'Ses sessions ouvertes sont coupées, sur tous ses appareils. Les dossiers réseau prennent aussi ce mot de passe.',
+    effects: 'Ses sessions ouvertes sont coupées, sur tous ses appareils, et ses jetons d’accès IA sont révoqués. Les dossiers réseau prennent aussi ce mot de passe.',
     twoFactor: 'La double authentification reste active : son code sera toujours demandé.',
     submit: 'Réinitialiser le mot de passe',
     done: 'Le mot de passe est changé. Copiez-le maintenant : il ne sera plus affiché.',
