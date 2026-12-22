@@ -29,11 +29,14 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 const origin = `http://127.0.0.1:${server.address().port}`
 
 const profile = mkdtempSync(join(tmpdir(), 'hsi-chrome-'))
-const chrome = spawn(chromePath, ['--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+// Without --password-store, Chrome waits 25 s for a system keyring before its
+// first request on a machine that has none.
+const chrome = spawn(chromePath, ['--headless=new', '--no-sandbox', '--disable-gpu', '--password-store=basic', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
 const exited = new Promise(resolve => chrome.once('exit', resolve))
 const deadline = setTimeout(() => { console.error('Dashboard smoke test timed out'); chrome.kill('SIGKILL'); process.exit(1) }, 90_000)
 
 const errors = []
+let close = async () => { chrome.kill() }
 try {
   const debugUrl = await new Promise((resolve, reject) => {
     let log = ''
@@ -69,6 +72,8 @@ try {
     }
     throw new Error(`${path} does not show (${selector})`)
   }
+  // Closed from inside, Chrome ends its helper processes with it.
+  close = () => Promise.race([send('Browser.close'), exited])
   await send('Runtime.enable')
   await send('Page.enable')
 
@@ -85,13 +90,18 @@ try {
   errors.push(err.message)
 } finally {
   clearTimeout(deadline)
-  chrome.kill()
+  await close()
   await exited
   server.closeAllConnections()
   server.close()
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
+  // A helper may still write there for a moment: a profile left in the
+  // temporary folder is no reason to fail.
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }) } catch { /* left behind */ }
 }
 if (errors.length) {
-  console.error(`Dashboard smoke test failed:\n${[...new Set(errors)].join('\n')}`)
+  const message = `Dashboard smoke test failed:\n${[...new Set(errors)].join('\n')}`
+  console.error(message)
+  // Shown on the run's page, next to the failed step.
+  if (process.env.GITHUB_ACTIONS) console.log(`::error::${message.replaceAll('%', '%25').replaceAll('\n', '%0A')}`)
   process.exit(1)
 }
