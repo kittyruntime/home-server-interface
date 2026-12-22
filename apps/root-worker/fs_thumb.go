@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/draw"
 	"image/jpeg"
@@ -33,6 +34,10 @@ const (
 	// maxDecodePixels keeps a crafted or huge picture from filling the memory
 	// when it is decoded here rather than by ffmpeg.
 	maxDecodePixels = 80_000_000
+	// maxFfmpegPixels lets the largest phone photos (200 megapixels) through.
+	maxFfmpegPixels = 210_000_000
+	// maxFfmpegMemory is the address space of one ffmpeg or ffprobe.
+	maxFfmpegMemory = 1536 << 20
 )
 
 // thumbSizes are the only sizes served: the grid, the gallery, the viewer.
@@ -77,7 +82,7 @@ type thumbReq struct {
 // format, for a picture, is what it is by its content: left to the name,
 // ffmpeg takes "photo%03d.jpg" for a series and trusts the extension.
 func ffmpegArgs(path, format string, kind thumbKind, size int, at float64) []string {
-	args := []string{"-nostdin", "-v", "error", "-threads", "1", "-protocol_whitelist", "file,pipe", "-format_whitelist", thumbFormats}
+	args := []string{"-nostdin", "-v", "error", "-filter_threads", "1", "-threads", "1", "-max_pixels", strconv.Itoa(maxFfmpegPixels), "-protocol_whitelist", "file,pipe", "-format_whitelist", thumbFormats}
 	if at > 0 {
 		args = append(args, "-ss", strconv.FormatFloat(at, 'f', 2, 64))
 	}
@@ -98,8 +103,13 @@ func ffmpegArgs(path, format string, kind thumbKind, size int, at float64) []str
 		"-map_metadata", "-1", "-c:v", "mjpeg", "-q:v", quality, "-f", "image2pipe", "-")
 }
 
-// userCommand prepares a command under the user's identity, at low priority.
+// userCommand prepares a command under the user's identity, at low priority and
+// with bounded memory (prlimit comes with util-linux, on every distribution).
 func userCommand(ctx context.Context, user userCtx, bin string, args ...string) (*exec.Cmd, bool) {
+	if prlimit, err := exec.LookPath("prlimit"); err == nil {
+		args = append([]string{"--as=" + strconv.Itoa(maxFfmpegMemory), bin}, args...)
+		bin = prlimit
+	}
 	if nice, err := exec.LookPath("nice"); err == nil {
 		args = append([]string{"-n", "10", bin}, args...)
 		bin = nice
@@ -306,7 +316,7 @@ func durationOf(ctx context.Context, user userCtx, path string) float64 {
 	if err != nil {
 		return 0
 	}
-	cmd, ok := userCommand(ctx, user, bin, "-v", "error", "-protocol_whitelist", "file", "-format_whitelist", thumbFormats,
+	cmd, ok := userCommand(ctx, user, bin, "-v", "error", "-threads", "1", "-max_pixels", strconv.Itoa(maxFfmpegPixels), "-protocol_whitelist", "file", "-format_whitelist", thumbFormats,
 		"-show_entries", "format=duration", "-of", "default=nk=1:nw=1", "-i", "file:"+path)
 	if !ok {
 		return 0
@@ -352,6 +362,10 @@ type readableResult struct {
 	Type  string `json:"type"` // "file", or "other" for what has no content to read
 	Size  int64  `json:"size"`
 	Mtime string `json:"mtime"`
+	// Version tells this very content from any other: the inode, and the change
+	// time, which nobody can set. A date and a size can be copied onto another
+	// file, to be served the thumbnail of the one it replaced.
+	Version string `json:"version"`
 }
 
 // readable opens the file as the user and says which version of it they may
@@ -373,7 +387,13 @@ func readable(user userCtx, path string) (res *readableResult, fsErr *fsError) {
 			fsErr = mapOsErr(err)
 			return nil
 		}
-		res = &readableResult{Type: "file", Size: info.Size(), Mtime: info.ModTime().UTC().Format(time.RFC3339Nano)}
+		st, ok := info.Sys().(*syscall.Stat_t)
+		if !ok {
+			fsErr = &fsError{Code: "ERR", Message: "cannot tell which file this is"}
+			return nil
+		}
+		res = &readableResult{Type: "file", Size: info.Size(), Mtime: info.ModTime().UTC().Format(time.RFC3339Nano),
+			Version: fmt.Sprintf("%d:%d:%d.%09d", st.Dev, st.Ino, st.Ctim.Sec, st.Ctim.Nsec)}
 		return nil
 	}
 	if user.uid == 0 {

@@ -9,7 +9,7 @@ const { sweepThumbnails, thumbnail } = await import('../services/thumbnails')
 const dir = await mkdtemp(join(tmpdir(), 'hsi-thumbs-'))
 try {
   let made = 0
-  let file: { type: string; size: number | null; mtime: string } = { type: 'file', size: 10, mtime: '2019-07-14T12:30:00Z' }
+  let file: { type: string; size: number | null; mtime: string; version: string } = { type: 'file', size: 10, version: '1:7:100.0', mtime: '2019-07-14T12:30:00Z' }
   let refuse: Error | null = null
   let picture = Buffer.from('jpeg')
   const deps = {
@@ -29,6 +29,10 @@ try {
   await thumbnail(ask, deps)
   assert.equal(made, 3, 'a changed file is made again')
 
+  file = { ...file, version: '1:8:200.0' }
+  await thumbnail(ask, deps)
+  assert.equal(made, 4, 'another file of the same date and size is not served the thumbnail of the first')
+
   refuse = Object.assign(new Error('no'), { code: 'EACCES' })
   await assert.rejects(() => thumbnail(ask, deps), (e: any) => e.code === 'EACCES', 'a kept one is not for who may no longer read the file')
   refuse = null
@@ -37,10 +41,10 @@ try {
   const bare = { ...ask, path: '/srv/photos/song.mp3' }
   assert.equal((await thumbnail(bare, deps)).data.length, 0)
   await thumbnail(bare, deps)
-  assert.equal(made, 4, 'no picture is remembered too')
-  file = { type: 'dir', size: null, mtime: file.mtime }
+  assert.equal(made, 5, 'no picture is remembered too')
+  file = { type: 'dir', size: null, mtime: file.mtime, version: '' }
   assert.equal((await thumbnail({ ...ask, path: '/srv/photos' }, deps)).data.length, 0)
-  assert.equal(made, 4)
+  assert.equal(made, 5)
 
   // The sweep takes what served longest ago.
   await rm(dir, { recursive: true, force: true })

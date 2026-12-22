@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"compress/zlib"
 	"context"
 	"encoding/binary"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -69,6 +71,77 @@ func TestThumbWithoutFfmpeg(t *testing.T) {
 	}
 	if decodeThumb(userCtx{}, filepath.Join(t.TempDir(), "gone.jpg"), 256) != nil {
 		t.Fatal("a missing file has no thumbnail")
+	}
+}
+
+// A date and a size are easily copied onto another file; its version is not.
+func TestReadableTellsAReplacedFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "photo.jpg")
+	when := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC)
+	put := func(content string) *readableResult {
+		t.Helper()
+		if err := os.WriteFile(path+".new", []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path+".new", when, when); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(path+".new", path); err != nil {
+			t.Fatal(err)
+		}
+		res, fe := readable(userCtx{}, path)
+		if fe != nil {
+			t.Fatal(fe)
+		}
+		return res
+	}
+	a, b := put("one"), put("two")
+	if a.Mtime != b.Mtime || a.Size != b.Size {
+		t.Fatal("the test needs the same date and size")
+	}
+	if a.Version == "" || a.Version == b.Version {
+		t.Fatalf("same version %q for two files", a.Version)
+	}
+}
+
+// A few kilobytes that unfold into 256 megapixels, just under what ffmpeg
+// refuses by itself.
+func TestThumbRefusesABomb(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "bomb.png")
+	const side = 16000
+	var idat bytes.Buffer
+	z := zlib.NewWriter(&idat)
+	row := make([]byte, 1+side/8)
+	for range side {
+		if _, err := z.Write(row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	out := bytes.NewBufferString("\x89PNG\r\n\x1a\n")
+	chunk := func(kind string, data []byte) {
+		_ = binary.Write(out, binary.BigEndian, uint32(len(data)))
+		body := append([]byte(kind), data...)
+		out.Write(body)
+		_ = binary.Write(out, binary.BigEndian, crc32.ChecksumIEEE(body))
+	}
+	head := binary.BigEndian.AppendUint32(nil, side)
+	head = binary.BigEndian.AppendUint32(head, side)
+	chunk("IHDR", append(head, 1, 0, 0, 0, 0))
+	chunk("IDAT", idat.Bytes())
+	chunk("IEND", nil)
+	if err := os.WriteFile(path, out.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if data := ffmpegThumb(ctx, userCtx{}, path, thumbImage, 256, 0); data != nil {
+		t.Error("ffmpeg decoded it")
+	}
+	if data, _ := makeThumb(ctx, userCtx{}, path, 256); data != nil {
+		t.Error("it has a thumbnail")
 	}
 }
 

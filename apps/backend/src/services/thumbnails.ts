@@ -5,8 +5,8 @@ import { requestSync, requestThumb } from '../nats'
 import { log } from '../utils/log'
 
 // Thumbnails for the file manager. The worker makes them as the user asking;
-// they are kept here, under a name drawn from the path, the date and the size
-// of the file: a changed file gets a new one, and the old one is swept.
+// they are kept here, under a name drawn from the path and the version of
+// the file: a changed file gets a new one, and the old one is swept.
 
 export const THUMB_SIZES = [256, 512, 2048] as const
 export type ThumbSize = typeof THUMB_SIZES[number]
@@ -20,7 +20,7 @@ const DAY = 86_400_000
 export interface ThumbDeps {
   dir: string
   /** Opens the file as the user: a stat works on a file whose content is refused. */
-  readable(r: ThumbRequest): Promise<{ type: string; size: number | null; mtime: string }>
+  readable(r: ThumbRequest): Promise<{ type: string; size: number | null; mtime: string; version: string }>
   make(r: ThumbRequest): Promise<Thumb>
 }
 const defaults: ThumbDeps = {
@@ -42,7 +42,7 @@ export async function thumbnail(r: ThumbRequest, deps: ThumbDeps = defaults): Pr
   // for someone else, is only for who may read the file now.
   const s = await deps.readable(r)
   if (s.type !== 'file') return { data: Buffer.alloc(0), duration: 0 }
-  const key = createHash('sha256').update([r.path, s.mtime, s.size ?? 0, r.size].join('\0')).digest('hex')
+  const key = createHash('sha256').update([r.path, s.version, s.mtime, s.size ?? 0, r.size].join('\0')).digest('hex')
   const file = path.join(deps.dir, key.slice(0, 2), key)
   try {
     const kept = await readFile(file)
