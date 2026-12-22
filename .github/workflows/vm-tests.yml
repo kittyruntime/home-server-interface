@@ -104,12 +104,20 @@ jobs:
           name: release
 
       - name: Enable KVM
+        timeout-minutes: 18
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qemu-system-x86 qemu-utils cloud-image-utils >/dev/null
+          # This step once took 25 minutes instead of one: a try that stalls is
+          # cut short and started again.
+          apt() { sudo DEBIAN_FRONTEND=noninteractive timeout -k 10 "$1" apt-get -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::Retries=2 -o DPkg::Lock::Timeout=60 "${@:2}"; }
+          for try in 1 2 3; do
+            sudo dpkg --configure -a
+            apt 90 update -qq && apt 240 install -y -qq qemu-system-x86 qemu-utils cloud-image-utils >/dev/null && break
+            [ "$try" -lt 3 ] || { echo "::error::Could not install QEMU in 3 tries"; exit 1; }
+            sleep 10
+          done
           ls -l /dev/kvm
           qemu-img info "$(ls ~/.cache/hsi-vm/*.qcow2 2>/dev/null | head -1)" 2>/dev/null || true
 
