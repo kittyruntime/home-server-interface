@@ -10,7 +10,9 @@ import { extname, join } from 'node:path'
 const DIST = 'apps/dashboard/dist'
 const chromePath = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(p => p && existsSync(p))
 if (!chromePath) {
-  if (process.env.CI) throw new Error('Chrome is missing: set CHROME_PATH')
+  // The bundle is the same on every architecture, and Google ships no Chrome
+  // for Linux on arm64: the amd64 jobs are the ones that must run this.
+  if (process.env.CI && process.arch === 'x64') throw new Error('Chrome is missing: set CHROME_PATH')
   console.log('Dashboard smoke test skipped: no Chrome (set CHROME_PATH to run it)')
   process.exit(0)
 }
