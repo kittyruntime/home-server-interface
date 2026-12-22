@@ -140,10 +140,10 @@ watch(pendingApp, req => {
 // A place's properties ask for its access settings (#194).
 watch(pendingPlaceAccess, id => {
   if (!id) return
-  if (desktopMode.value && !isMobile.value) openApp('settings', 'permissions')
+  if (desktopMode.value && !isMobile.value) openApp('settings', 'places')
   else {
     activeApp.value = 'settings'
-    settingsSection.value = 'permissions'
+    settingsSection.value = 'places'
   }
 })
 

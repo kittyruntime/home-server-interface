@@ -3,9 +3,7 @@ export default {
   ConfirmDialog: {
     cancel: 'Cancel',
   },
-  GroupPicker: {
-    noneAssigned: 'None assigned.',
-    add: 'Add',
+  AddPicker: {
     search: 'Search…',
     noMatches: 'No matches',
   },
@@ -15,10 +13,6 @@ export default {
   Modal: {
     close: 'Close',
     closeDialog: 'Close dialog',
-  },
-  Pagination: {
-    previousPage: 'Previous page',
-    nextPage: 'Next page',
   },
   PlanDialog: {
     aFailureHereIsReported: '· a failure here is reported, not fatal',

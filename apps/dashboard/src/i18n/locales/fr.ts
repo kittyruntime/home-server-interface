@@ -4,6 +4,7 @@ import uip from './fr/params/index'
 import uis from './fr/script/index'
 import lib from './fr/lib'
 import widgets from './fr/widgets'
+import access from './fr/access'
 
 // Messages en français : mêmes clés que en.ts (un test le vérifie).
 export default {
@@ -13,6 +14,17 @@ export default {
     save: 'Enregistrer',
     section: 'Section',
     sections: 'Sections',
+  },
+  plan: {
+    review: 'Vérifiez exactement ce que HSI va faire sur le serveur',
+    did: 'Ce que HSI a fait',
+    content: 'Contenu de {target}',
+    changes: 'Changements dans {target}',
+    stale: 'Le serveur a changé depuis cet aperçu. Vérifiez le nouveau plan avant de l’appliquer.',
+    erases: 'Aucune étape n’efface de données | 1 étape efface des données | {n} étapes effacent des données',
+    apply: 'Appliquer',
+    applying: 'Application',
+    kind: { create: 'Créer', update: 'Modifier un fichier', delete: 'Supprimer un fichier', remove: 'Retirer', info: 'Note', later: 'Plus tard', run: 'Exécuter', start: 'Démarrer', stop: 'Arrêter', permissions: 'Permissions' },
   },
   whatsNew: {
     title: 'Nouveautés',
@@ -932,6 +944,7 @@ export default {
   uis,
   lib,
   widgets,
+  access,
   agentRequests: {
     prompt: 'Un assistant IA demande une modification | Un assistant IA demande {n} modifications',
     review: 'Examiner',

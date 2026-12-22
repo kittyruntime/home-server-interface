@@ -20,7 +20,7 @@ export function appToFocus<T extends { name: string }>(pending: string | null, a
 }
 
 // A place's properties lead to its access settings (#194): the shell opens
-// Settings > Permissions, which expands that place and clears the request.
+// Settings > Places on that place's page, which clears the request.
 
 /** Id of the place whose access settings to show; cleared once shown. */
 export const pendingPlaceAccess = ref<string | null>(null)

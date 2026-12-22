@@ -56,7 +56,7 @@ export const placeRouter = router({
   }),
 
   create: adminProcedure
-    .input(z.object({ name: z.string().min(1), path: z.string().min(1) }))
+    .input(z.object({ name: z.string().trim().min(1).max(100), path: z.string().trim().min(1) }))
     .mutation(async ({ ctx, input }) => {
       try {
         const result = await requestSync<{ type: string }>('root.fs.stat', { path: input.path })
@@ -67,6 +67,9 @@ export const placeRouter = router({
         if (e instanceof TRPCError) throw e
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'Path does not exist' })
       }
+
+      if (await ctx.prisma.place.findUnique({ where: { path: input.path }, select: { id: true } }))
+        throw new TRPCError({ code: 'CONFLICT', message: 'This folder is already a place' })
 
       const place = await ctx.prisma.place.create({ data: { name: input.name, path: input.path } })
       await setUpNewPlace(ctx.prisma, place.path)

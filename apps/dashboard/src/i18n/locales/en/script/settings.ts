@@ -12,13 +12,6 @@ export default {
     exportFailed: 'Export failed ({p0})',
     configurationExportFailed: 'Configuration export failed',
   },
-  GroupEditor: {
-    failedToDelete: 'Failed to delete',
-    failed: 'Failed',
-  },
-  GroupsSection: {
-    failedToCreateGroup: 'Failed to create group',
-  },
   NetworkSection: {
     networkSettingsKept: 'Network settings kept',
     previousNetworkSettingsRestored: 'Previous network settings restored',
@@ -44,11 +37,6 @@ export default {
     delete: 'Delete',
     inAppBell: 'In-app (bell)',
     delivered: 'Delivered',
-  },
-  PlacesSection: {
-    failedToAddPlace: 'Failed to add place',
-    failedToCreateDirectory: 'Failed to create directory',
-    failedToChangeTheIcon: 'Failed to change the icon',
   },
   ProfileSection: {
     passwordsDoNotMatch: 'Passwords do not match',
@@ -102,21 +90,5 @@ export default {
     rebootServer: 'Reboot server',
     continue: 'Continue',
     confirmServerReboot: 'Confirm server reboot',
-  },
-  UserDetailPanel: {
-    failedToLoadIdentityStatus: 'Failed to load identity status',
-    failedToUpdate: 'Failed to update',
-    failedToSave: 'Failed to save',
-    failedToDeleteUser: 'Failed to delete user',
-    delete: 'Delete {p0}',
-    deleteUser: 'Delete user',
-  },
-  UserListPanel: {
-    userCreated: 'User "{p0}" created',
-    failedToLoadUsers: 'Failed to load users',
-    passwordsDoNotMatch: 'Passwords do not match',
-    failedToCreateUser: 'Failed to create user',
-    create: 'Create {p0}',
-    createUser: 'Create user',
   },
 }

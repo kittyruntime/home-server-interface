@@ -5,6 +5,7 @@ import { ArchiveRestoreIcon, BellIcon, BotIcon, BrickWallIcon, CircleUserRoundIc
 import { ref, computed, watch } from 'vue'
 import type { Component } from 'vue'
 import { useAuth } from '../lib/auth'
+import { accessTarget } from '../lib/access-store'
 import ProfileSection from './ProfileSection.vue'
 import UserListPanel from './UserListPanel.vue'
 import PlacesSection from './PlacesSection.vue'
@@ -65,6 +66,9 @@ const active = ref<SectionId>(props.focusSection ?? 'profile')
 
 watch(() => props.focusSection, s => { if (s) active.value = s })
 
+// A link from one access screen to a page of another.
+watch(accessTarget, target => { if (target) active.value = target.section })
+
 function focusOn(section: SectionId) {
   active.value = section
 }
@@ -89,7 +93,7 @@ const navItems = computed(() => visibleNav.value.map(n => ({
 
     <!-- ── Content area ───────────────────────────────────────────────── -->
     <div class="flex-1 overflow-y-auto">
-      <div :class="['p-4 sm:p-8', ['users','groups','permissions'].includes(active) ? 'max-w-5xl' : 'max-w-2xl']">
+      <div :class="['p-4 sm:p-8', active === 'permissions' ? 'max-w-6xl' : ['users', 'groups', 'places'].includes(active) ? 'max-w-3xl' : 'max-w-2xl']">
 
         <ProfileSection v-if="active === 'profile'" />
         <AiAccessSection v-else-if="active === 'ai'" />

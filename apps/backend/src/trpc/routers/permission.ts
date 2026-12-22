@@ -4,7 +4,22 @@ import { syncSharesBestEffort } from '../../services/sharing.service'
 
 const SubjectType = z.enum(['user', 'group'])
 
+type Row = { placeId: string; canRead: boolean; canWrite: boolean; canDelete: boolean; canShare: boolean }
+const rights = (p: Row) => ({ placeId: p.placeId, canRead: p.canRead, canWrite: p.canWrite, canDelete: p.canDelete, canShare: p.canShare })
+
 export const permissionRouter = router({
+  /** Every permission of every place: who reaches what, at a glance. */
+  list: adminProcedure.query(async ({ ctx }) => {
+    const [groupPerms, userPerms] = await Promise.all([
+      ctx.prisma.groupPlacePermission.findMany(),
+      ctx.prisma.userPlacePermission.findMany(),
+    ])
+    return [
+      ...groupPerms.map(p => ({ ...rights(p), subjectType: 'group' as const, subjectId: p.groupId })),
+      ...userPerms.map(p => ({ ...rights(p), subjectType: 'user' as const, subjectId: p.userId })),
+    ]
+  }),
+
   /** Returns all permissions for a place, normalised to a common shape. */
   listForPlace: adminProcedure
     .input(z.object({ placeId: z.string() }))

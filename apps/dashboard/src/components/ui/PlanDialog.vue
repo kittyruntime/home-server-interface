@@ -184,9 +184,9 @@ function diffLineClass(line: string): string {
   return 'text-base-content/80'
 }
 
-const kindLabel: Record<string, string> = {
-  create: 'Create', update: 'Edit file', delete: 'Delete file', remove: 'Remove', info: 'Note', later: 'Later', run: 'Run', start: 'Start', stop: 'Stop', permissions: 'Permissions',
-}
+// The worker's step kinds; one it adds later shows as it is.
+const KINDS = ['create', 'update', 'delete', 'remove', 'info', 'later', 'run', 'start', 'stop', 'permissions']
+const kindLabel = (kind: string) => KINDS.includes(kind) ? t(`plan.kind.${kind}`) : kind
 
 const done = computed(() => applied.value !== null)
 const failedApply = computed(() => applied.value !== null && !applied.value.ok)
@@ -205,7 +205,7 @@ const failedApply = computed(() => applied.value !== null && !applied.value.ok)
       <div class="min-w-0">
         <h3 class="text-sm font-semibold text-base-content">{{ planRequest.title }}</h3>
         <p class="text-xs text-base-content/70 mt-0.5">
-          {{ done ? 'What HSI did' : 'Review exactly what HSI will do on the server' }}
+          {{ done ? t('plan.did') : t('plan.review') }}
         </p>
       </div>
     </template>
@@ -228,7 +228,7 @@ const failedApply = computed(() => applied.value !== null && !applied.value.ok)
         <p v-if="planRequest.notice && !done" class="text-sm font-medium text-error">{{ planRequest.notice }}</p>
         <section v-if="destructiveSteps.length && !done" class="rounded-lg border border-error/40 px-4 py-3">
           <p class="text-sm font-medium text-error">
-            {{ destructiveSteps.length === 1 ? '1 step erases data' : `${destructiveSteps.length} steps erase data` }}
+            {{ t('plan.erases', destructiveSteps.length) }}
           </p>
           <ul class="mt-2 space-y-1">
             <li v-for="d in destructiveDevices" :key="d.path" class="text-xs text-base-content/80">
@@ -251,7 +251,7 @@ const failedApply = computed(() => applied.value !== null && !applied.value.ok)
                   <template v-if="s.device.size"> · {{ fmtSize(s.device.size) }}</template>
                 </p>
                 <p class="mt-0.5 text-2xs text-base-content/70">
-                  <span class="uppercase tracking-caps">{{ kindLabel[s.kind] ?? s.kind }}</span>
+                  <span class="uppercase tracking-caps">{{ kindLabel(s.kind) }}</span>
                   <span> · {{ s.target }}</span>
                   <span v-if="s.onFailure === 'warn'"> {{ t('ui.shared.PlanDialog.aFailureHereIsReported') }}</span>
                   <span v-if="s.background"> {{ t('ui.shared.PlanDialog.runsInTheBackgroundFollow') }}</span>
@@ -262,7 +262,7 @@ const failedApply = computed(() => applied.value !== null && !applied.value.ok)
                   <pre class="mt-1 overflow-x-auto rounded-md bg-base-200 px-3 py-2 font-mono text-2xs text-base-content">{{ s.command.join(' ') }}</pre>
                 </details>
                 <details v-if="s.diff" class="mt-2" :open="s.kind === 'update' && !done">
-                  <summary class="cursor-pointer text-xs text-base-content/70 hover:text-base-content">{{ s.kind === 'create' ? 'Content of' : 'Changes to' }} {{ s.target }}</summary>
+                  <summary class="cursor-pointer text-xs text-base-content/70 hover:text-base-content">{{ t(s.kind === 'create' ? 'plan.content' : 'plan.changes', { target: s.target }) }}</summary>
                   <pre class="mt-1 overflow-x-auto rounded-md bg-base-200 px-3 py-2 font-mono text-2xs leading-relaxed"><span v-for="(line, j) in s.diff.split('\n')" :key="j" :class="diffLineClass(line)">{{ line }}
 </span></pre>
                 </details>
@@ -280,7 +280,7 @@ const failedApply = computed(() => applied.value !== null && !applied.value.ok)
         </ol>
 
         <p v-if="stale" role="alert" class="status-text text-warning">
-          <span class="status-tag">[WARN]</span> {{ staleReason || 'The server changed since this preview. Review the new plan before applying it.' }}
+          <span class="status-tag">[WARN]</span> {{ staleReason || t('plan.stale') }}
         </p>
         <p v-if="applyError" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ applyError }}</p>
         <p v-if="failedApply" role="alert" class="status-text text-error">
@@ -312,7 +312,7 @@ const failedApply = computed(() => applied.value !== null && !applied.value.ok)
           :disabled="loading || applying || !preview || !confirmed"
           @click="apply"
         >
-          <BusyLabel :busy="applying" busy-label="Applying">{{ planRequest.actionLabel || 'Apply' }}</BusyLabel>
+          <BusyLabel :busy="applying" :busy-label="t('plan.applying')">{{ planRequest.actionLabel || t('plan.apply') }}</BusyLabel>
         </Button>
       </template>
     </template>

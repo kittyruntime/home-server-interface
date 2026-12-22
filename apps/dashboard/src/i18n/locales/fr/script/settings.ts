@@ -9,11 +9,6 @@ export default {
     exportFailed: 'L’export a échoué ({p0})',
     configurationExportFailed: 'L’export de la configuration a échoué',
   },
-  GroupEditor: {
-    failedToDelete: 'Impossible de supprimer',
-    failed: 'Échec',
-  },
-  GroupsSection: { failedToCreateGroup: 'Impossible de créer le groupe' },
   NetworkSection: {
     networkSettingsKept: 'Réglages réseau conservés',
     previousNetworkSettingsRestored: 'Réglages réseau précédents restaurés',
@@ -39,11 +34,6 @@ export default {
     delete: 'Supprimer',
     inAppBell: 'Dans l’interface (cloche)',
     delivered: 'Envoyé',
-  },
-  PlacesSection: {
-    failedToAddPlace: 'Impossible d’ajouter l’emplacement',
-    failedToCreateDirectory: 'Impossible de créer le dossier',
-    failedToChangeTheIcon: 'Impossible de changer l’icône',
   },
   ProfileSection: {
     passwordsDoNotMatch: 'Les mots de passe ne correspondent pas',
@@ -97,21 +87,5 @@ export default {
     rebootServer: 'Redémarrer le serveur',
     continue: 'Continuer',
     confirmServerReboot: 'Confirmer le redémarrage du serveur',
-  },
-  UserDetailPanel: {
-    failedToLoadIdentityStatus: 'Impossible de charger l’état des identités',
-    failedToUpdate: 'Impossible de modifier',
-    failedToSave: 'Impossible d’enregistrer',
-    failedToDeleteUser: 'Impossible de supprimer l’utilisateur',
-    delete: 'Supprimer {p0}',
-    deleteUser: 'Supprimer l’utilisateur',
-  },
-  UserListPanel: {
-    userCreated: 'Utilisateur « {p0} » créé',
-    failedToLoadUsers: 'Impossible de charger les utilisateurs',
-    passwordsDoNotMatch: 'Les mots de passe ne correspondent pas',
-    failedToCreateUser: 'Impossible de créer l’utilisateur',
-    create: 'Créer {p0}',
-    createUser: 'Créer l’utilisateur',
   },
 }

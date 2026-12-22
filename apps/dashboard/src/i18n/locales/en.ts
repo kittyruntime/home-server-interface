@@ -3,6 +3,7 @@ import uip from './en/params/index'
 import uis from './en/script/index'
 import lib from './en/lib'
 import widgets from './en/widgets'
+import access from './en/access'
 // English messages: the source language. Every key here must exist in the
 // other languages (a test checks it); text says what the UI says, nothing more.
 export default {
@@ -12,6 +13,17 @@ export default {
     save: 'Save',
     section: 'Section',
     sections: 'Sections',
+  },
+  plan: {
+    review: 'Review exactly what HSI will do on the server',
+    did: 'What HSI did',
+    content: 'Content of {target}',
+    changes: 'Changes to {target}',
+    stale: 'The server changed since this preview. Review the new plan before applying it.',
+    erases: 'No step erases data | 1 step erases data | {n} steps erase data',
+    apply: 'Apply',
+    applying: 'Applying',
+    kind: { create: 'Create', update: 'Edit file', delete: 'Delete file', remove: 'Remove', info: 'Note', later: 'Later', run: 'Run', start: 'Start', stop: 'Stop', permissions: 'Permissions' },
   },
   whatsNew: {
     title: "What's new",
@@ -931,6 +943,7 @@ export default {
   uis,
   lib,
   widgets,
+  access,
   agentRequests: {
     prompt: 'An AI assistant asks for a change | An AI assistant asks for {n} changes',
     review: 'Review',

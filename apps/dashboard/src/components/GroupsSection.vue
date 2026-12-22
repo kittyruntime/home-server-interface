@@ -1,235 +1,84 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { PlusIcon, UsersIcon } from '@lucide/vue'
 import { Card } from '@/components/ui/card'
-import { PencilIcon, PlusIcon } from '@lucide/vue'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatDay } from '../lib/format-date'
-import { ref, computed, watch, onMounted } from 'vue'
-import { trpc } from '../lib/trpc'
-import GroupEditor from './GroupEditor.vue'
-import Pagination from './ui/Pagination.vue'
-import SortableHeader from './ui/SortableHeader.vue'
-import SearchInput from './ui/SearchInput.vue'
-import { usePagination } from '../lib/usePagination'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import EmptyState from './ui/EmptyState.vue'
+import ErrorState from './ui/ErrorState.vue'
+import LoadingState from './ui/LoadingState.vue'
+import SearchInput from './ui/SearchInput.vue'
+import UserAvatar from './UserAvatar.vue'
+import GroupEditor from './GroupEditor.vue'
+import AccessLead from './access/AccessLead.vue'
+import ListRow from './access/ListRow.vue'
+import NewGroupDialog from './access/NewGroupDialog.vue'
+import SectionHeader from './access/SectionHeader.vue'
+import { useAuth } from '../lib/auth'
+import { takeAccessTarget, useAccess } from '../lib/access-store'
+import { matchesQuery } from '../lib/search-match'
+import { SEARCH_FROM } from '../lib/access'
 
 const { t } = useI18n()
+const { isAdmin } = useAuth()
+const { users, groups, perms, loaded, loadError, load } = useAccess()
 
-type Group = {
-  id: string
-  name: string
-  createdAt: string
-  members: { userId: string }[]
+const openId = ref(takeAccessTarget('groups'))
+const open = computed(() => groups.value.find(g => g.id === openId.value))
+const adding = ref(false)
+const search = ref('')
+const shown = computed(() => groups.value.filter(g => matchesQuery(search.value, g.name)))
+const membersOf = (g: { members: { userId: string }[] }) => users.value.filter(u => g.members.some(m => m.userId === u.id))
+const placeCount = (id: string) => perms.value.filter(p => p.subjectType === 'group' && p.subjectId === id).length
+
+const refresh = () => load(isAdmin.value)
+onMounted(refresh)
+
+async function created(id: string) {
+  adding.value = false
+  await refresh()
+  openId.value = id
 }
-type User = {
-  id: string
-  username: string
-  displayName?: string | null
-  isAdmin: boolean
-  isUserManager: boolean
-}
-
-const groups        = ref<Group[]>([])
-const users         = ref<User[]>([])
-const selectedGroup = ref<Group | null>(null)
-
-// ── Add group ────────────────────────────────────────────────────────────────
-const addingGroup  = ref(false)
-const newGroupName = ref('')
-const createError = ref('')
-const createLoading = ref(false)
-
-function openAdd() {
-  addingGroup.value = true
-  createError.value = ''
-  newGroupName.value = ''
-}
-function cancelAdd() { addingGroup.value = false }
-
-// ── Search + sort ────────────────────────────────────────────────────────────
-const search  = ref('')
-type SortKey = 'name' | 'createdAt'
-const sortKey = ref<SortKey>('createdAt')
-const sortDir = ref<'asc' | 'desc'>('desc')
-
-function toggleSort(key: SortKey) {
-  if (sortKey.value === key) sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
-  else { sortKey.value = key; sortDir.value = key === 'createdAt' ? 'desc' : 'asc' }
-}
-
-const filteredGroups = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  const list = q ? groups.value.filter(g => g.name.toLowerCase().includes(q)) : groups.value
-  return [...list].sort((a, b) => {
-    const cmp = sortKey.value === 'name'
-      ? a.name.localeCompare(b.name)
-      : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-    return sortDir.value === 'asc' ? cmp : -cmp
-  })
-})
-
-// ── Pagination ──────────────────────────────────────────────────────────────
-const { page, pageCount, paged, pageSize } = usePagination(filteredGroups, 10)
-
-watch(search, () => { page.value = 1 })
-
-async function load() {
-  const [g, u] = await Promise.all([trpc.group.list.query(), trpc.user.list.query()])
-  groups.value = g as Group[]
-  users.value = u as User[]
-  if (selectedGroup.value) {
-    selectedGroup.value = groups.value.find(g => g.id === selectedGroup.value!.id) ?? null
-  }
-}
-
-async function createGroup() {
-  const name = newGroupName.value.trim()
-  if (!name) return
-  createError.value = ''
-  createLoading.value = true
-  try {
-    await trpc.group.create.mutate({ name })
-    addingGroup.value = false
-    await load()
-    page.value = 1
-    sortKey.value = 'createdAt'
-    sortDir.value = 'desc'
-  } catch (e: any) {
-    createError.value = e?.message ?? t('uis.settings.GroupsSection.failedToCreateGroup')
-  } finally {
-    createLoading.value = false
-  }
-}
-
-function openEditor(group: Group) { selectedGroup.value = group }
-function onBack() { selectedGroup.value = null }
-
-onMounted(load)
 </script>
 
 <template>
-  <div>
+  <GroupEditor v-if="open" :key="open.id" :group="open" @back="openId = null" @reload="refresh" />
 
-    <!-- ── Group editor ──────────────────────────────────────────────────────── -->
-    <GroupEditor
-      v-if="selectedGroup"
-      :group="selectedGroup"
-      :users="users"
-      @back="onBack"
-      @reload="load"
-    />
+  <section v-else class="space-y-5">
+    <SectionHeader :title="t('settings.nav.groups')" :hint="t('access.groups.hint')">
+      <Button v-if="groups.length" size="sm" @click="adding = true"><PlusIcon aria-hidden="true" />{{ t('access.groups.add') }}</Button>
+    </SectionHeader>
 
-    <!-- ── Group list ────────────────────────────────────────────────────────── -->
-    <section v-else class="space-y-5">
-
-      <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div class="min-w-0 flex-1 basis-56">
-          <h2 class="text-lg font-semibold text-base-content">{{ t('ui.settings.GroupsSection.groups') }}</h2>
-          <p class="text-xs text-base-content/70 mt-0.5">
-            {{ t('uip.settings.GroupsSection.ofGroup', { p0: filteredGroups.length, p1: groups.length, p2: groups.length !== 1 ? 's' : '' }) }}
-          </p>
-        </div>
-        <Button size="xs"
-          v-if="!addingGroup"
-          @click="openAdd"
-          class="shrink-0"
-        >
-          <PlusIcon class="w-3.5 h-3.5" aria-hidden="true" />
-          {{ t('ui.settings.GroupsSection.addGroup') }}
-        </Button>
-      </div>
-
-      <!-- Add group form -->
-      <div v-if="addingGroup" class="border border-base-300 bg-base-200 rounded-xl p-4 space-y-3">
-        <h4 class="text-2xs font-semibold text-base-content/70 uppercase tracking-caps">{{ t('ui.settings.GroupsSection.newGroup') }}</h4>
-        <div>
-          <label class="block text-xs text-base-content/70 mb-1">{{ t('ui.settings.GroupsSection.name') }} <span class="text-primary">*</span></label>
-          <Input
-            v-model="newGroupName"
-            :placeholder="t('ui.settings.GroupsSection.eGEditors')"
-            autofocus
-            @keydown.enter.prevent="createGroup"
-          />
-        </div>
-        <p v-if="createError" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ createError }}</p>
-        <div class="flex items-center gap-2 pt-1">
-          <Button size="sm"
-            @click="createGroup"
-            :disabled="createLoading || !newGroupName.trim()"
-            class="disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {{ createLoading ? 'Creating…' : 'Create' }}
-          </Button>
-          <Button variant="ghost" size="sm" @click="cancelAdd">{{ t('ui.settings.GroupsSection.cancel') }}</Button>
-        </div>
-      </div>
-
-      <!-- Search -->
-      <SearchInput v-model="search" :placeholder="t('ui.settings.GroupsSection.searchGroupsByName')" class="max-w-sm" />
-
-      <!-- Table -->
-      <Card class="block gap-0 py-0 overflow-hidden">
-        <Table class="w-full text-sm">
-          <TableHeader>
-            <TableRow class="bg-base-200 border-b border-base-300">
-              <TableHead class="px-5 py-3 text-left text-2xs font-semibold uppercase tracking-caps text-base-content/70">
-                <SortableHeader :active="sortKey === 'name'" :dir="sortDir" @click="toggleSort('name')">{{ t('ui.settings.GroupsSection.group') }}</SortableHeader>
-              </TableHead>
-              <TableHead class="px-5 py-3 text-left text-2xs font-semibold uppercase tracking-caps text-base-content/70 hidden sm:table-cell">{{ t('ui.settings.GroupsSection.members') }}</TableHead>
-              <TableHead class="px-5 py-3 text-left text-2xs font-semibold uppercase tracking-caps text-base-content/70 hidden sm:table-cell">
-                <SortableHeader :active="sortKey === 'createdAt'" :dir="sortDir" @click="toggleSort('createdAt')">{{ t('ui.settings.GroupsSection.created') }}</SortableHeader>
-              </TableHead>
-              <TableHead class="px-4 py-3 w-16" />
-            </TableRow>
-          </TableHeader>
-          <TableBody class="divide-y divide-base-300">
-            <TableRow
-              v-for="group in paged"
-              :key="group.id"
-              class="bg-base-100 hover:bg-base-100 transition-colors"
-            >
-              <!-- Group -->
-              <TableCell class="px-5 py-3.5">
-                <span class="font-medium text-base-content">{{ group.name }}</span>
-              </TableCell>
-
-              <!-- Members -->
-              <TableCell class="px-5 py-3.5 hidden sm:table-cell text-base-content/70 text-xs tabular-nums">
-                {{ group.members.length }}
-              </TableCell>
-
-              <!-- Created -->
-              <TableCell class="px-5 py-3.5 hidden sm:table-cell text-base-content/70 text-xs tabular-nums">
-                {{ formatDay(group.createdAt) }}
-              </TableCell>
-
-              <!-- Actions -->
-              <TableCell class="px-4 py-3.5 text-right">
-                <Button variant="ghost" size="icon-sm"
-                  @click="openEditor(group)"
-                  :tooltip="t('ui.settings.GroupsSection.editGroup')" :aria-label="t('ui.settings.GroupsSection.editGroup')"
-                  class="text-base-content/70 hover:text-base-content"
-                >
-                  <PencilIcon class="w-3.5 h-3.5" aria-hidden="true" />
-                </Button>
-              </TableCell>
-            </TableRow>
-
-            <!-- Empty state -->
-            <TableRow v-if="filteredGroups.length === 0">
-              <TableCell colspan="4" class="px-5 py-10 text-center text-sm text-base-content/70">
-                <span>{{ groups.length === 0 ? 'No groups yet.' : 'No groups match your search.' }}</span>
-                <Button variant="outline" size="xs" v-if="groups.length && search" class="ml-2" @click="search = ''">{{ t('ui.settings.GroupsSection.clearSearch') }}</Button>
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
+    <LoadingState v-if="!loaded && !loadError" variant="block" />
+    <ErrorState v-else-if="!loaded" :message="loadError" :retry-label="t('common.retry')" @retry="refresh" />
+    <Card v-else-if="!groups.length" class="block py-0">
+      <EmptyState :message="t('access.groups.none')" :description="t('access.groups.noneHint')">
+        <template #icon><UsersIcon aria-hidden="true" /></template>
+        <template #action><Button size="sm" @click="adding = true"><PlusIcon aria-hidden="true" />{{ t('access.groups.first') }}</Button></template>
+      </EmptyState>
+    </Card>
+    <template v-else>
+      <SearchInput v-if="groups.length >= SEARCH_FROM" v-model="search" :placeholder="t('access.groups.search')" class="max-w-sm" />
+      <Card v-if="shown.length" class="block gap-0 overflow-hidden py-0">
+        <ul class="divide-y divide-base-300">
+          <ListRow v-for="g in shown" :key="g.id" @open="openId = g.id">
+            <AccessLead kind="group" :name="g.name" />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-medium text-base-content">{{ g.name }}</span>
+              <span class="block truncate text-xs text-base-content/70">{{ t('access.memberCount', g.members.length) }} · {{ t('access.placeCount', placeCount(g.id)) }}</span>
+            </span>
+            <span class="hidden gap-1 sm:flex" aria-hidden="true">
+              <UserAvatar v-for="u in membersOf(g).slice(0, 4)" :key="u.id" :username="u.username" class="size-6 text-2xs" />
+              <span v-if="g.members.length > 4" class="inline-flex size-6 items-center justify-center rounded-full bg-base-300 text-2xs text-base-content">+{{ g.members.length - 4 }}</span>
+            </span>
+          </ListRow>
+        </ul>
       </Card>
+      <EmptyState v-else :message="t('access.noMatch')">
+        <template #action><Button variant="outline" size="sm" @click="search = ''">{{ t('access.clearSearch') }}</Button></template>
+      </EmptyState>
+    </template>
 
-      <!-- Pagination -->
-      <Pagination :page="page" :page-count="pageCount" :total="filteredGroups.length" :page-size="pageSize" @update:page="page = $event" />
-
-    </section>
-  </div>
+    <NewGroupDialog v-if="adding" @close="adding = false" @created="created" />
+  </section>
 </template>

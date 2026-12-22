@@ -67,10 +67,10 @@ smbpasswd -x <username>       # remove one, e.g. after disabling "Samba identity
 
 Every HSI user maps 1:1 to a Linux account by username (`/sbin/nologin` shell, no
 shell/SSH access, it only exists to own files and back Samba). A Samba account is
-provisioned for it too, unless "Samba identity" is turned off for that user
-(Settings → Users → a user → Identity). HSI never invents its own separate
+provisioned for it too, unless "Network access" is turned off for that user
+(Settings → Users → a user → On the server). HSI never invents its own separate
 user/permission store for either: `id <username>`, `getent passwd <username>`, and
-`pdbedit -L` are always the ground truth, and HSI's Identity panel is a read-only
+`pdbedit -L` are always the ground truth, and what HSI shows there is a read-only
 view over exactly those facts, not a cache that can drift from them.
 
 ```bash

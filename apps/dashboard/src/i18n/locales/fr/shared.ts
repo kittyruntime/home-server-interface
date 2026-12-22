@@ -2,9 +2,7 @@ export default {
   ConfirmDialog: {
     cancel: 'Annuler',
   },
-  GroupPicker: {
-    noneAssigned: 'Aucun.',
-    add: 'Ajouter',
+  AddPicker: {
     search: 'Rechercher…',
     noMatches: 'Aucun résultat',
   },
@@ -14,10 +12,6 @@ export default {
   Modal: {
     close: 'Fermer',
     closeDialog: 'Fermer la fenêtre',
-  },
-  Pagination: {
-    previousPage: 'Page précédente',
-    nextPage: 'Page suivante',
   },
   PlanDialog: {
     aFailureHereIsReported: '· un échec ici est signalé, sans arrêter',

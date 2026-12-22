@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Settings > Permissions shows everyone against every place in one grid, with
+  what each person really gets, groups included. A click on a cell changes it.
+- Groups and places can be renamed, and a new user can join groups right away.
+
+### Changed
+
+- Settings > Users, Places and Groups: each opens a page where everything is
+  set, access included. Only those who have an access are listed, and an access
+  that comes from a group says which one. Groups are set from a user's page too.
+- Writing, deleting or sharing now brings reading along, since nothing works
+  without it.
+
+### Fixed
+
+- Removing a place asks first: it took a single click. Making someone an
+  administrator asks too.
+- A change of access the server refuses is said and undone on screen, instead
+  of staying silent.
+- Users, groups, places and the review of an operation are fully translated.
+
 ## [1.104.1] - 2026-12-22
 
 ### Added

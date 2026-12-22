@@ -1,158 +1,90 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { avatarGradient } from '../lib/avatar'
+import { XIcon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { ChevronLeftIcon, Trash2Icon } from '@lucide/vue'
-import { ref, computed } from 'vue'
+import AddPicker from './ui/AddPicker.vue'
+import AccessBlock from './access/AccessBlock.vue'
+import AccessLead from './access/AccessLead.vue'
+import AccessList from './access/AccessList.vue'
+import AccessPage from './access/AccessPage.vue'
+import NameField from './access/NameField.vue'
+import SettingRow from './access/SettingRow.vue'
+import { accessError } from './access/errors'
 import { trpc } from '../lib/trpc'
-import GroupPicker, { type PickerItem } from './ui/GroupPicker.vue'
+import { useConfirm } from '../lib/confirm'
+import { useToast } from '../lib/toast'
+import { accessTarget, useAccess, type Group } from '../lib/access-store'
 
+const props = defineProps<{ group: Group }>()
+const emit = defineEmits<{ back: []; reload: [] }>()
 const { t } = useI18n()
+const toast = useToast()
+const { confirm } = useConfirm()
+const { users, setMember } = useAccess()
 
-type Group = {
-  id: string
-  name: string
-  createdAt: string
-  members: { userId: string }[]
-}
-type User = {
-  id: string
-  username: string
-  displayName?: string | null
-  isAdmin: boolean
-  isUserManager: boolean
+const members = computed(() => users.value.filter(u => props.group.members.some(m => m.userId === u.id)))
+const others = computed(() => users.value.filter(u => !members.value.includes(u)))
+async function member(userId: string, on: boolean) {
+  try { await setMember(props.group.id, userId, on) } catch (e) { toast.error((e as Error).message) }
 }
 
-const props = defineProps<{ group: Group; users: User[] }>()
-const emit  = defineEmits<{ back: []; reload: [] }>()
+async function rename(name: string) {
+  try { await trpc.group.rename.mutate({ id: props.group.id, name }) } catch (e) { throw new Error(accessError(e), { cause: e }) }
+  emit('reload')
+}
 
-// ── State ─────────────────────────────────────────────────────────────────────
-const sortedUsers   = computed(() =>
-  [...props.users].sort((a, b) => {
-    const aHas = isMember(a) ? 0 : 1
-    const bHas = isMember(b) ? 0 : 1
-    return aHas - bHas || a.username.localeCompare(b.username)
-  }),
-)
-const memberBusy    = ref<Record<string, boolean>>({})
-const deleteBusy    = ref(false)
-const deleteConfirm = ref(false)
-const error         = ref('')
-
-// ── Delete group ──────────────────────────────────────────────────────────────
-async function deleteGroup() {
-  deleteBusy.value = true
+const busy = ref(false)
+async function remove() {
+  if (!await confirm(t('access.groups.deleteText', { name: props.group.name }), { title: t('access.groups.delete'), confirmLabel: t('access.delete'), danger: true })) return
+  busy.value = true
   try {
     await trpc.group.delete.mutate({ id: props.group.id })
+    toast.success(t('access.groups.deleted', { name: props.group.name }))
     emit('back')
-  } catch (e: any) {
-    error.value = e?.message ?? t('uis.settings.GroupEditor.failedToDelete')
+  } catch (e) {
+    toast.error((e as Error).message)
   } finally {
-    deleteBusy.value = false
-    deleteConfirm.value = false
-  }
-}
-
-// ── Members ───────────────────────────────────────────────────────────────────
-function isMember(user: User) {
-  return props.group.members.some(m => m.userId === user.id)
-}
-
-const assignedMembers = computed<PickerItem[]>(() =>
-  sortedUsers.value
-    .filter(u => isMember(u))
-    .map(u => ({
-      id: u.id,
-      label: u.username,
-      avatarText: u.username.slice(0, 2).toUpperCase(),
-      avatarClass: avatarGradient(u.username),
-    })),
-)
-const availableMembers = computed<PickerItem[]>(() =>
-  sortedUsers.value
-    .filter(u => !isMember(u))
-    .map(u => ({
-      id: u.id,
-      label: u.username,
-      avatarText: u.username.slice(0, 2).toUpperCase(),
-      avatarClass: avatarGradient(u.username),
-    })),
-)
-
-async function toggleMember(userId: string) {
-  if (memberBusy.value[userId]) return
-  memberBusy.value[userId] = true
-  try {
-    const ids = new Set(props.group.members.map(m => m.userId))
-    if (ids.has(userId)) ids.delete(userId)
-    else ids.add(userId)
-    await trpc.group.setMembers.mutate({ id: props.group.id, userIds: [...ids] })
     emit('reload')
-  } catch (e: any) {
-    error.value = e?.message ?? t('uis.settings.GroupEditor.failed')
-  } finally {
-    memberBusy.value[userId] = false
+    busy.value = false
   }
 }
 </script>
 
 <template>
-  <div class="space-y-7">
+  <AccessPage :title="group.name" :subtitle="t('access.memberCount', members.length)" :back="t('access.groups.back')" @back="emit('back')">
+    <template #lead><AccessLead kind="group" :name="group.name" /></template>
 
-    <!-- ── Header ─────────────────────────────────────────────────────────── -->
-    <div class="flex items-center gap-2.5">
-
-      <!-- Back -->
-      <Button variant="ghost" size="icon-sm"
-        @click="$emit('back')"
-        class="text-base-content/70 hover:text-base-content shrink-0"
-        :tooltip="t('ui.settings.GroupEditor.backToGroups')" :aria-label="t('ui.settings.GroupEditor.backToGroups')"
-      >
-        <ChevronLeftIcon class="w-4 h-4" aria-hidden="true" />
-      </Button>
-
-      <!-- Name -->
-      <div class="flex items-center gap-2 flex-1 min-w-0">
-        <span class="text-base font-semibold text-base-content truncate">{{ group.name }}</span>
+    <AccessBlock :title="t('access.groups.members')">
+      <ul v-if="members.length" class="divide-y divide-base-300">
+        <li v-for="u in members" :key="u.id" class="flex items-center gap-3 px-4 py-2.5">
+          <button type="button" class="group flex min-w-0 flex-1 items-center gap-3 rounded-field text-left outline-none focus-visible:ring-3 focus-visible:ring-base-content/30" @click="accessTarget = { section: 'users', id: u.id }">
+            <AccessLead kind="user" :name="u.username" />
+            <span class="min-w-0">
+              <span class="block truncate text-sm text-base-content group-hover:underline">{{ u.username }}</span>
+              <span v-if="u.displayName || u.isAdmin" class="block truncate text-xs text-base-content/70">{{ u.isAdmin ? t('access.groups.adminMember') : u.displayName }}</span>
+            </span>
+          </button>
+          <Button variant="ghost" size="icon-sm" class="shrink-0 text-base-content/70 hover:text-error" :tooltip="t('access.groups.removeMember')" :aria-label="t('access.groups.removeNamed', { name: u.username })" @click="member(u.id, false)"><XIcon aria-hidden="true" /></Button>
+        </li>
+      </ul>
+      <p v-else class="px-4 py-4 text-sm text-base-content/70">{{ t('access.groups.empty') }}</p>
+      <div v-if="others.length" class="border-t border-base-300 px-2 py-1.5">
+        <AddPicker :items="others.map(u => ({ id: u.id, label: u.username, detail: u.displayName ?? undefined }))" :label="t('access.groups.addMember')" @add="id => member(id, true)">
+          <template #lead="{ id }"><AccessLead kind="user" :name="others.find(u => u.id === id)?.username ?? ''" small /></template>
+        </AddPicker>
       </div>
+    </AccessBlock>
 
-      <!-- Delete -->
-      <template v-if="!deleteConfirm">
-        <Button variant="ghost" size="icon-sm"
-          @click="deleteConfirm = true"
-          class="text-base-content/70 hover:text-primary hover:bg-primary/10 shrink-0"
-          :tooltip="t('ui.settings.GroupEditor.deleteGroup')" :aria-label="t('ui.settings.GroupEditor.deleteGroup')"
-        >
-          <Trash2Icon class="w-4 h-4" aria-hidden="true" />
-        </Button>
-      </template>
-      <template v-else>
-        <span class="text-xs text-error shrink-0">{{ t('ui.settings.GroupEditor.delete') }}</span>
-        <Button variant="destructive" size="xs" :disabled="deleteBusy" @click="deleteGroup">{{ t('ui.settings.GroupEditor.yes') }}</Button>
-        <Button variant="ghost" size="xs" @click="deleteConfirm = false">{{ t('ui.settings.GroupEditor.no') }}</Button>
-      </template>
-    </div>
+    <AccessBlock :title="t('access.title')" :hint="t('access.groups.accessHint')">
+      <AccessList :group="group.id" />
+    </AccessBlock>
 
-    <p v-if="error" role="alert" class="px-0.5 status-text text-error"><span class="status-tag">[ERR]</span> {{ error }}</p>
-
-    <!-- ── Members ─────────────────────────────────────────────────────────── -->
-    <div class="space-y-3">
-      <div class="flex items-center justify-between px-0.5">
-        <h4 class="text-2xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('ui.settings.GroupEditor.members') }}</h4>
-        <span class="text-xs text-base-content/70">{{ sortedUsers.filter(u => isMember(u)).length }} / {{ users.length }}</span>
-      </div>
-
-      <p v-if="users.length === 0" class="text-xs text-base-content/70 px-0.5">{{ t('ui.settings.GroupEditor.noUsers') }}</p>
-
-      <GroupPicker
-        v-else
-        :assigned="assignedMembers"
-        :available="availableMembers"
-        :busy="memberBusy"
-        @add="toggleMember"
-        @remove="toggleMember"
-      />
-    </div>
-
-  </div>
+    <AccessBlock :title="t('access.groups.settings')">
+      <NameField :label="t('access.name')" :value="group.name" :save="rename" />
+      <SettingRow class="border-t border-base-300" :title="t('access.groups.delete')" :hint="t('access.groups.deleteHint')">
+        <Button variant="outline" size="sm" class="shrink-0 text-error" :disabled="busy" @click="remove">{{ t('access.delete') }}</Button>
+      </SettingRow>
+    </AccessBlock>
+  </AccessPage>
 </template>
