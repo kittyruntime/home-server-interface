@@ -609,6 +609,11 @@ button:not([data-slot]):focus-visible,
 
 /* Toast host: a manual popover (top layer) that adds no box of its own, so
    vue-sonner's fixed-position toasts show above native dialogs. */
+/* The viewer has its buttons in that corner. */
+:root:has([data-viewer]) [data-sonner-toaster] {
+  top: 4.5rem !important;
+}
+
 .toast-layer {
   position: fixed;
   inset: 0 auto auto 0;

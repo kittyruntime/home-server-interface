@@ -44,6 +44,7 @@ const FILES = {
   'removable-drives': () => import('./removable-drives'),
   'vms': () => import('./vms'),
   'access': () => import('./access'),
+  'thumbnails': () => import('./thumbnails'),
   'whats-new': () => import('./whats-new'),
   'dashboard-files': () => import('./dashboard-files'),
   'proxy-routes': () => import('./proxy-routes'),

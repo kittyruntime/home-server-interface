@@ -164,7 +164,7 @@ func TestDoFinalizeRejectsSymlinkTempFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if fsErr := doFinalize(temp, dest, root, ""); fsErr == nil {
+	if fsErr := doFinalize(temp, dest, root, "", 0); fsErr == nil {
 		t.Fatal("expected symlink temp file to be rejected")
 	}
 	if _, err := os.Lstat(dest); !os.IsNotExist(err) {
@@ -187,7 +187,7 @@ func TestDoFinalizeRejectsHardLinkedTempFile(t *testing.T) {
 		t.Skipf("hard links unavailable: %v", err)
 	}
 
-	if fsErr := doFinalize(temp, dest, root, ""); fsErr == nil {
+	if fsErr := doFinalize(temp, dest, root, "", 0); fsErr == nil {
 		t.Fatal("expected hard-linked temp file to be rejected")
 	}
 	if _, err := os.Lstat(dest); !os.IsNotExist(err) {

@@ -44,6 +44,7 @@ type taskMsg struct {
 	NewName       string `json:"newName"`
 	DestFile      string `json:"destFile"`
 	TempFile      string `json:"tempFile"`
+	MtimeMs       int64  `json:"mtimeMs"`
 	ExpectedSha   string `json:"expectedSha"`
 	Mode          string `json:"mode"`
 	Owner         string `json:"owner"`
@@ -1005,7 +1006,7 @@ func handleTask(nc *nats.Conn, msg *nats.Msg) {
 		fsErr = validatePathsScoped(task.AllowedRoot, task.DestFile, task.TempFile)
 		if fsErr == nil {
 			err := withUser(task.LinuxUsername, func() error {
-				fsErr = doFinalize(task.TempFile, task.DestFile, task.AllowedRoot, task.ExpectedSha)
+				fsErr = doFinalize(task.TempFile, task.DestFile, task.AllowedRoot, task.ExpectedSha, task.MtimeMs)
 				if fsErr != nil {
 					return fsErr
 				}
@@ -1240,6 +1241,8 @@ func main() {
 		"root.fs.stat":                   handleStat,
 		"root.fs.diskusage":              handleDiskUsage,
 		"root.fs.details":                handleDetails,
+		"root.fs.thumb":                  handleThumb,
+		"root.fs.readable":               handleReadable,
 		"root.fs.versions":               handleFsVersions,
 		"root.fs.versionsAvailable":      handleFsVersionsAvailable,
 		"root.fs.versionLs":              handleFsVersionLs,

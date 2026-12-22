@@ -5,6 +5,7 @@ import uis from './fr/script/index'
 import lib from './fr/lib'
 import widgets from './fr/widgets'
 import access from './fr/access'
+import media from './fr/media'
 
 // Messages en français : mêmes clés que en.ts (un test le vérifie).
 export default {
@@ -945,6 +946,7 @@ export default {
   lib,
   widgets,
   access,
+  media,
   agentRequests: {
     prompt: 'Un assistant IA demande une modification | Un assistant IA demande {n} modifications',
     review: 'Examiner',
@@ -1374,7 +1376,7 @@ export default {
       duration: 'Durée',
       codecs: 'Codecs',
       container: 'Format',
-      noProbe: 'Installez ffprobe sur le NAS pour voir la durée et les codecs des fichiers audio et vidéo.',
+      noProbe: 'Installez ffmpeg sur le NAS pour voir la durée et les codecs des fichiers audio et vidéo.',
       volume: 'Volume',
       bytes: '{n} octets',
       mime: 'Type MIME',

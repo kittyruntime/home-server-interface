@@ -4,12 +4,13 @@ import { Separator } from '@/components/ui/separator'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import Tip from '../ui/Tip.vue'
 import { Button } from '@/components/ui/button'
-import { ArrowLeftIcon, BookmarkIcon, EyeIcon, ChevronDownIcon, ClipboardPasteIcon, CopyIcon, DownloadIcon, FileTextIcon, FolderPlusIcon, KeyRoundIcon, LayoutGridIcon, ListIcon, MenuIcon, PencilIcon, PlusIcon, RefreshCwIcon, ScissorsIcon, SearchIcon, Share2Icon, Trash2Icon, UploadIcon, XIcon } from '@lucide/vue'
+import { ArrowLeftIcon, BookmarkIcon, EyeIcon, ChevronDownIcon, ClipboardPasteIcon, CopyIcon, DownloadIcon, FileTextIcon, FolderPlusIcon, ImagesIcon, KeyRoundIcon, LayoutGridIcon, ListIcon, MenuIcon, PencilIcon, PlusIcon, RefreshCwIcon, ScissorsIcon, SearchIcon, Share2Icon, Trash2Icon, UploadIcon, XIcon } from '@lucide/vue'
 import { computed, inject, ref, nextTick, watch } from 'vue'
 import { Input } from '@/components/ui/input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import SortMenu from './SortMenu.vue'
+import { VIEWS, type FileView } from '../../lib/folder-view'
 import CopyPath from './CopyPath.vue'
 import { useFolderDrop, type DropAction } from '../../lib/file-drag'
 import { movesWindow, windowChromeKey } from '../../lib/window-chrome'
@@ -40,7 +41,7 @@ const props = defineProps<{
   selectedCount: number
   selectedEntries: Entry[]
   clipboard: { paths: readonly string[]; mode: 'copy' | 'cut' } | null
-  viewMode: 'list' | 'grid'
+  viewMode: FileView
   sidebarOpen: boolean
   /** Files here have owners and modes (not on a FAT, exFAT or NTFS drive). */
   permissions?: boolean
@@ -66,7 +67,7 @@ const emit = defineEmits<{
   'uploadClick': []
   'paste': []
   'refresh': []
-  'update:viewMode': [mode: 'list' | 'grid']
+  'update:viewMode': [mode: FileView]
   'toggleSidebar': []
   'openDisplaySettings': []
   'toggleBookmark': []
@@ -152,7 +153,7 @@ async function openSearch() {
 
         <!-- Selection actions -->
         <template v-if="selectedCount > 0">
-          <span class="text-xs tabular-nums text-base-content/70 select-none pl-1 pr-0.5">{{ selectedCount }} sel.</span>
+          <span class="text-xs tabular-nums text-base-content/70 select-none pl-1 pr-0.5">{{ t('media.selected', { n: selectedCount }) }}</span>
           <Button variant="ghost" size="icon-xs" @click="emit('clearSelection')" :tooltip="t('ui.files.FileToolbar.clearSelection')" :aria-label="t('ui.files.FileToolbar.clearSelection')"
             class="text-base-content/70 hover:text-base-content/80">
             <XIcon class="w-3.5 h-3.5" aria-hidden="true" />
@@ -236,25 +237,26 @@ async function openSearch() {
           <RefreshCwIcon class="w-4 h-4" aria-hidden="true" />
         </Button>
 
-        <!-- Bookmark the current folder (#199) -->
+        <!-- Bookmark the current folder (#199). On a phone it is in the folder's own
+             menu only, so the actions fit on one row. -->
         <Button v-if="currentPath" variant="ghost" size="sm"
           :tooltip="bookmarked ? t('files.bookmarks.remove') : t('files.bookmarks.add')"
           :aria-label="bookmarked ? t('files.bookmarks.remove') : t('files.bookmarks.add')"
           :aria-pressed="bookmarked"
-          :class="['px-2', bookmarked ? 'text-primary' : 'text-base-content/70']"
+          :class="['hidden @md:inline-flex px-2', bookmarked ? 'text-primary' : 'text-base-content/70']"
           @click="emit('toggleBookmark')">
           <BookmarkIcon :class="bookmarked ? 'fill-current' : ''" aria-hidden="true" />
         </Button>
 
         <!-- Sort and hidden files (#196) -->
-        <SortMenu @open-display-settings="emit('openDisplaySettings')" />
+        <SortMenu :view="viewMode" @open-display-settings="emit('openDisplaySettings')" />
 
         <!-- View toggle -->
         <ToggleGroup
           type="single" variant="tabs" size="sm"
           :model-value="viewMode"
           :aria-label="t('ui.files.FileToolbar.viewMode')"
-          @update:model-value="v => { if (v === 'list' || v === 'grid') emit('update:viewMode', v) }"
+          @update:model-value="v => { if (VIEWS.includes(v as FileView)) emit('update:viewMode', v as FileView) }"
         >
           <Tip :text="t('ui.files.FileToolbar.listView')"><ToggleGroupItem value="list" class="h-6" :aria-label="t('ui.files.FileToolbar.listView')">
             <ListIcon class="size-4" aria-hidden="true" />
@@ -262,12 +264,15 @@ async function openSearch() {
           <Tip :text="t('ui.files.FileToolbar.gridView')"><ToggleGroupItem value="grid" class="h-6" :aria-label="t('ui.files.FileToolbar.gridView')">
             <LayoutGridIcon class="size-4" aria-hidden="true" />
           </ToggleGroupItem></Tip>
+          <Tip :text="t('media.galleryView')"><ToggleGroupItem value="gallery" class="h-6" :aria-label="t('media.galleryView')">
+            <ImagesIcon class="size-4" aria-hidden="true" />
+          </ToggleGroupItem></Tip>
         </ToggleGroup>
 
         <!-- Search: collapsed to an icon until opened, so it doesn't permanently
            claim ~150px from the breadcrumb (tight in a narrow desktop-mode
            window, tighter still on a phone). -->
-        <div v-if="currentPath" class="flex items-center ml-1 border-l border-base-300 pl-2">
+        <div v-if="currentPath" class="flex items-center @xl:ml-1 @xl:border-l @xl:border-base-300 @xl:pl-2">
           <Button variant="ghost" size="icon-sm" v-if="!searchOpen" @click="openSearch" :tooltip="t('ui.files.FileToolbar.search')" :aria-label="t('ui.files.FileToolbar.searchThisFolder')"
             class="text-base-content/70 hover:text-base-content">
             <SearchIcon class="w-4 h-4" aria-hidden="true" />

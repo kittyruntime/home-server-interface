@@ -18,6 +18,7 @@ import {
 } from '../services/upload.service'
 import { wallpaperPath } from '../services/wallpaper-storage'
 import { authenticateRequest } from '../utils/request-auth'
+import { THUMB_SIZES, startThumbSweep, thumbnail, type ThumbSize } from '../services/thumbnails'
 
 const UPLOAD_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const CANCEL_CLEANUP_WAIT_MS = 3_000
@@ -49,6 +50,12 @@ function parseRange(
 
   if (start > end || start >= size) return { start, end, satisfiable: false }
   return { start, end: Math.min(end, size - 1), satisfiable: true }
+}
+
+/** When the file was last changed on the sender's side (ms), so a photo keeps its date; nothing when absent or absurd. */
+export function uploadTime(header: string | string[] | undefined, now = Date.now()): number | undefined {
+  const ms = Number(header)
+  return Number.isSafeInteger(ms) && ms > 0 && ms <= now + 86_400_000 ? ms : undefined
 }
 
 // ── Shared helpers ────────────────────────────────────────────────────────────
@@ -136,6 +143,7 @@ async function finalizeUploadState(
       destFile:      join(state.destDir, state.fileName),
       allowedRoot:   allowedRoot ?? '',
       expectedSha,
+      mtimeMs:       state.mtimeMs ?? 0,
     },
     user.userId,
     { dst: join(state.destDir, state.fileName) },
@@ -369,6 +377,44 @@ export async function fileRoutes(app: FastifyInstance) {
     return reply.send(createReadStream(filePath))
   })
 
+  // ── GET /files/thumb?path=<path>&size=<size> ─────────────────────────────
+  //
+  // Fetched with the session in a header, as the API is, so nothing secret goes
+  // in the address and the browser can keep the picture. The address carries
+  // the file's date (v): a changed file has another one.
+  //
+  // A folder shows hundreds at once: a limit of its own instead of the
+  // general one, which would leave the rest of the dashboard without any.
+  startThumbSweep()
+  app.get('/files/thumb', { config: { rateLimit: { max: 6000, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const user = await authenticateRequest(req)
+    if (!user) return reply.status(401).send('Unauthorized')
+    const { path: rawPath, size: rawSize } = req.query as Record<string, string>
+    const size = Number(rawSize) as ThumbSize
+    if (typeof rawPath !== 'string' || !rawPath.startsWith('/') || rawPath.includes('\0') || !THUMB_SIZES.includes(size))
+      return reply.status(400).send('Invalid parameters')
+    const filePath = normalize(rawPath)
+    const allowedRoot = await resolveAllowedRoot(user.userId, user.isAdmin, filePath, 'canRead')
+    if (allowedRoot === undefined) return reply.status(403).send('Forbidden')
+    const linuxUsername = await getLinuxUser(user.userId)
+    if (!linuxUsername) return reply.status(403).send('Forbidden')
+    try {
+      const thumb = await thumbnail({ path: filePath, size, linuxUsername, allowedRoot: allowedRoot ?? '' })
+      reply.header('Cache-Control', 'private, max-age=604800')
+      // Two accounts may share a browser: what one may see is not the other's.
+      reply.header('Vary', 'Authorization')
+      reply.header('X-Content-Type-Options', 'nosniff')
+      if (thumb.duration) reply.header('X-Duration', String(thumb.duration))
+      if (!thumb.data.length) return reply.status(204).send()
+      return reply.type('image/jpeg').send(thumb.data)
+    } catch (e: any) {
+      if (e?.code === 'EACCES') return reply.status(403).send('Permission denied')
+      if (e?.code === 'ENOENT') return reply.status(404).send('Not found')
+      reply.header('Cache-Control', 'no-store')
+      return reply.status(503).send('No thumbnail for now')
+    }
+  })
+
   // ── GET /files/wallpaper-image?token=<wallpaper-token> ───────────────────
   //
   // Same rationale as /files/download's token: a CSS background-image URL
@@ -526,6 +572,7 @@ export async function fileRoutes(app: FastifyInstance) {
         ownerUserId: user.userId,
         received: new Set(), totalChunks, fileName, destDir, tempPath,
         linuxUser, allowedRoot: allowedRoot ?? '', createdAt: Date.now(), lastActivityAt: Date.now(),
+        mtimeMs: uploadTime(req.headers['x-last-modified']),
         totalBytes, activeWrites: 0, cancelled: false, writeIdleWaiters: [],
       }
       // A concurrent first chunk or cancellation may have won during the

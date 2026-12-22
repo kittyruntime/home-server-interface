@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   what each person really gets, groups included. A click on a cell changes it.
 - An administrator can reset the password of someone who forgot it, from their
   page: a temporary one to change at the next sign-in. Their open sessions end.
+- Files shows thumbnails of pictures, videos and album covers. Videos, covers and
+  formats such as HEIC need `ffmpeg` on the server; JPEG, PNG and GIF do not.
+- Files has a gallery view, by month, with a choice of picture size. A folder
+  mostly made of photos or videos opens in the view that suits it, and a view
+  picked in a folder is remembered for it. Turn this off in Files > Settings.
+- A full-screen viewer for photos, videos and music: arrows or swipe to go on,
+  zoom, slideshow, details, download, share and delete. Subtitles next to a
+  video (`.srt`, `.vtt`) are offered.
+- Files can show only photos, videos, music, documents or archives.
 - Groups and places can be renamed, and a new user can join groups right away.
 
 ### Changed
@@ -20,11 +29,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings > Users, Places and Groups: each opens a page where everything is
   set, access included. Only those who have an access are listed, and an access
   that comes from a group says which one. Groups are set from a user's page too.
+- An uploaded file keeps its original date instead of the date of the upload.
 - Writing, deleting or sharing now brings reading along, since nothing works
   without it.
 
 ### Fixed
 
+- Select all in Files no longer takes files that the filter hides.
 - Removing a place asks first: it took a single click. Making someone an
   administrator asks too.
 - A change of access the server refuses is said and undone on screen, instead

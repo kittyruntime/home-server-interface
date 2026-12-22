@@ -6,6 +6,7 @@ import { slowClick } from '../../lib/slow-click'
 import { isTouchClick } from '../../lib/touch'
 import { endFileDrag, useFolderDrop, type DropAction } from '../../lib/file-drag'
 import { extensionOf, type Column, type SortField } from '../../lib/file-sort'
+import FileThumb from './FileThumb.vue'
 import FileTypeIcon from './FileTypeIcon.vue'
 import { Button } from '@/components/ui/button'
 import SortableHeader from '../ui/SortableHeader.vue'
@@ -128,13 +129,13 @@ function fileExt(name: string): string {
       <div
         @click.stop="emit('selectEntry', entry, $event)"
         class="touch-target -m-2 grid shrink-0 place-items-center"
-        :aria-label="`Select ${entry.name}`"
+        :aria-label="$t('media.selectNamed', { name: entry.name })"
       >
         <Checkbox :model-value="selected.has(entry.path)" tabindex="-1" aria-hidden="true" class="pointer-events-none" />
       </div>
 
-      <FileTypeIcon v-if="entry.type === 'dir'" :name="entry.name" dir class="w-4 h-4 shrink-0" aria-hidden="true" />
-      <FileTypeIcon v-else :name="entry.name" class="w-4 h-4 shrink-0" aria-hidden="true" />
+      <FileTypeIcon v-if="entry.type === 'dir'" :name="entry.name" dir class="-ml-0.5 mr-0.5 size-5 shrink-0" aria-hidden="true" />
+      <FileThumb v-else :file="entry" icon="size-4" class="-my-1.5 -ml-1 size-6 shrink-0 rounded-sm" />
 
       <template v-if="renamingPath === entry.path">
         <Input
@@ -268,7 +269,7 @@ function fileExt(name: string): string {
         <TableCell class="pl-3 pr-1 py-2.5 w-7" @click.stop>
           <Checkbox
             :model-value="selected.has(entry.path)"
-            :aria-label="`Select ${entry.name}`"
+            :aria-label="$t('media.selectNamed', { name: entry.name })"
             :class="['transition-opacity', selected.has(entry.path) ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 focus-visible:opacity-100']"
             @click.prevent="emit('selectEntry', entry, $event)"
           />
@@ -277,8 +278,8 @@ function fileExt(name: string): string {
         <!-- Name -->
         <TableCell class="px-3 py-2.5">
           <div class="flex items-center gap-2.5">
-            <FileTypeIcon v-if="entry.type === 'dir'" :name="entry.name" dir class="w-4 h-4 shrink-0" aria-hidden="true" />
-            <FileTypeIcon v-else :name="entry.name" class="w-4 h-4 shrink-0" aria-hidden="true" />
+            <FileTypeIcon v-if="entry.type === 'dir'" :name="entry.name" dir class="-ml-0.5 mr-0.5 size-5 shrink-0" aria-hidden="true" />
+            <FileThumb v-else :file="entry" icon="size-4" class="-my-1.5 -ml-1 size-6 shrink-0 rounded-sm" />
 
             <template v-if="renamingPath === entry.path">
               <Input
@@ -312,7 +313,7 @@ function fileExt(name: string): string {
                 variant="ghost" size="icon-xs"
                 @click.stop="emit('openFile', entry)"
                 :tooltip="$t('ui.files.FileListView.preview')"
-                :aria-label="`Preview ${entry.name}`"
+                :aria-label="`${$t('ui.files.FileListView.preview')} ${entry.name}`"
                 class="shrink-0 text-base-content/70 opacity-0 hover:text-primary focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
               >
                 <EyeIcon class="size-4" aria-hidden="true" />

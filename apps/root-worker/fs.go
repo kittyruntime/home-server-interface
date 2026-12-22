@@ -816,7 +816,9 @@ func doDelete(path string) *fsError {
 // on match, atomically renames it into place (same directory, so rename
 // never crosses a filesystem). On mismatch the temp file is removed so no
 // corrupt partial is left behind.
-func doFinalize(tempFile, destFile, allowedRoot, expectedSha string) *fsError {
+// mtimeMs is when the file was last changed where it comes from: a photo keeps
+// its date. 0 leaves the time of the upload.
+func doFinalize(tempFile, destFile, allowedRoot, expectedSha string, mtimeMs int64) *fsError {
 	tempDir := filepath.Dir(filepath.Clean(tempFile))
 	destDir := filepath.Dir(filepath.Clean(destFile))
 	if tempDir != destDir {
@@ -846,6 +848,11 @@ func doFinalize(tempFile, destFile, allowedRoot, expectedSha string) *fsError {
 	if expectedSha != "" && hex.EncodeToString(h.Sum(nil)) != strings.ToLower(expectedSha) {
 		_ = unix.Unlinkat(dirFD, tempName, 0)
 		return &fsError{Code: "ECHECKSUM", Message: "checksum mismatch: file corrupted in transfer"}
+	}
+
+	if mtimeMs > 0 {
+		// The upload stands without it: some drives keep no times.
+		_ = unix.UtimesNanoAt(dirFD, tempName, []unix.Timespec{{Nsec: unix.UTIME_NOW}, unix.NsecToTimespec(mtimeMs * int64(time.Millisecond))}, unix.AT_SYMLINK_NOFOLLOW)
 	}
 
 	if err := unix.Renameat(dirFD, tempName, dirFD, destName); err != nil {

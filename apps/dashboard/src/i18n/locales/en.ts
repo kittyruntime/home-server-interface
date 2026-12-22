@@ -4,6 +4,7 @@ import uis from './en/script/index'
 import lib from './en/lib'
 import widgets from './en/widgets'
 import access from './en/access'
+import media from './en/media'
 // English messages: the source language. Every key here must exist in the
 // other languages (a test checks it); text says what the UI says, nothing more.
 export default {
@@ -944,6 +945,7 @@ export default {
   lib,
   widgets,
   access,
+  media,
   agentRequests: {
     prompt: 'An AI assistant asks for a change | An AI assistant asks for {n} changes',
     review: 'Review',
@@ -1373,7 +1375,7 @@ export default {
       duration: 'Duration',
       codecs: 'Codecs',
       container: 'Format',
-      noProbe: 'Install ffprobe on the NAS to see the duration and codecs of audio and video files.',
+      noProbe: 'Install ffmpeg on the NAS to see the duration and codecs of audio and video files.',
       volume: 'Volume',
       bytes: '{n} bytes',
       mime: 'MIME type',

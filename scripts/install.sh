@@ -967,7 +967,7 @@ OPTIONAL_DEPS=(
   "mkfs.xfs:xfsprogs:XFS formatting"
   "mkfs.btrfs:btrfs-progs:Btrfs formatting"
   "mkfs.fat:dosfstools:FAT32 formatting"
-  "ffprobe:ffmpeg:media details in Files"
+  "ffmpeg:ffmpeg:thumbnails of videos and more pictures in Files"
   "ntfs-3g:ntfs-3g:NTFS USB drives"
   "virsh:libvirt-daemon-system libvirt-clients qemu-system-x86 qemu-utils ovmf swtpm:virtual machines"
 )

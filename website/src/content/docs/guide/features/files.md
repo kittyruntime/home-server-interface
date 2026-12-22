@@ -15,11 +15,16 @@ A full file manager in the browser.
 The sidebar lists the Places you can open, your **bookmarks**, your **Shared
 links** and the **Trash**. The path above the files can be copied with a click.
 
-- **List or grid**: switch the view from the toolbar. **Sort and display**
+- **List, grid or gallery**: switch the view from the toolbar. The gallery shows
+  photos and videos by month. A folder mostly made of photos or videos opens in
+  the view that suits it; a view you pick in a folder is remembered for that
+  folder. **Sort and display**
   sorts by name (A-Z or Z-A), last or first modified, size or type, picks the
   columns of the list view (size, modified, type), the default view, and shows
   or hides hidden files (those whose name starts with a dot). These choices are
   kept on your account, so they follow you to another browser.
+- **Types**: in a folder that mixes them, show only photos, videos, music,
+  documents or archives.
 - **Filter and search**: **Filter by name** narrows the open folder; **Search**
   looks for a name in the folder and every folder under it.
 - **Bookmarks**: add a folder from its menu, or drop it on the Bookmarks list.
@@ -66,14 +71,19 @@ On a Mac, Cmd works in place of Ctrl for these shortcuts, except Ctrl+H.
 
 Uploads are chunked and resumable: each chunk retries after a network blip,
 uploads can be paused and resumed, and the server checks the whole file's
-SHA-256 against the one the browser computed. Each upload shows in the
+SHA-256 against the one the browser computed. The file keeps its original date. Each upload shows in the
 Activity panel with its percent, speed and time left. An upload interrupted by
 closing the page asks for the file again to pick up where it stopped.
 
 ## Previews and the editor
 
-- **Previews**: images, video, audio and PDF open in a preview. A PDF can also
-  be opened in a new tab.
+- **Photos, videos and music** open in a full-screen viewer: arrow keys or a
+  swipe for the next one, zoom, slideshow, details, download, share and delete.
+  Subtitles named after a video (`Film.srt`, `Film.fr.vtt`) can be turned on in
+  the player. A video the browser cannot play can still be downloaded.
+- **Thumbnails** of JPEG, PNG and GIF pictures always work. Videos, album covers
+  and other formats (WebP, TIFF, HEIC) need `ffmpeg` on the server.
+- **PDF** files open in a preview, or in a new tab.
 - **Editor**: text and code files open in a built-in editor, with a Format
   action (Shift-Alt-F) for JSON, YAML, CSS, HTML, Markdown, JavaScript and
   TypeScript. A binary file is not opened: download it instead.
@@ -83,7 +93,7 @@ closing the page asks for the file again to pick up where it stopped.
 **Properties** shows an item's kind, size, location, dates, the volume it is
 on, its permissions, owner and group. For a folder, **Calculate** counts its
 files, folders and total size. For audio and video, **Read** gives the
-duration, dimensions and codecs when `ffprobe` is installed on the server.
+duration, dimensions and codecs when `ffprobe` (part of `ffmpeg`) is installed on the server.
 With **Advanced mode** on (in My profile), the raw UID and GID are shown too.
 
 Administrators can change the Linux permissions of a file or folder (read,

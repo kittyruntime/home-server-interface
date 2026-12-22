@@ -141,6 +141,7 @@ async function sendChunkWithRetry(
           'X-Chunk-Offset': String(index * CHUNK_SIZE),
           'X-Total-Chunks': String(totalChunks),
           'X-Total-Bytes':  String(file.size),
+          'X-Last-Modified': String(file.lastModified),
           'X-File-Name':    encodeURIComponent(file.name),
           'X-Dest-Dir':     encodeURIComponent(t.destDir),
         },

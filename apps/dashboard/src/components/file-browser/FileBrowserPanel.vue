@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Item } from '@/components/ui/item'
 import { LOADING } from '../../lib/loading'
 import LoadingState from '../ui/LoadingState.vue'
-import { ref, shallowRef, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { ref, shallowRef, computed, defineAsyncComponent, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { trpc } from '../../lib/trpc'
 import { useAuth } from '../../lib/auth'
 import { useNotifications } from '../../lib/notifications'
@@ -34,6 +34,11 @@ import SharedLinksSection from '../SharedLinksSection.vue'
 import FileToolbar from './FileToolbar.vue'
 import FileListView from './FileListView.vue'
 import FileGridView from './FileGridView.vue'
+import FileGalleryView from './FileGalleryView.vue'
+import FileThumb from './FileThumb.vue'
+import TypeFilter from './TypeFilter.vue'
+import { categoryOf, isViewable, type Category } from '../../lib/file-category'
+import { chooseView, suggestedView, viewOf, type FileView } from '../../lib/folder-view'
 import FilePreviewModal from './preview/FilePreviewModal.vue'
 import FilePropertiesModal from './FilePropertiesModal.vue'
 import VersionsModal from './VersionsModal.vue'
@@ -55,6 +60,8 @@ import { ArchiveIcon, BookmarkIcon, HistoryIcon, ClipboardCopyIcon, ClipboardPas
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from '@/components/ui/context-menu'
 
 const { t } = useI18n()
+
+const MediaViewer = defineAsyncComponent(() => import('./viewer/MediaViewer.vue'))
 
 type Entry = { name: string; path: string; type: 'dir' | 'file'; size: number | null; mtime: string }
 type Place = { id: string; name: string; path: string; icon?: string | null; trashEnabled?: boolean }
@@ -151,7 +158,11 @@ function navigateToSearchResult(r: SearchResult) {
   }
   searchQuery.value = ''
   searchResults.value = []
-  navigate(targetPath)
+  void navigate(targetPath).then(() => {
+    if (r.isDir) return
+    const i = displayEntries.value.findIndex(e => e.path === r.path)
+    if (i >= 0) void nextTick(() => selectAt(i, false))
+  })
 }
 
 // Clear search when the active place changes
@@ -162,9 +173,19 @@ watch(activePlaceId, () => {
 
 // ── sort and hidden files (#196): per-account display preferences ───────────
 const { filePrefs, setFilePrefs, setSort } = useFilePrefs()
-const viewMode = computed(() => filePrefs.value.view)
-const sortField = computed(() => filePrefs.value.sortField)
-const sortDir = computed(() => filePrefs.value.sortDir)
+// The view of this folder: the one picked in it, the one that suits its
+// photos or films, or the general one.
+const suggestion = computed(() => filePrefs.value.autoView ? suggestedView(entries.value) : null)
+const viewMode = computed(() => viewOf(currentPath.value, filePrefs.value.view, filePrefs.value.folderViews, suggestion.value))
+function pickView(view: FileView) {
+  if (currentPath.value) setFilePrefs(chooseView(currentPath.value, view, filePrefs.value.folderViews, suggestion.value))
+}
+// The gallery goes by date, the latest first unless one asked otherwise.
+const sort = computed(() => viewMode.value === 'gallery' && filePrefs.value.sortField !== 'modified'
+  ? { field: 'modified' as const, dir: 'desc' as const }
+  : { field: filePrefs.value.sortField, dir: filePrefs.value.sortDir })
+const sortField = computed(() => sort.value.field)
+const sortDir = computed(() => sort.value.dir)
 
 const activeUploads = computed(() =>
   uploads.tasks.value.filter(
@@ -173,7 +194,7 @@ const activeUploads = computed(() =>
 )
 
 const sortedEntries = computed(() =>
-  sortEntries(visibleEntries(entries.value, filePrefs.value.showHidden), { field: sortField.value, dir: sortDir.value }),
+  sortEntries(visibleEntries(entries.value, filePrefs.value.showHidden), sort.value),
 )
 
 function onHeaderSort(field: SortField) {
@@ -185,10 +206,21 @@ const showFilter  = ref(false)
 const filterQuery = ref('')
 const filterInput = ref<InstanceType<typeof Input> | null>(null)
 
+// One family of files (photos, films...); folders leave with the others.
+const category = ref<Category | null>(null)
+
 const displayEntries = computed(() => {
   const q = filterQuery.value.trim().toLowerCase()
-  if (!q) return sortedEntries.value
-  return sortedEntries.value.filter(e => e.name.toLowerCase().includes(q))
+  const only = category.value
+  if (!q && !only) return sortedEntries.value
+  return sortedEntries.value.filter(e => (!q || e.name.toLowerCase().includes(q)) && (!only || (e.type === 'file' && categoryOf(e.name) === only)))
+})
+// What a filter hides is no longer selected: nothing out of sight is deleted.
+watch(displayEntries, shown => {
+  if (!selected.value.size) return
+  const paths = new Set(shown.map(e => e.path))
+  const next = [...selected.value].filter(p => paths.has(p))
+  if (next.length !== selected.value.size) selected.value = new Set(next)
 })
 
 function openFilter() {
@@ -208,7 +240,7 @@ const rootEl = ref<HTMLElement | null>(null)
 const ownsKeys = () => ownsKeyboard(rootEl.value, !!props.desktopWindow)
 
 // The list or grid shown, to scroll to an item it has not rendered yet.
-const viewRef = ref<{ revealPath(path: string): void } | null>(null)
+const viewRef = ref<{ revealPath(path: string): void; columns?(): number; step?(path: string | null, key: string): Entry | null } | null>(null)
 
 // Keyboard cursor: the item the arrows move from (the last one moved to).
 const cursorPath = ref<string | null>(null)
@@ -238,8 +270,13 @@ function navigationKey(e: KeyboardEvent, plain: boolean): boolean {
   const from = cursorPath.value ?? selectionAnchor.value
   const current = from ? list.findIndex(x => x.path === from) : -1
   const shiftOnly = e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
+  if ((plain || shiftOnly) && viewRef.value?.step && /^(Arrow|Home$|End$)/.test(e.key)) {
+    const to = viewRef.value.step(from, e.key)
+    if (to) selectAt(list.findIndex(x => x.path === to.path), shiftOnly)
+    return true
+  }
   if (plain || shiftOnly) {
-    const to = moveIndex(current, list.length, e.key)
+    const to = moveIndex(current, list.length, e.key, viewRef.value?.columns?.())
     if (to !== null) {
       if (to >= 0) selectAt(to, shiftOnly)
       return true
@@ -259,7 +296,7 @@ function navigationKey(e: KeyboardEvent, plain: boolean): boolean {
 
 function fileShortcut(e: KeyboardEvent): boolean {
   if (!ownsKeys()) return false
-  if (showShared.value || renamingPath.value || !currentPath.value || document.querySelector('dialog[open]')) return false
+  if (showShared.value || renamingPath.value || viewing.value || !currentPath.value || document.querySelector('dialog[open], [data-viewer]')) return false
   const el = document.activeElement as HTMLElement | null
   const tag = el?.tagName?.toLowerCase()
   if (tag === 'input' || tag === 'textarea' || tag === 'select' || el?.isContentEditable) return false
@@ -284,7 +321,7 @@ function fileShortcut(e: KeyboardEvent): boolean {
 }
 
 function onGlobalKeydown(e: KeyboardEvent) {
-  if (!ownsKeys()) return
+  if (!ownsKeys() || document.querySelector('[data-viewer]')) return
   if (fileShortcut(e)) return
   // Ctrl+H shows or hides dotfiles, as in desktop file managers.
   if (e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'h' && !showShared.value) {
@@ -309,7 +346,18 @@ function onGlobalKeydown(e: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
 
+// Photos, films and music open over the whole screen, and lead to one another.
+const viewing = ref<string | null>(null)
+const viewable = computed(() => displayEntries.value.filter(e => e.type === 'file' && isViewable(e.name)))
+function closeViewer(last: string) {
+  viewing.value = null
+  // Back on the one last seen.
+  const i = displayEntries.value.findIndex(e => e.path === last)
+  if (i >= 0) void nextTick(() => selectAt(i, false))
+}
+
 function openFile(entry: Entry) {
+  if (isViewable(entry.name)) { viewing.value = entry.path; return }
   if (props.desktopWindow) {
     openFilePreview({ path: entry.path, name: entry.name, size: entry.size })
   } else {
@@ -445,7 +493,9 @@ async function navigate(path: string) {
   selected.value = new Set()
   selectionAnchor.value = null
   try {
-    entries.value = (await trpc.fs.list.query({ path })) as Entry[]
+    const list = (await trpc.fs.list.query({ path })) as Entry[]
+    if (path !== currentPath.value) category.value = null
+    entries.value = list
     currentPath.value = path
   } catch (e: any) {
     error.value = e?.message ?? t('uis.files.FileBrowserPanel.failedToReadDirectory')
@@ -470,7 +520,7 @@ function selectEntry(entry: Entry, e: MouseEvent) {
   e.stopPropagation()
 
   if (e.shiftKey && selectionAnchor.value !== null) {
-    const paths = entries.value.map(en => en.path)
+    const paths = displayEntries.value.map(en => en.path)
     const fromIdx = paths.indexOf(selectionAnchor.value)
     const toIdx   = paths.indexOf(entry.path)
     if (fromIdx !== -1) {
@@ -530,8 +580,15 @@ function handleGridCardDblClick(entry: Entry) {
 }
 
 function selectAll() {
-  selected.value = new Set(entries.value.map(e => e.path))
+  // What is shown: a filter must not leave hidden files selected.
+  selected.value = new Set(displayEntries.value.map(e => e.path))
   selectionAnchor.value = null
+}
+
+function selectMany(paths: string[], on: boolean) {
+  const next = new Set(selected.value)
+  for (const p of paths) if (on) next.add(p); else next.delete(p)
+  selected.value = next
 }
 
 function clearSelection() {
@@ -688,9 +745,8 @@ function deleteMessage(paths: string[]): string {
 
 type Trashed = { placeId: string; entry: { id: string; name: string } }
 
-async function doDelete() {
-  if (!selected.value.size) return
-  const paths = [...selected.value]
+async function doDelete(paths = [...selected.value]) {
+  if (!paths.length) return
   // Each item goes to its place's trash when it has one; only the others are
   // deleted for good, and only those are asked about.
   const permanent = paths.filter(p => !trashPlaceFor(p))
@@ -736,8 +792,7 @@ async function undoTrash(items: Trashed[]) {
   refresh()
 }
 
-async function downloadSelected() {
-  const entry = selectedEntries.value[0]
+async function downloadSelected(entry = selectedEntries.value[0]) {
   if (!entry || entry.type !== 'file') return
   const url = await downloadUrl(entry.path)
   const a = document.createElement('a')
@@ -1061,7 +1116,7 @@ watch(pendingFolder, path => {
           @upload-click="fileInput?.click()"
           @paste="doPaste"
           @refresh="refresh"
-          @update:view-mode="setFilePrefs({ view: $event })"
+          @update:view-mode="pickView"
           @open-display-settings="openSettings('display')"
           :bookmarked="currentBookmarked"
           :to-trash="selectionToTrash"
@@ -1071,10 +1126,13 @@ watch(pendingFolder, path => {
           @search="handleSearch"
         />
 
+        <TypeFilter v-if="currentPath && !isSearchMode && !loading" v-model="category" :entries="sortedEntries" />
+
         <!-- Content area -->
         <ContextMenu @update:open="onMenuOpen">
           <ContextMenuTrigger as-child :disabled="!currentPath && selected.size === 0" @pointerdown.capture="onMenuPointerDown">
             <div
+              data-file-scroller
               class="flex-1 overflow-auto relative"
               @dragenter="handleDragEnter"
               @dragleave="handleDragLeave"
@@ -1128,7 +1186,7 @@ watch(pendingFolder, path => {
                     <!-- directory icon -->
                     <FileTypeIcon v-if="r.isDir" :name="r.name" dir class="w-4 h-4 shrink-0" aria-hidden="true" />
                     <!-- file icon -->
-                    <FileTypeIcon v-else :name="r.name" class="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <FileThumb v-else :file="r" icon="size-4" class="size-8 shrink-0 rounded-sm" />
                     <div class="flex-1 min-w-0">
                       <div class="text-sm text-base-content font-medium truncate">{{ r.name }}</div>
                       <div class="text-xs text-base-content/70 font-mono truncate">{{ r.relativePath }}</div>
@@ -1159,7 +1217,7 @@ watch(pendingFolder, path => {
                     @keydown.escape="closeFilter"
                     class="h-7 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
                   />
-                  <span v-if="filterQuery" class="text-2xs text-base-content/70">{{ displayEntries.length }} of {{ sortedEntries.length }}</span>
+                  <span v-if="filterQuery" class="text-2xs text-base-content/70">{{ t('media.position', { n: displayEntries.length, total: sortedEntries.length }) }}</span>
                   <Button variant="ghost" size="icon-xs" @click="closeFilter" class="text-base-content/70 hover:text-base-content">
                     <XIcon class="w-3.5 h-3.5" aria-hidden="true" />
                   </Button>
@@ -1172,6 +1230,7 @@ watch(pendingFolder, path => {
                   @drag-start="onEntryDragStart"
                   @drop-into="moveInto"
                   v-if="viewMode === 'grid'"
+                  :tile-size="filePrefs.tileSize"
                   :entries="displayEntries"
                   :selected="selected"
                   :renaming-path="renamingPath"
@@ -1189,6 +1248,31 @@ watch(pendingFolder, path => {
                   @cancel-rename="cancelRename"
                   @update:rename-value="renameValue = $event"
                   @open-file="openFile"
+                />
+
+                <FileGalleryView
+                  v-else-if="viewMode === 'gallery'"
+                  ref="viewRef"
+                  :key="`gallery:${currentPath ?? ''}`"
+                  :entries="displayEntries"
+                  :tile-size="filePrefs.tileSize"
+                  :selected="selected"
+                  :renaming-path="renamingPath"
+                  :rename-value="renameValue"
+                  :pending-paths="pendingPaths"
+                  :creating-folder="creatingFolder"
+                  :creating-file="creatingFile"
+                  :upload-tasks="activeUploads"
+                  @drag-start="onEntryDragStart"
+                  @drop-into="moveInto"
+                  @card-click="handleGridCardClick"
+                  @card-dbl-click="handleGridCardDblClick"
+                  @select-entry="selectEntry"
+                  @select-many="selectMany"
+                  @contextmenu="selectForContextMenu"
+                  @commit-rename="commitRename"
+                  @cancel-rename="cancelRename"
+                  @update:rename-value="renameValue = $event"
                 />
 
                 <!-- List view -->
@@ -1301,6 +1385,18 @@ watch(pendingFolder, path => {
     :path="shareTarget.path"
     :name="shareTarget.name"
     @close="shareTarget = null"
+  />
+
+  <MediaViewer
+    v-if="viewing"
+    :items="viewable"
+    :start="viewing"
+    :folder="entries"
+    :to-trash="!!trashPlaceFor(viewing)"
+    @close="closeViewer"
+    @download="downloadSelected"
+    @share="e => shareTarget = { path: e.path, name: e.name }"
+    @remove="e => doDelete([e.path])"
   />
 
   <FilePreviewModal

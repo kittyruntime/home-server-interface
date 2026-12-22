@@ -40,7 +40,14 @@ const zPreferences = z.object({
     showRoot: z.boolean().optional().catch(undefined),
     // Properties window sections folded away.
     foldedSections: z.array(z.enum(['storage', 'general', 'dates', 'permissions', 'details'])).max(5).optional().catch(undefined),
-    view: z.enum(['list', 'grid']).optional().catch(undefined),
+    view: z.enum(['list', 'grid', 'gallery']).optional().catch(undefined),
+    // Size of the thumbnails, and the view chosen in particular folders.
+    tileSize: z.enum(['s', 'm', 'l']).optional().catch(undefined),
+    autoView: z.boolean().optional().catch(undefined),
+    folderViews: z.array(z.object({
+      path: z.string().min(1).max(4096),
+      view: z.enum(['list', 'grid', 'gallery']),
+    })).max(200).optional().catch(undefined),
     // Bookmarked folders (#199), in the user's order.
     bookmarks: z.array(z.object({
       path: z.string().min(1).max(4096),

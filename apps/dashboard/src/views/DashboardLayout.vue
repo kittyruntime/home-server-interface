@@ -295,7 +295,7 @@ function onPaletteKey(e: KeyboardEvent) {
     if (e.key !== '/') { e.preventDefault(); paletteOpen.value = false }
     return
   }
-  if (document.querySelector('dialog[open]')) return
+  if (document.querySelector('dialog[open], [data-viewer]')) return
   e.preventDefault()
   paletteOpen.value = true
 }

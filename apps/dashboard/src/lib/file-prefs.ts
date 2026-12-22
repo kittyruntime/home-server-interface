@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { COLUMNS, type Column, type FileSort, type SortDir, type SortField } from './file-sort'
+import { normalizeFolderViews, VIEWS, type FileView, type FolderView } from './folder-view'
 import { normalizeBookmarks, type Bookmark } from './bookmarks'
 
 // File manager display preferences (#196): sort, visible columns, hidden files
@@ -10,6 +11,9 @@ import { normalizeBookmarks, type Bookmark } from './bookmarks'
 export const PROP_SECTIONS = ['storage', 'general', 'dates', 'permissions', 'details'] as const
 export type PropSectionId = typeof PROP_SECTIONS[number]
 
+export const TILE_SIZES = ['s', 'm', 'l'] as const
+export type TileSize = typeof TILE_SIZES[number]
+
 export interface FilePrefs {
   sortField: SortField
   sortDir: SortDir
@@ -17,7 +21,12 @@ export interface FilePrefs {
   showHidden: boolean
   /** Admins: show the whole server ("/") among the places. */
   showRoot: boolean
-  view: 'list' | 'grid'
+  view: FileView
+  /** Folders of photos and films open in the view that suits them. */
+  autoView: boolean
+  /** The view picked in one of those. */
+  folderViews: FolderView[]
+  tileSize: TileSize
   bookmarks: Bookmark[]
   /** Properties sections folded away. */
   foldedSections: PropSectionId[]
@@ -30,6 +39,9 @@ export const DEFAULT_FILE_PREFS: FilePrefs = {
   showHidden: false,
   showRoot: true,
   view: 'list',
+  autoView: true,
+  folderViews: [],
+  tileSize: 'm',
   bookmarks: [],
   foldedSections: ['dates', 'details'],
 }
@@ -50,7 +62,10 @@ export function normalizeFilePrefs(raw: unknown): FilePrefs {
     columns,
     showHidden: typeof v.showHidden === 'boolean' ? v.showHidden : d.showHidden,
     showRoot: typeof v.showRoot === 'boolean' ? v.showRoot : d.showRoot,
-    view: v.view === 'list' || v.view === 'grid' ? v.view : d.view,
+    view: VIEWS.includes(v.view as FileView) ? v.view as FileView : d.view,
+    autoView: typeof v.autoView === 'boolean' ? v.autoView : d.autoView,
+    folderViews: normalizeFolderViews(v.folderViews),
+    tileSize: TILE_SIZES.includes(v.tileSize as TileSize) ? v.tileSize as TileSize : d.tileSize,
     bookmarks: v.bookmarks === undefined ? d.bookmarks : normalizeBookmarks(v.bookmarks),
     foldedSections: Array.isArray(v.foldedSections)
       ? PROP_SECTIONS.filter(s => (v.foldedSections as unknown[]).includes(s))

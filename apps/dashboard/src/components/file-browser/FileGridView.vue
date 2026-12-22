@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, toRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue'
 import { useVirtualRows } from '../../lib/virtual-rows'
 import { slowClick } from '../../lib/slow-click'
 import { isTouchClick } from '../../lib/touch'
 import { endFileDrag, useFolderDrop, type DropAction } from '../../lib/file-drag'
 import { Checkbox } from '@/components/ui/checkbox'
+import FileThumb from './FileThumb.vue'
 import FileTypeIcon from './FileTypeIcon.vue'
+import { categoryOf } from '../../lib/file-category'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { EyeIcon, PencilIcon } from '@lucide/vue'
@@ -23,7 +25,12 @@ const props = defineProps<{
   creatingFolder?: boolean
   creatingFile?: boolean
   uploadTasks?: Transfer[]
+  tileSize?: 's' | 'm' | 'l'
 }>()
+
+// The width of a card, and the height of its picture.
+const CARDS = { s: { width: 108, picture: 'h-14', icon: 'size-10' }, m: { width: 164, picture: 'h-28', icon: 'size-14' }, l: { width: 248, picture: 'h-44', icon: 'size-20' } }
+const card = computed(() => CARDS[props.tileSize ?? 'm'])
 
 const emit = defineEmits<{
   'dragStart': [entry: Entry, event: DragEvent]
@@ -44,17 +51,19 @@ const emit = defineEmits<{
 // Only the items near the screen: a folder of thousands of files stays responsive.
 const gridRoot = ref<HTMLElement | null>(null)
 const GRID_GAP = 4 // gap-1
-const { visible, range, reveal } = useVirtualRows(toRef(props, 'entries'), gridRoot, {
+const { visible, range, reveal, measure } = useVirtualRows(toRef(props, 'entries'), gridRoot, {
   estimate: 120,
   rowHeight: () => {
     const card = gridRoot.value?.querySelector('[data-path]')
     return card ? card.getBoundingClientRect().height + GRID_GAP : null
   },
-  perRow: () => gridRoot.value ? getComputedStyle(gridRoot.value).gridTemplateColumns.split(' ').filter(Boolean).length : 1,
+  perRow: () => columns(),
 })
 /** Scrolls the item into view (the keyboard moves to items not rendered yet). */
 function revealPath(path: string) { reveal(props.entries.findIndex(e => e.path === path)) }
-defineExpose({ revealPath })
+const columns = () => gridRoot.value ? getComputedStyle(gridRoot.value).gridTemplateColumns.split(' ').filter(Boolean).length : 1
+defineExpose({ revealPath, columns })
+watch(() => props.tileSize, () => nextTick(measure))
 
 const nameClick = slowClick()
 onBeforeUnmount(() => nameClick.cancel())
@@ -69,7 +78,7 @@ const folderDrop = useFolderDrop((dir, paths, action) => emit('dropInto', dir, p
 </script>
 
 <template>
-  <div ref="gridRoot" class="p-3 grid gap-1" style="grid-template-columns: repeat(auto-fill, minmax(108px, 1fr))">
+  <div ref="gridRoot" class="p-3 grid gap-1" :style="{ gridTemplateColumns: `repeat(auto-fill, minmax(${card.width}px, 1fr))` }">
     <!-- Upload cards (progress lives in the Transfers tray; this is a placeholder) -->
     <div
       v-for="t in uploadTasks"
@@ -133,7 +142,7 @@ const folderDrop = useFolderDrop((dir, paths, action) => emit('dropInto', dir, p
       @contextmenu="pendingPaths?.includes(entry.path) ? ($event.preventDefault(), $event.stopPropagation()) : emit('contextmenu', entry, $event)"
       @mousedown.shift.prevent
       :class="[
-        'group relative flex flex-col items-center gap-1.5 px-2 pt-3 pb-2.5 rounded-box transition-colors select-none [-webkit-touch-callout:none] touch-manipulation',
+        'group relative flex min-w-0 flex-col items-center gap-1.5 px-2 pt-2.5 pb-2.5 rounded-box transition-colors select-none [-webkit-touch-callout:none] touch-manipulation',
         pendingPaths?.includes(entry.path)
           ? 'cursor-default pointer-events-none'
           : 'cursor-pointer',
@@ -152,8 +161,9 @@ const folderDrop = useFolderDrop((dir, paths, action) => emit('dropInto', dir, p
       <!-- Checkbox -->
       <Checkbox
         :model-value="selected.has(entry.path)"
-        :aria-label="`Select ${entry.name}`"
-        :class="['absolute top-1.5 left-1.5 bg-base-100 transition-opacity', selected.has(entry.path) ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 focus-visible:opacity-100']"
+        :aria-label="$t('media.selectNamed', { name: entry.name })"
+        :class="['absolute top-1.5 left-1.5 z-1 transition-opacity', selected.has(entry.path) ? 'opacity-100' : 'bg-base-100',
+                 selected.has(entry.path) ? '' : 'opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 focus-visible:opacity-100']"
         @click.stop.prevent="emit('selectEntry', entry, $event)"
       />
 
@@ -162,22 +172,22 @@ const folderDrop = useFolderDrop((dir, paths, action) => emit('dropInto', dir, p
         v-if="renamingPath !== entry.path"
         variant="ghost" size="icon-xs"
         :aria-label="`${$t('ui.files.FileBrowserPanel.rename')} ${entry.name}`"
-        class="absolute top-1 right-1 hidden pointer-coarse:inline-flex text-base-content/70"
+        class="absolute top-1 right-1 z-1 hidden bg-base-100/80 pointer-coarse:inline-flex text-base-content/70"
         @click.stop="emit('startRename', entry)"
       >
         <PencilIcon class="size-3.5" aria-hidden="true" />
       </Button>
 
-      <!-- Icon -->
-      <FileTypeIcon v-if="entry.type === 'dir'" :name="entry.name" dir class="w-11 h-11 shrink-0" aria-hidden="true" />
-      <div v-else class="w-11 h-11 relative flex items-center justify-center flex-shrink-0">
-        <FileTypeIcon :name="entry.name" class="w-9 h-11" aria-hidden="true" />
+      <!-- Picture, or icon -->
+      <div :class="['relative w-full shrink-0', card.picture]">
+        <FileThumb :file="entry" :size="tileSize === 'l' ? 512 : 256" :fit="categoryOf(entry.name) === 'video' ? 'cover' : 'contain'" :icon="card.icon" :badge="tileSize !== 's'" class="size-full rounded-field" />
         <Button
+          v-if="entry.type === 'file'"
           variant="ghost" size="icon-xs"
           @click.stop="emit('openFile', entry)"
           :tooltip="$t('ui.files.FileGridView.preview')"
-          :aria-label="`Preview ${entry.name}`"
-          class="absolute -top-1 -right-1 text-base-content/70 opacity-0 hover:text-primary focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
+          :aria-label="`${$t('ui.files.FileGridView.preview')} ${entry.name}`"
+          class="absolute top-0 right-0 bg-base-100/80 text-base-content/70 opacity-0 hover:text-primary focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:hidden"
         >
           <EyeIcon class="size-4" aria-hidden="true" />
         </Button>
@@ -201,7 +211,7 @@ const folderDrop = useFolderDrop((dir, paths, action) => emit('dropInto', dir, p
       <template v-else>
         <span
           @click="onNameClick(entry, $event)"
-          class="text-xs leading-tight text-base-content/80 w-full text-center truncate px-1 hover:text-base-content transition-colors"
+          class="line-clamp-2 h-8 w-full px-1 text-center text-xs leading-4 break-words text-base-content/80 transition-colors hover:text-base-content"
           :title="entry.name">
           {{ entry.name }}
         </span>

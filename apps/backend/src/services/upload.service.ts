@@ -19,6 +19,8 @@ export interface UploadState {
   createdAt:   number
   lastActivityAt: number
   totalBytes:  number   // from X-Total-Bytes on the first chunk (required); bounds the disk preflight and every chunk's offset
+  /** When the file was last changed where it comes from (ms). */
+  mtimeMs?: number
   finalizeSha?: string
   finalizeJobId?: string
   finalizePromise?: Promise<string>

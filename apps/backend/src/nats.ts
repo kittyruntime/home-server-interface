@@ -207,6 +207,19 @@ export async function requestReadChunk(
   return Buffer.from(msg.data)
 }
 
+/** A JPEG thumbnail made by the worker as the user (empty: nothing to show), and how long a film or a song lasts. */
+export async function requestThumb(
+  input: { path: string; size: number; linuxUsername: string; allowedRoot: string },
+  timeout = 60_000,
+): Promise<{ data: Buffer; duration: number }> {
+  const msg = await nc.request('root.fs.thumb', JSON.stringify(input), { timeout })
+  if (msg.headers?.get('X-Chunk-Error')) {
+    const resp = JSON.parse(msg.string()) as { error?: string; code?: string }
+    throw Object.assign(new Error(resp.error ?? 'thumbnail failed'), { code: resp.code })
+  }
+  return { data: Buffer.from(msg.data), duration: Number(msg.headers?.get('X-Duration')) || 0 }
+}
+
 // Write a chunk at its byte offset into the upload temp file via the worker.
 // Binary chunk data is sent as the raw message body; metadata goes in a header.
 export async function writeChunk(opts: {
