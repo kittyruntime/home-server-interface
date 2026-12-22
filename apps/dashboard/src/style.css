@@ -1,7 +1,10 @@
 @import "tailwindcss";
+/* Tailwind emits a component as soon as its name appears anywhere in the code,
+   as "steps" or "filter" do in plain scripts. The excluded ones are not used
+   as classes: take a name off the list before using its component. */
 @plugin "daisyui" {
   themes: light --default, dark --prefersdark;
-  exclude: status, rootscrollgutter;
+  exclude: status, rootscrollgutter, chat, countdown, diff, divider, dropdown, filter, footer, hero, indicator, list, otp, skeleton, stack, stat, steps, swap, toast, tooltip;
 }
 
 /* HSI's theme family replaces daisyUI's stock themes. Every theme shares one
@@ -344,9 +347,9 @@
   --color-engine-lvm: var(--color-secondary);
   --color-engine-md: oklch(64% 0.11 190);
 
-  --font-sans:   "Inter", system-ui, sans-serif;
-  --font-mono:   "JetBrains Mono", "SF Mono", ui-monospace, monospace;
-  --font-figure: "Space Mono", "JetBrains Mono", ui-monospace, monospace;
+  --font-sans:   "Inter Variable", system-ui, sans-serif;
+  --font-mono:   "JetBrains Mono Variable", "SF Mono", ui-monospace, monospace;
+  --font-figure: "Space Mono", "JetBrains Mono Variable", ui-monospace, monospace;
 
   /* Control step (13px): code editor, mobile density. */
   --text-control: 0.8125rem;

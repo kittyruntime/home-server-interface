@@ -32,49 +32,52 @@ export interface WidgetDef {
   component: Component
 }
 
-const lazy = (load: () => Promise<{ default: Component }>) => defineAsyncComponent({ loader: load, delay: 0 })
+// The widgets share one chunk: a board shows several at once, and a request for
+// each would cost more than the few that go unused.
+type WidgetName = keyof typeof import('./types')
+const lazy = (name: WidgetName) => defineAsyncComponent({ loader: async (): Promise<Component> => (await import('./types'))[name], delay: 0 })
 
 export const WIDGETS: WidgetDef[] = [
   // System
-  { type: 'cpu', icon: CpuIcon, group: 'system', access: 'all', sizes: ['s', 'm'], size: 's', open: { app: 'monitor' }, component: lazy(() => import('./types/CpuWidget.vue')) },
-  { type: 'memory', icon: MemoryStickIcon, group: 'system', access: 'all', sizes: ['s', 'm'], size: 's', open: { app: 'monitor' }, component: lazy(() => import('./types/MemoryWidget.vue')) },
-  { type: 'network', icon: NetworkIcon, group: 'system', access: 'all', sizes: ['s', 'm'], size: 's', open: { app: 'monitor' }, component: lazy(() => import('./types/NetworkWidget.vue')) },
+  { type: 'cpu', icon: CpuIcon, group: 'system', access: 'all', sizes: ['s', 'm'], size: 's', open: { app: 'monitor' }, component: lazy('CpuWidget') },
+  { type: 'memory', icon: MemoryStickIcon, group: 'system', access: 'all', sizes: ['s', 'm'], size: 's', open: { app: 'monitor' }, component: lazy('MemoryWidget') },
+  { type: 'network', icon: NetworkIcon, group: 'system', access: 'all', sizes: ['s', 'm'], size: 's', open: { app: 'monitor' }, component: lazy('NetworkWidget') },
   {
     type: 'history', icon: HistoryIcon, group: 'system', access: 'admin', sizes: ['m', 'l'], size: 'm', open: { app: 'monitor' },
     settings: [{ key: 'metric', kind: 'select', options: ['cpu', 'memory', 'network'] }, { key: 'period', kind: 'select', options: ['24h', '7d'] }],
-    component: lazy(() => import('./types/HistoryWidget.vue')),
+    component: lazy('HistoryWidget'),
   },
-  { type: 'sensors', icon: ThermometerIcon, group: 'system', access: 'all', sizes: ['s', 'm', 'l'], size: 'm', component: lazy(() => import('./types/SensorsWidget.vue')) },
-  { type: 'ups', icon: BatteryChargingIcon, group: 'system', access: 'all', sizes: ['s', 'm'], size: 's', component: lazy(() => import('./types/UpsWidget.vue')) },
+  { type: 'sensors', icon: ThermometerIcon, group: 'system', access: 'all', sizes: ['s', 'm', 'l'], size: 'm', component: lazy('SensorsWidget') },
+  { type: 'ups', icon: BatteryChargingIcon, group: 'system', access: 'all', sizes: ['s', 'm'], size: 's', component: lazy('UpsWidget') },
   {
     type: 'consumers', icon: UsersIcon, group: 'system', access: 'admin', sizes: ['m', 'l'], size: 'm', open: { app: 'monitor' },
     settings: [{ key: 'metric', kind: 'select', options: ['cpu', 'rss', 'disk'] }],
-    component: lazy(() => import('./types/ConsumersWidget.vue')),
+    component: lazy('ConsumersWidget'),
   },
-  { type: 'digest', icon: SparklesIcon, group: 'system', access: 'admin', sizes: ['m', 'l'], size: 'm', open: { app: 'assistant' }, component: lazy(() => import('./types/DigestWidget.vue')) },
+  { type: 'digest', icon: SparklesIcon, group: 'system', access: 'admin', sizes: ['m', 'l'], size: 'm', open: { app: 'assistant' }, component: lazy('DigestWidget') },
 
   // Storage
-  { type: 'alerts', icon: BellIcon, group: 'storage', access: 'storage', sizes: ['s', 'm', 'l'], size: 'm', open: { app: 'monitor' }, component: lazy(() => import('./types/AlertsWidget.vue')) },
-  { type: 'volumes', icon: DatabaseIcon, group: 'storage', access: 'storage', sizes: ['m', 'l'], size: 'm', open: { app: 'storage' }, component: lazy(() => import('./types/VolumesWidget.vue')) },
-  { type: 'disks', icon: HardDriveIcon, group: 'storage', access: 'storage', sizes: ['s', 'm', 'l'], size: 'm', open: { app: 'storage' }, component: lazy(() => import('./types/DisksWidget.vue')) },
-  { type: 'forecast', icon: TrendingUpIcon, group: 'storage', access: 'storage', sizes: ['m', 'l'], size: 'm', open: { app: 'storage' }, component: lazy(() => import('./types/ForecastWidget.vue')) },
-  { type: 'backups', icon: ArchiveRestoreIcon, group: 'storage', access: 'admin', sizes: ['m', 'l'], size: 'm', open: { app: 'settings', section: 'data-backups' }, component: lazy(() => import('./types/BackupsWidget.vue')) },
-  { type: 'trash', icon: Trash2Icon, group: 'storage', access: 'all', sizes: ['s', 'm'], size: 's', open: { app: 'files' }, component: lazy(() => import('./types/TrashWidget.vue')) },
+  { type: 'alerts', icon: BellIcon, group: 'storage', access: 'storage', sizes: ['s', 'm', 'l'], size: 'm', open: { app: 'monitor' }, component: lazy('AlertsWidget') },
+  { type: 'volumes', icon: DatabaseIcon, group: 'storage', access: 'storage', sizes: ['m', 'l'], size: 'm', open: { app: 'storage' }, component: lazy('VolumesWidget') },
+  { type: 'disks', icon: HardDriveIcon, group: 'storage', access: 'storage', sizes: ['s', 'm', 'l'], size: 'm', open: { app: 'storage' }, component: lazy('DisksWidget') },
+  { type: 'forecast', icon: TrendingUpIcon, group: 'storage', access: 'storage', sizes: ['m', 'l'], size: 'm', open: { app: 'storage' }, component: lazy('ForecastWidget') },
+  { type: 'backups', icon: ArchiveRestoreIcon, group: 'storage', access: 'admin', sizes: ['m', 'l'], size: 'm', open: { app: 'settings', section: 'data-backups' }, component: lazy('BackupsWidget') },
+  { type: 'trash', icon: Trash2Icon, group: 'storage', access: 'all', sizes: ['s', 'm'], size: 's', open: { app: 'files' }, component: lazy('TrashWidget') },
 
   // Apps and updates
-  { type: 'apps', icon: AppWindowIcon, group: 'apps', access: 'admin', sizes: ['s', 'm', 'l'], size: 'm', open: { app: 'apps' }, component: lazy(() => import('./types/AppsWidget.vue')) },
-  { type: 'updates', icon: RefreshCwIcon, group: 'apps', access: 'admin', sizes: ['s', 'm'], size: 's', open: { app: 'settings', section: 'updates' }, component: lazy(() => import('./types/UpdatesWidget.vue')) },
-  { type: 'activity', icon: ActivityIcon, group: 'apps', access: 'all', sizes: ['s', 'm', 'l'], size: 's', open: { app: 'activity' }, component: lazy(() => import('./types/ActivityWidget.vue')) },
+  { type: 'apps', icon: AppWindowIcon, group: 'apps', access: 'admin', sizes: ['s', 'm', 'l'], size: 'm', open: { app: 'apps' }, component: lazy('AppsWidget') },
+  { type: 'updates', icon: RefreshCwIcon, group: 'apps', access: 'admin', sizes: ['s', 'm'], size: 's', open: { app: 'settings', section: 'updates' }, component: lazy('UpdatesWidget') },
+  { type: 'activity', icon: ActivityIcon, group: 'apps', access: 'all', sizes: ['s', 'm', 'l'], size: 's', open: { app: 'activity' }, component: lazy('ActivityWidget') },
 
   // People and sharing
-  { type: 'shares', icon: Share2Icon, group: 'people', access: 'all', sizes: ['s', 'm', 'l'], size: 'm', open: { app: 'sharing' }, component: lazy(() => import('./types/SharesWidget.vue')) },
-  { type: 'journal', icon: ScrollTextIcon, group: 'people', access: 'admin', sizes: ['m', 'l'], size: 'm', open: { app: 'monitor' }, component: lazy(() => import('./types/JournalWidget.vue')) },
-  { type: 'places', icon: FolderIcon, group: 'people', access: 'all', sizes: ['s', 'm', 'l'], size: 'm', open: { app: 'files' }, component: lazy(() => import('./types/PlacesWidget.vue')) },
+  { type: 'shares', icon: Share2Icon, group: 'people', access: 'all', sizes: ['s', 'm', 'l'], size: 'm', open: { app: 'sharing' }, component: lazy('SharesWidget') },
+  { type: 'journal', icon: ScrollTextIcon, group: 'people', access: 'admin', sizes: ['m', 'l'], size: 'm', open: { app: 'monitor' }, component: lazy('JournalWidget') },
+  { type: 'places', icon: FolderIcon, group: 'people', access: 'all', sizes: ['s', 'm', 'l'], size: 'm', open: { app: 'files' }, component: lazy('PlacesWidget') },
 
   // Tools
-  { type: 'note', icon: NotebookPenIcon, group: 'tools', access: 'all', sizes: ['s', 'm', 'l'], size: 'm', settings: [{ key: 'text', kind: 'textarea' }], component: lazy(() => import('./types/NoteWidget.vue')) },
-  { type: 'custom', icon: BracesIcon, group: 'tools', access: 'all', sizes: ['s', 'm', 'l'], size: 'm', component: lazy(() => import('./types/CustomWidget.vue')) },
-  { type: 'links', icon: LinkIcon, group: 'tools', access: 'all', sizes: ['s', 'm', 'l'], size: 'm', settings: [{ key: 'links', kind: 'links' }], component: lazy(() => import('./types/LinksWidget.vue')) },
+  { type: 'note', icon: NotebookPenIcon, group: 'tools', access: 'all', sizes: ['s', 'm', 'l'], size: 'm', settings: [{ key: 'text', kind: 'textarea' }], component: lazy('NoteWidget') },
+  { type: 'custom', icon: BracesIcon, group: 'tools', access: 'all', sizes: ['s', 'm', 'l'], size: 'm', component: lazy('CustomWidget') },
+  { type: 'links', icon: LinkIcon, group: 'tools', access: 'all', sizes: ['s', 'm', 'l'], size: 'm', settings: [{ key: 'links', kind: 'links' }], component: lazy('LinksWidget') },
 ]
 
 export const GROUPS: WidgetGroup[] = ['system', 'storage', 'apps', 'people', 'tools']

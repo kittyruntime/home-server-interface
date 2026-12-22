@@ -2,7 +2,6 @@
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
 import { ShieldCheckIcon, ShieldIcon } from '@lucide/vue'
-import QRCode from 'qrcode'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -53,6 +52,7 @@ async function run(fn: () => Promise<void>) {
 const start = () => run(async () => {
   const r = await trpc.twoFactor.setup.mutate({ password: password.value })
   secret.value = r.secret
+  const { default: QRCode } = await import('qrcode')
   qr.value = await QRCode.toString(r.uri, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' })
   reset('scan')
 })

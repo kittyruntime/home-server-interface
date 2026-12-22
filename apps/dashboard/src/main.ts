@@ -1,13 +1,8 @@
 import { createApp } from 'vue'
-// Self-hosted fonts, only the weights in use.
-import '@fontsource/inter/400.css'
-import '@fontsource/inter/500.css'
-import '@fontsource/inter/600.css'
-import '@fontsource/inter/700.css'
-import '@fontsource/jetbrains-mono/400.css'
-import '@fontsource/jetbrains-mono/500.css'
-import '@fontsource/jetbrains-mono/600.css'
-import '@fontsource/jetbrains-mono/700.css'
+// Self-hosted fonts. Variable ones hold every weight in one file; Space Mono
+// has no variable version, so only the weights in use.
+import '@fontsource-variable/inter/wght.css'
+import '@fontsource-variable/jetbrains-mono/wght.css'
 import '@fontsource/space-mono/400.css'
 import '@fontsource/space-mono/700.css'
 import 'vue-sonner/style.css'

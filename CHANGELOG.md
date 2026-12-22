@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The dashboard opens much faster, above all away from home or on a weak
+  connection. Its files are compressed and kept by the browser until the next
+  update, the many small ones are packed together (some 30 requests to open
+  the overview, from about 150), and the page asks for the language and the
+  overview at once rather than one after the other. Styles and fonts are
+  lighter, and the chart library no longer holds back Monitor.
+
+### Fixed
+
+- Assistant: an account without access no longer learns which model is used,
+  and removing or switching a model keeps the keyboard focus in place.
+- After an update, a page left open that asks for a file of the previous
+  version gets an error instead of the home page.
+
 ## [1.103.0] - 2026-12-21
 
 ### Added

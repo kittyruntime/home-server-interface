@@ -1,17 +1,22 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
 import type { Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ActivityIcon, ClipboardListIcon, HistoryIcon, ListTreeIcon, TriangleAlertIcon } from '@lucide/vue'
 import SectionNav from '@/components/ui/SectionNav.vue'
 import PerformanceSection from './PerformanceSection.vue'
 import ProcessesSection from './ProcessesSection.vue'
-import HistorySection from './HistorySection.vue'
 import AlertsSection from './AlertsSection.vue'
 import AuditLogSection from '../AuditLogSection.vue'
 import { livePaused } from '../../lib/live-pause'
 
 const { t } = useI18n()
+
+// The chart library is most of this app's weight and only History draws with
+// it: its code comes in once the panel shows.
+const loadHistory = () => import('./HistorySection.vue')
+const HistorySection = defineAsyncComponent(loadHistory)
+onMounted(() => { void loadHistory().catch(() => {}) })
 
 type SectionId = 'performance' | 'processes' | 'history' | 'alerts' | 'audit'
 const icons: Record<SectionId, Component> = {
