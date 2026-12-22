@@ -31,6 +31,9 @@ model User {
   dashboardWalls  DashboardWall[]
   twoFactor       UserTwoFactor?
   pushSubscriptions PushSubscription[]
+  // Sessions opened before this are refused: set when an administrator resets
+  // the password, so whoever used the old one is signed out.
+  sessionsSince      DateTime?
 }
 
 model UserCapability {

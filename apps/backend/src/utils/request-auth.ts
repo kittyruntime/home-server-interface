@@ -8,6 +8,7 @@ export async function loadCurrentUserAuthorization(userId: string) {
       isAdmin: true,
       isUserManager: true,
       mustChangePassword: true,
+      sessionsSince: true,
       capabilities: { select: { capability: true } },
     },
   })

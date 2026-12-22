@@ -39,3 +39,38 @@ const context = (prisma: object, isAdmin = true) => ({ audit: {}, user: { userId
     [{ placeId: 'p', ...flags, subjectType: 'group', subjectId: 'g' }, { placeId: 'p', ...flags, subjectType: 'user', subjectId: 'u' }])
   await assert.rejects(() => permissionRouter.createCaller(context(db, false)).list(), (e: any) => e.code === 'FORBIDDEN')
 }
+
+// An administrator resets a forgotten password: temporary, sessions ended.
+{
+  const { userRouter } = await import('../trpc/routers/user')
+  const { resetPassword } = await import('../services/user.service')
+  const { authenticateSession } = await import('../trpc/session')
+  const { signToken } = await import('../trpc/auth')
+  const bcrypt = (await import('bcryptjs')).default
+  const row: any = { id: 'lea', username: 'lea', sambaEnabled: true, mustChangePassword: false, isAdmin: false, isUserManager: false, capabilities: [], sessionsSince: null }
+  const gone: string[] = []
+  const db = {
+    user: { findUnique: async ({ where }: any) => where.id === 'lea' ? row : null, update: async ({ data }: any) => Object.assign(row, data) },
+    dashboardWall: { deleteMany: async () => { gone.push('walls') } },
+    pushSubscription: { deleteMany: async () => { gone.push('push') } },
+  } as any
+  const token = signToken('lea', false, false, [], false)
+  const session = () => authenticateSession(`Bearer ${token}`, async () => row)
+  assert.ok(await session())
+
+  assert.deepEqual(await resetPassword(db, 'lea', 'temporary-1', true, async () => true), { network: true })
+  assert.ok(await bcrypt.compare('temporary-1', row.password) && row.mustChangePassword)
+  assert.deepEqual(gone, ['walls', 'push'])
+  assert.ok(await session(), 'a session opened in that same second holds')
+  row.sessionsSince = new Date(Date.now() + 2_000)
+  assert.equal(await session(), null, 'an older one is over')
+
+  row.sambaEnabled = false
+  assert.deepEqual(await resetPassword(db, 'lea', 'temporary-2', false, async () => false), { network: null })
+  assert.equal(row.mustChangePassword, false)
+
+  await assert.rejects(() => userRouter.createCaller(context(db, false)).resetPassword({ userId: 'lea', password: 'whatever' }), (e: any) => e.code === 'FORBIDDEN', 'not a user manager')
+  await assert.rejects(() => userRouter.createCaller(context(db)).resetPassword({ userId: 'u', password: 'whatever' }), (e: any) => e.code === 'FORBIDDEN', 'not one\'s own')
+  await assert.rejects(() => userRouter.createCaller(context(db)).resetPassword({ userId: 'nobody', password: 'whatever' }), (e: any) => e.code === 'NOT_FOUND')
+  await assert.rejects(() => userRouter.createCaller(context(db)).resetPassword({ userId: 'lea', password: 'short' }), (e: any) => e.code === 'BAD_REQUEST')
+}

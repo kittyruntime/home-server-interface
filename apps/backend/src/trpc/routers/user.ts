@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { TRPCError } from '@trpc/server'
 import { router, protectedProcedure, userManagerProcedure, adminProcedure, CAPABILITIES } from '../index'
-import { userSelect, changePassword, reLinuxUsername, getIdentityStatus, assertCreatable, createUserRecord } from '../../services/user.service'
+import { userSelect, changePassword, reLinuxUsername, getIdentityStatus, resetPassword, assertCreatable, createUserRecord } from '../../services/user.service'
 import { requestSync } from '../../nats'
 import { currentSmbSettings, desiredNfsExports, desiredSftpUsers, desiredShareDefs, syncPlaceAccess, withShareLock } from '../../services/sharing.service'
 import { planAuditMeta } from '../../services/storage-plan'
@@ -271,6 +271,22 @@ export const userRouter = router({
       // account immediately instead of waiting for the next login.
       const token = signToken(ctx.user.userId, ctx.user.isAdmin, ctx.user.isUserManager, ctx.user.capabilities, false)
       return { ...result, token }
+    }),
+
+  // For someone who forgot theirs. Administrators only: it opens that account,
+  // files included. One's own is changed with the current one.
+  resetPassword: adminProcedure
+    .input(z.object({
+      userId: z.string(),
+      password: z.string().min(6).max(128).regex(/^[^\r\n]*$/, 'A password cannot contain line breaks'),
+      mustChange: z.boolean().default(true),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      if (input.userId === ctx.user.userId) throw new TRPCError({ code: 'FORBIDDEN', message: 'Change your own password from your profile' })
+      const target = await ctx.prisma.user.findUnique({ where: { id: input.userId }, select: { username: true } })
+      if (!target) throw new TRPCError({ code: 'NOT_FOUND' })
+      ctx.audit.target = target.username
+      return resetPassword(ctx.prisma, input.userId, input.password, input.mustChange)
     }),
 
   // Real Linux/Samba account state per user, alongside what HSI expects (see

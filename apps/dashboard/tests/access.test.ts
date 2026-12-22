@@ -34,3 +34,10 @@ test('replacing rights touches one subject in one place, and none removes the li
   assert.ok(!hasRights(rightsOf(withRights(next, 'user', 'u', 'p', noRights()), 'user', 'u', 'p')))
   assert.equal(withRights(next, 'user', 'u', 'p', noRights()).length, 2)
 })
+
+test('a temporary password is easy to dictate and never the same', async () => {
+  const { temporaryPassword } = await import('../src/lib/temporary-password.ts')
+  const made = Array.from({ length: 200 }, temporaryPassword)
+  for (const p of made) assert.match(p, /^[a-hjkmnp-z2-9]{4}-[a-hjkmnp-z2-9]{4}-[a-hjkmnp-z2-9]{4}$/)
+  assert.equal(new Set(made).size, 200)
+})

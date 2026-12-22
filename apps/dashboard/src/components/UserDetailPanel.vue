@@ -9,6 +9,7 @@ import AccessLead from './access/AccessLead.vue'
 import AccessList from './access/AccessList.vue'
 import AccessPage from './access/AccessPage.vue'
 import NameField from './access/NameField.vue'
+import ResetPasswordDialog from './access/ResetPasswordDialog.vue'
 import RoleBadges from './access/RoleBadges.vue'
 import SettingRow from './access/SettingRow.vue'
 import { trpc } from '../lib/trpc'
@@ -101,6 +102,8 @@ onMounted(() => {
   trpc.twoFactor.enabledUsers.query().then(ids => { twoFactor.value = ids.includes(props.user.id) }, () => { /* not shown */ })
 })
 
+const resetting = ref(false)
+
 async function remove() {
   busy.value = true
   try {
@@ -173,13 +176,17 @@ async function remove() {
     </template>
 
     <AccessBlock v-if="!isSelf && (isAdmin || !user.isAdmin)" :title="t('access.user.account')">
-      <SettingRow v-if="twoFactor" :title="t('twoFactor.reset')" :hint="t('twoFactor.onForAccount')">
+      <SettingRow v-if="isAdmin" :title="t('access.reset.row')" :hint="t('access.reset.rowHint')">
+        <Button variant="outline" size="sm" class="shrink-0" :disabled="busy" @click="resetting = true">{{ t('access.reset.open') }}</Button>
+      </SettingRow>
+      <SettingRow v-if="twoFactor" :class="isAdmin && 'border-t border-base-300'" :title="t('twoFactor.reset')" :hint="t('twoFactor.onForAccount')">
         <Button variant="outline" size="sm" class="shrink-0" :disabled="busy" @click="resetTwoFactor">{{ t('twoFactor.turnOff') }}</Button>
       </SettingRow>
-      <SettingRow :class="twoFactor && 'border-t border-base-300'" :title="t('access.user.delete')" :hint="t('access.user.deleteHint')">
+      <SettingRow :class="(isAdmin || twoFactor) && 'border-t border-base-300'" :title="t('access.user.delete')" :hint="t('access.user.deleteHint')">
         <Button variant="outline" size="sm" class="shrink-0 text-error" :disabled="busy" @click="remove">{{ t('access.delete') }}</Button>
       </SettingRow>
     </AccessBlock>
+    <ResetPasswordDialog v-if="resetting" :user="user" :two-factor="twoFactor" @close="resetting = false; loadIdentity()" />
     <template #foot>{{ t('access.user.since', { date: formatDay(user.createdAt) }) }}</template>
   </AccessPage>
 </template>

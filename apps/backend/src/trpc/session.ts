@@ -5,6 +5,8 @@ export interface CurrentUserAuthorization {
   isUserManager: boolean
   mustChangePassword: boolean
   capabilities: { capability: string }[]
+  /** Sessions opened before this are over. */
+  sessionsSince?: Date | null
 }
 
 export type LoadCurrentUser = (userId: string) => Promise<CurrentUserAuthorization | null>
@@ -33,6 +35,8 @@ export async function authenticateSession(
 
   const user = await loadCurrentUser(payload.userId)
   if (!user) return null
+  // Tokens carry whole seconds: one opened in the very second of the reset holds.
+  if (user.sessionsSince && (payload.iat ?? 0) < Math.floor(user.sessionsSince.getTime() / 1000)) return null
 
   return {
     userId: payload.userId,

@@ -29,6 +29,8 @@ export interface TokenPayload {
   capabilities: string[]
   mustChangePassword: boolean
   jti: string
+  /** When it was signed, in seconds. */
+  iat?: number
 }
 
 export function signToken(

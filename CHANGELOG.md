@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Settings > Permissions shows everyone against every place in one grid, with
   what each person really gets, groups included. A click on a cell changes it.
+- An administrator can reset the password of someone who forgot it, from their
+  page: a temporary one to change at the next sign-in. Their open sessions end.
 - Groups and places can be renamed, and a new user can join groups right away.
 
 ### Changed
