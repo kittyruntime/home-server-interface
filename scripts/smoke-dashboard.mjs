@@ -58,8 +58,11 @@ try {
   ws.onmessage = ({ data }) => {
     const m = JSON.parse(data)
     if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text)
-    waiting.get(m.id)?.(m)
+    // Events have no id; only an answer to a command sent below has one waiting.
+    const answer = waiting.get(m.id)
+    if (typeof answer !== 'function') return
     waiting.delete(m.id)
+    answer(m)
   }
   const send = (method, params = {}) => new Promise(resolve => { waiting.set(++id, resolve); ws.send(JSON.stringify({ id, method, params })) })
   const evaluate = async expression => {
