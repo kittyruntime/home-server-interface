@@ -16,13 +16,46 @@ within 12 hours (or at once with **Check for new apps** in the App Store). Its
 [CONTRIBUTING.md](https://github.com/kittyruntime/home-server-interface-apps/blob/main/CONTRIBUTING.md)
 is the guide for adding an app.
 
-The catalog repository is the only source of the App Store: HSI ships no
-apps. It applies the published catalog only when its signature checks against
-the key HSI ships, and never goes back to an older version. Until it has
-fetched one (a server that has never reached GitHub), the store is empty;
-installing an app needs the network for its image anyway. The last catalog
-fetched is kept on disk, so a restart offline keeps it. An app that needs a
-newer HSI (`minHsiVersion`) or that this HSI cannot read is left out on its own.
+HSI ships no apps and keeps none on disk: the published catalog is the only
+authority. It is applied only when its signature checks against the key HSI ships,
+and an older version never replaces a newer one. Until HSI has fetched it, the store
+is empty; installing an app needs the network for its image anyway. An app that
+needs a newer HSI (`minHsiVersion`) or that this HSI cannot read is left out on its
+own.
+
+## A catalog of your own
+
+An administrator can add other catalogs in the App Store. A catalog is one file,
+`catalog.json`, in the format of the public one:
+
+```json
+{
+  "schema": 1,
+  "version": 202612231200,
+  "generatedAt": "2026-12-23T12:00:00Z",
+  "apps": [{ "id": "wiki", "name": "Wiki", "icon": "<svg ...>", "...": "the manifest below" }],
+  "widgets": {}
+}
+```
+
+- `version` is a number that grows with each publication: HSI ignores an index that
+  is not newer than the one it has.
+- Each app is its manifest with its logo in `icon`, an SVG of 64 KB at most.
+- To sign it, publish `catalog.json.sig` beside it: the raw ed25519 signature of the
+  file, in base64. Give the public key (PEM, or its base64 alone) when adding the
+  catalog. Without a signature, the catalog must be served over HTTPS.
+
+```sh
+openssl genpkey -algorithm ed25519 -out catalog.key
+openssl pkey -in catalog.key -pubout                      # the key to give to HSI
+openssl pkeyutl -sign -rawin -inkey catalog.key -in catalog.json | base64 -w0 > catalog.json.sig
+```
+
+The address can be the file, the folder that holds it, or a GitHub repository, whose
+latest release must carry `catalog.json` (and `catalog.json.sig`). The simplest way
+to start is a fork of the public repository, whose workflow builds and signs both.
+An app keeps the catalog's name in its id (`hsi.catalog.id: my-team/wiki` in its
+compose file), so it never passes for an app of the public catalog.
 
 The manifest format belongs to HSI (`packages/app-catalog/src/manifest.ts`),
 with the index parser and the signing key; that package holds no app. After

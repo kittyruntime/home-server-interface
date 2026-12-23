@@ -10,6 +10,8 @@ export interface StoreApp {
   /** The day it joined the catalog, YYYY-MM-DD. */
   added?: string
   installedApp: { update: unknown; image?: string | null } | null
+  /** The added catalog it comes from; null for the public one. */
+  catalog?: string | null
 }
 
 /** Card order: installed first (default), by name, or the latest added first. */
@@ -48,7 +50,7 @@ export function filterChips(apps: StoreApp[]): FilterChip[] {
 
 export function matchesSearch(a: StoreApp, query: string): boolean {
   const q = query.trim().toLowerCase()
-  return !q || [a.name, a.tagline, a.description, a.category].some(s => s.toLowerCase().includes(q))
+  return !q || [a.name, a.tagline, a.description, a.category, a.catalog ?? ''].some(s => s.toLowerCase().includes(q))
 }
 
 /**

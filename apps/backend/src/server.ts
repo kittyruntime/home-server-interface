@@ -80,7 +80,7 @@ const start = async () => {
     startVolumeUsageSampler()
     startWidgetSources()
     startTrashPurge()
-    startCatalogRefresh(readCurrentVersion)
+    startCatalogRefresh(prisma, readCurrentVersion)
     startVolumeGuard()
     // Shares and Place access follow the database, which a configuration
     // restore replaces just before this restart: nothing else writes them out

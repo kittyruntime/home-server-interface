@@ -78,3 +78,96 @@ async function testCatalogWidgets() {
   assert.deepEqual(parseCatalogIndex(index(undefined), 'v1.99.0').widgets, {})
 }
 await testCatalogWidgets()
+
+// Catalogs an administrator adds: the public format, from another address.
+async function testExternalCatalogs() {
+  const { readFileSync } = await import('node:fs')
+  const { createServer } = await import('node:http')
+  const crypto = await import('node:crypto')
+  const cs = await import('../services/catalog-source')
+  const { catalogRouter } = await import('../trpc/routers/catalog')
+  const demo = JSON.parse(readFileSync(new URL('./fixtures/catalog-app.json', import.meta.url), 'utf8'))
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519')
+  const pem = publicKey.export({ type: 'spki', format: 'pem' }).toString()
+  const base64 = publicKey.export({ type: 'spki', format: 'der' }).toString('base64')
+
+  assert.equal(cs.catalogUrl('https://github.com/me/my-apps'), 'https://github.com/me/my-apps/releases/latest/download/catalog.json')
+  assert.equal(cs.catalogUrl('https://github.com/me/my-apps.git/'), 'https://github.com/me/my-apps/releases/latest/download/catalog.json')
+  assert.equal(cs.catalogUrl('https://apps.example.com/hsi/'), 'https://apps.example.com/hsi/catalog.json')
+  assert.equal(cs.catalogUrl('https://apps.example.com/list.json?v=1'), 'https://apps.example.com/list.json?v=1')
+  for (const bad of ['ftp://example.com', 'file:///etc/passwd', 'https://me:secret@example.com']) assert.throws(() => cs.catalogUrl(bad), /address/)
+  assert.equal(cs.catalogKey(base64), pem)
+  assert.equal(cs.catalogKey(pem), pem)
+  assert.equal(cs.catalogKey('  '), '')
+  assert.throws(() => cs.catalogKey('hello'), /ed25519/)
+  assert.throws(() => cs.catalogKey(crypto.generateKeyPairSync('x25519').publicKey.export({ type: 'spki', format: 'pem' }).toString()), /ed25519/)
+  assert.equal(cs.catalogSlug('  E\u0301quipe Web & Co  '), 'equipe-web-co')
+
+  // A small web server, as someone would host one.
+  let version = 5, apps: unknown[] = [{ ...demo, id: 'wiki', name: 'Wiki' }], signer = privateKey, down = false
+  const server = createServer((req, res) => {
+    const body = Buffer.from(JSON.stringify({ schema: 1, version, generatedAt: '2026-12-23T10:00:00Z', apps }))
+    if (down) { res.statusCode = 503; res.end(); return }
+    res.end(req.url!.endsWith('.sig') ? crypto.sign(null, body, signer).toString('base64') : body)
+  })
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/apps`
+
+  const rows: any[] = []
+  const prisma = { auditLog: { create: async () => ({}) }, catalogSource: {
+    create: async ({ data }: any) => { rows.push(data) }, deleteMany: async ({ where }: any) => { rows.splice(rows.findIndex(r => r.id === where.id), 1) }, findMany: async () => rows } }
+  const as = (isAdmin: boolean) => catalogRouter.createCaller({ audit: {}, user: { userId: 'u', isAdmin, capabilities: [] }, prisma, req: { ip: '127.0.0.1', headers: {} } } as any)
+  const add = (over: object = {}) => as(true).addCatalog({ name: 'My team', url, publicKey: pem, ...over })
+  const refused = (re: RegExp) => (e: any) => e.code === 'BAD_REQUEST' && re.test(e.message)
+  try {
+    cs.resetCatalogForTests()
+    await assert.rejects(() => as(false).addCatalog({ name: 'x', url, publicKey: pem }), (e: any) => e.code === 'FORBIDDEN')
+    await assert.rejects(() => add({ publicKey: '' }), refused(/must be signed/))
+    await assert.rejects(() => add({ publicKey: crypto.generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }).toString() }), refused(/signature does not match/))
+    await assert.rejects(() => add({ url: 'http://127.0.0.1:1/' }), refused(/cannot be reached/))
+    await assert.rejects(() => add({ url: 'https://github.com/kittyruntime/home-server-interface-apps' }), refused(/public catalog/))
+    assert.deepEqual([rows, cs.catalogApps()], [[], []], 'a catalog that cannot be read is not kept')
+
+    const [added] = await add()
+    assert.deepEqual([added!.id, added!.apps, added!.signed, added!.error], ['my-team', 1, true, null])
+    assert.equal('publicKey' in added!, false)
+    // Its apps carry its id, so none passes for one of the public catalog.
+    assert.deepEqual(cs.catalogApps().map(a => a.id), ['my-team/wiki'])
+    assert.equal(cs.catalogNameOf('my-team/wiki'), 'My team')
+    assert.deepEqual(cs.publicCatalogApps(), [], 'telemetry never names them')
+    assert.equal((await as(true).get({ id: 'my-team/wiki' })).catalog, 'My team')
+    await assert.rejects(() => add(), refused(/name already exists/))
+    await assert.rejects(() => add({ name: 'Other' }), refused(/already there/))
+
+    // A newer index applies, an older one does not, and a failure keeps what is there.
+    const again = () => cs.refreshCatalog('v1.104.1', 'http://127.0.0.1:1/none')
+    version = 6; apps = [...apps, { ...demo, id: 'chat', name: 'Chat' }]
+    await again()
+    assert.equal(cs.catalogApps().length, 2)
+    version = 4; apps = []
+    await again()
+    assert.equal(cs.catalogApps().length, 2)
+    version = 7; signer = crypto.generateKeyPairSync('ed25519').privateKey
+    await again()
+    assert.match(cs.externalCatalogs()[0]!.error!, /signature does not match/)
+    down = true
+    await again()
+    assert.match(cs.externalCatalogs()[0]!.error!, /503/)
+    assert.equal(cs.catalogApps().length, 2)
+    assert.equal(cs.catalogState().source, 'none', 'the public catalog stands apart')
+
+    // Read back from the database at start; gone with its apps once removed.
+    cs.resetCatalogForTests()
+    await cs.loadCatalogSources(prisma as any)
+    down = false; signer = privateKey; version = 8; apps = [{ ...demo, id: 'wiki', name: 'Wiki' }]
+    await again()
+    assert.deepEqual(cs.catalogApps().map(a => a.id), ['my-team/wiki'])
+    assert.equal((await as(false).source() as any).others, undefined, 'only administrators see where they come from')
+    assert.deepEqual(await as(true).removeCatalog({ id: 'my-team' }), [])
+    assert.deepEqual([rows, cs.catalogApps()], [[], []])
+  } finally {
+    server.close()
+    cs.resetCatalogForTests()
+  }
+}
+await testExternalCatalogs()

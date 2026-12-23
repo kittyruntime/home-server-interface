@@ -14,6 +14,7 @@ import networkList from './fr/networkList'
 import texts from './fr/texts'
 import alertText from './fr/alertText'
 import * as sets from './fr/sets'
+import catalogs from './fr/catalogs'
 import usage from './fr/usage'
 import appIssue from './fr/appIssue'
 import vmEdit from './fr/vmEdit'
@@ -977,6 +978,8 @@ export default {
   texts,
   alertText,
   ...sets,
+  catalogs,
+  pageTitle: { shared: 'Partagé avec vous', setup: 'Configurer HSI' },
   usage,
   appIssue,
   vmEdit,

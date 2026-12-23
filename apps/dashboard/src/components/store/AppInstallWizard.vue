@@ -62,7 +62,9 @@ const loading   = ref(true)
 const loadError = ref('')
 const places    = ref<Place[]>([])
 
-const name       = ref(props.appId)
+// An app of an added catalog is "catalog/app": only the app names the install.
+const shortId = () => props.appId.slice(props.appId.lastIndexOf('/') + 1)
+const name       = ref(shortId())
 const ports      = ref<PortRow[]>([])
 const envRows    = ref<EnvRow[]>([])
 const volumeRows = ref<VolumeRow[]>([])
@@ -91,7 +93,7 @@ async function load() {
   }
   manifest.value = m
 
-  name.value = props.appId
+  name.value = shortId()
 
   ports.value = m.ports.map(p => ({
     container: p.container,
@@ -121,8 +123,8 @@ async function load() {
       label:        v.label,
       mode:         v.suggest,
       placeId:      '',
-      newPlaceName: `${props.appId}-${base}`,
-      newPlacePath: `/srv/apps/${props.appId}/${base}`,
+      newPlaceName: `${shortId()}-${base}`,
+      newPlacePath: `/srv/apps/${shortId()}/${base}`,
       bindPath:     '',
       namedName:    `${name.value}_${base}`,
     }
@@ -266,6 +268,7 @@ async function install() {
         <div class="min-w-0">
           <h3 class="text-sm font-semibold text-base-content">{{ manifest.name }}</h3>
           <p class="text-xs text-base-content/70">{{ manifest.tagline }}</p>
+          <p v-if="manifest.catalog" class="mt-0.5 text-xs text-warning">{{ t('catalogs.unchecked', { name: manifest.catalog }) }}</p>
         </div>
       </div>
 

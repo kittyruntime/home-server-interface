@@ -2,7 +2,7 @@ import type { AppManifest } from '@app/app-catalog'
 import { catalogApps } from './catalog-source'
 
 // App updates (#26): an app installed from the App Store keeps its catalog id
-// in the `hsi.catalog.id` label. When the catalog shipped with HSI pins a newer
+// in the `hsi.catalog.id` label. When its catalog pins a newer
 // tag of the same image, the app can be updated: only the image line of its
 // compose file changes.
 

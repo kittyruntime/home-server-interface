@@ -3,7 +3,7 @@ import os from 'node:os'
 import { promisify } from 'node:util'
 import { prisma } from '@app/database'
 import { requestSync } from '../nats'
-import { catalogApps } from './catalog-source'
+import { publicCatalogApps } from './catalog-source'
 import { scanStacks } from './containerStacks'
 
 // What the heartbeat says about how HSI is used, beyond the hardware. Only
@@ -38,11 +38,11 @@ export function kernelFrom(release: string): string | null {
   return release.match(/^(\d{1,3}\.\d{1,3})/)?.[1] ?? null
 }
 
-/** The catalog ids of the installed apps, only those of the public catalog. */
+/** The catalog ids of the installed apps, only those of the public catalog: "team/wiki" is another's. */
 export function catalogIdsFrom(composeFiles: string[], known: Set<string>): string[] {
   const ids = new Set<string>()
   for (const content of composeFiles) {
-    for (const m of content.matchAll(/hsi\.catalog\.id["']?\s*[:=]\s*["']?([a-z0-9][a-z0-9._-]{0,63})/g)) {
+    for (const m of content.matchAll(/hsi\.catalog\.id["']?\s*[:=]\s*["']?([a-z0-9][a-z0-9._-]{0,63})(?![a-z0-9._/-])/g)) {
       if (known.has(m[1])) ids.add(m[1])
     }
   }
@@ -99,7 +99,7 @@ export const defaultUsageDeps: UsageDeps = {
   worker: (subject, payload = {}) => requestSync(subject, payload, WORKER_TIMEOUT_MS),
   command: async (file, args) => (await run(file, args, { timeout: 4_000 })).stdout,
   composeFiles: async () => (await scanStacks()).map(s => s.content),
-  catalogIds: () => catalogApps().map(a => a.id),
+  catalogIds: () => publicCatalogApps().map(a => a.id),
   counts: async () => {
     const [users, places, twoFactor, prefs, alerts] = await Promise.all([
       prisma.user.count(),

@@ -62,8 +62,8 @@ async function testTelemetryUsage() {
   assert.equal(virtualizationFrom(null), null)
   assert.equal(kernelFrom('6.17.0-41-generic'), '6.17')
   assert.equal(kernelFrom('weird'), null)
-  const compose = ['labels:\n  - hsi.catalog.id=jellyfin\n', 'labels:\n  hsi.catalog.id: "my-private-thing"\n', 'labels:\n  hsi.catalog.id: it-tools\n']
-  assert.deepEqual(catalogIdsFrom(compose, new Set(['jellyfin', 'it-tools'])), ['it-tools', 'jellyfin'], 'ids outside the catalog never leave')
+  const compose = ['labels:\n  - hsi.catalog.id=jellyfin\n', 'labels:\n  hsi.catalog.id: "my-private-thing"\n', 'labels:\n  hsi.catalog.id: it-tools\n', 'labels:\n  hsi.catalog.id: heimdall/secret\n']
+  assert.deepEqual(catalogIdsFrom(compose, new Set(['jellyfin', 'it-tools', 'heimdall'])), ['it-tools', 'jellyfin'], 'ids outside the catalog never leave')
   assert.deepEqual(['success', 'rolled-back', 'rollback-failed', null].map(lastUpdateFrom), ['success', 'rolled_back', 'failed', 'none'])
 
   const counts = async () => ({ users: 3, places: 1, twoFactor: 0, locales: ['fr', 'fr', 'xx'], alerts: [{ source: 'storage.raid', count: 2 }, { source: 'Bad Source!', count: 1 }] })

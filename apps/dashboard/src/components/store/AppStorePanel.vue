@@ -286,7 +286,7 @@ usePoll(() => !selected.value && refresh(), 6000, { immediate: false })
                     <span :class="STATE_META[cardState(a)].text">{{ STATE_META[cardState(a)].label }}</span>
                   </template>
                   <template v-else>
-                    <span class="text-base-content/60">{{ categoryLabel(a.category) }}</span>
+                    <span class="truncate text-base-content/60">{{ categoryLabel(a.category) }}<template v-if="a.catalog"> · {{ a.catalog }}</template></span>
                     <span v-if="isNew(a)" class="text-primary">· {{ t('ui.store.AppStorePanel.new') }}</span>
                   </template>
                 </p>

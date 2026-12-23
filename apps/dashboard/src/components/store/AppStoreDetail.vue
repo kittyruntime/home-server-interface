@@ -70,6 +70,7 @@ onMounted(() => (backButton.value?.$el as HTMLElement | undefined)?.focus())
           <span v-if="isNew(app)" class="badge badge-sm badge-primary badge-soft">{{ t('ui.store.AppStoreDetail.new') }}</span>
         </div>
         <p class="mt-1 text-base text-base-content/70">{{ app.tagline }}</p>
+        <p v-if="app.catalog" class="mt-1 text-xs text-base-content/70">{{ t('catalogs.from', { name: app.catalog }) }}</p>
         <div class="mt-4 flex flex-wrap items-center gap-2">
           <Button v-if="!inst" size="sm" class="min-w-24" @click="emit('install')">{{ t('ui.store.AppStoreDetail.install') }}</Button>
           <Button v-if="inst?.update" size="sm" class="min-w-24" :disabled="busy" @click="emit('update')">{{ t('ui.store.AppStoreDetail.updateShort') }}</Button>

@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import { TRPCError } from '@trpc/server'
 import { router, protectedProcedure, adminProcedure } from '../index'
 import { resolveSettingRefs } from '@app/app-catalog'
-import { catalogApps, catalogState, catalogWidgets, refreshCatalog } from '../../services/catalog-source'
+import { addCatalog, catalogApps, catalogNameOf, catalogState, catalogWidgets, externalCatalogs, refreshCatalog, removeCatalog } from '../../services/catalog-source'
 import { readCurrentVersion } from './update'
 import { portDomainUrl, generateComposeYaml, withSidecars, type AppInput } from '@app/compose'
 import { publishJob, requestSync } from '../../nats'
@@ -28,15 +28,31 @@ export const catalogRouter = router({
   // Ready-made dashboard widgets for the apps' own APIs, from the catalog.
   widgets: protectedProcedure.query(() => catalogWidgets()),
 
-  // Where the App Store's apps come from (#26): this release's catalog or the
-  // newer signed one of the public catalog repository.
+  // Where the App Store's apps come from (#26): the public catalog, and for
+  // administrators the ones they added.
   source: protectedProcedure.query(({ ctx }) => {
     const s = catalogState()
-    return ctx.user.isAdmin ? s : { source: s.source, version: s.version, generatedAt: s.generatedAt, apps: s.apps }
+    return ctx.user.isAdmin ? { ...s, others: externalCatalogs() } : { source: s.source, version: s.version, generatedAt: s.generatedAt, apps: s.apps }
   }),
 
-  // Checks the public catalog now instead of at the next 12-hour check.
-  refresh: adminProcedure.mutation(() => refreshCatalog(readCurrentVersion())),
+  // Checks the catalogs now instead of at the next 12-hour check.
+  refresh: adminProcedure.mutation(async () => ({ ...await refreshCatalog(readCurrentVersion()), others: externalCatalogs() })),
+
+  // A catalog beside the public one, in the same format. It is read before it
+  // is kept, and its apps go through the same review as any other.
+  addCatalog: adminProcedure
+    .input(z.object({ name: z.string().trim().min(1).max(40), url: z.string().trim().url().max(500), publicKey: z.string().max(1000).default('') }))
+    .mutation(async ({ ctx, input }) => {
+      try { await addCatalog(ctx.prisma, input, readCurrentVersion()) } catch (e) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: (e as Error).message })
+      }
+      return externalCatalogs()
+    }),
+
+  removeCatalog: adminProcedure.input(z.object({ id: z.string().max(40) })).mutation(async ({ ctx, input }) => {
+    await removeCatalog(ctx.prisma, input.id)
+    return externalCatalogs()
+  }),
 
   list: protectedProcedure.query(async ({ ctx }) => {
     // Enrich every manifest with its installed instance (if any): a declarative
@@ -77,14 +93,14 @@ export const catalogRouter = router({
             : null,
         }
         : null
-      return { ...m, installed: !!stack, installedApp }
+      return { ...m, installed: !!stack, installedApp, catalog: catalogNameOf(m.id) }
     })
   }),
 
   get: protectedProcedure.input(z.object({ id: z.string() })).query(({ input }) => {
     const m = catalogApps().find(x => x.id === input.id)
     if (!m) throw new TRPCError({ code: 'NOT_FOUND', message: 'Unknown app' })
-    return m
+    return { ...m, catalog: catalogNameOf(m.id) }
   }),
 
   install: adminProcedure

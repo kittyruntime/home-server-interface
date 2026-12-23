@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Edit a VM: its CPUs, its memory, a larger disk, and the ISO in its CD drive, to
   change or take out. The disk and the ISO change while the VM runs; CPUs and
   memory wait for its next start, and the list says so.
+- App Store: other catalogs can be added beside HSI's, in the same format, from a
+  GitHub repository or an address, signed or not. Their apps say where they come
+  from.
 - Alert thresholds for the CPU, the memory, the processor's temperature, the
   network and the disks' temperature, next to disk usage: a warning level, a
   critical one, and how long it must last.
@@ -43,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The App Store's catalog comes from the network only: HSI no longer keeps a copy of
+  it on disk, and removes the one it had.
+- The browser tab names the open app and its section, or the open folder, instead of
+  always "HSI".
 - Every app has the same page: the same width, margins, title and place for its
   actions, whether it has sections (Storage, Monitor, Sharing, Settings) or not
   (Apps, App Store, Virtual machines).

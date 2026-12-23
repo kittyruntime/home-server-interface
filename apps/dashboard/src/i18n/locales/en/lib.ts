@@ -159,6 +159,8 @@ export default {
     container_app_saveRaw: 'Edit container compose file',
     container_app_remove: 'Remove container app',
     catalog_install: 'Install app from catalog',
+    catalog_addCatalog: 'Add an App Store catalog',
+    catalog_removeCatalog: 'Remove an App Store catalog',
     place_create: 'Create place',
     place_delete: 'Delete place',
     place_setIcon: 'Change place icon',

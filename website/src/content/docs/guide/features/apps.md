@@ -41,18 +41,24 @@ A curated catalog with guided installs and pinned image versions.
   your own reverse proxy or tunnel (with HTTPS or not), which **Open** then
   uses; HSI does not set up the proxy. After an install, HSI opens the new app
   with its logs.
-- **Catalog updates**: the catalog ships with each HSI release, and HSI also
-  checks the signed online catalog when it starts and every 12 hours, so new
-  apps can appear between releases. The bottom of the store says which catalog
-  is in use and when it was last checked; **Check for new apps** checks now.
-  An app that needs a newer HSI is left out and named there.
+- **Catalog**: the apps come from the signed online catalog, read when HSI starts
+  and every 12 hours. HSI ships no apps and keeps no copy of the catalog: until it
+  has reached it, the store is empty, and the installed apps go on running. The
+  bottom of the store says when it was last checked; **Check for new apps** checks
+  now. An app that needs a newer HSI is left out and named there.
+- **Other catalogs**: **Add a catalog**, at the bottom of the store, reads a catalog
+  of your own or of someone you trust, in the same format, from a GitHub repository
+  or an address. Its apps say which catalog they come from. Give its public key so
+  that HSI checks its signature each time; without one, the address must be HTTPS.
+  HSI checks the format of these catalogs, not their apps. Removing one leaves its
+  installed apps running, without further updates. See
+  [how to publish one](/home-server-interface/development/app-catalog/#a-catalog-of-your-own).
 
 ![An app's page in the App Store](../../../../assets/app-page.png)
 
 ## App updates
 
-When a new catalog or HSI version ships a newer image for an installed App
-Store app, the store lists it under Updates with a link to the release notes,
+When a catalog lists a newer image for an installed App Store app, the store lists it under Updates with a link to the release notes,
 and the Installed view marks it. **Update…** previews the one changed line of
 `compose.yaml`, keeps the current file as `compose.yaml.previous`, and
 recreates the app if it runs (a stopped app gets the new image when it starts).

@@ -154,6 +154,8 @@ export default {
     container_app_saveRaw: 'Modifier le fichier Compose d’une application',
     container_app_remove: 'Supprimer une application',
     catalog_install: 'Installer une application du catalogue',
+    catalog_addCatalog: 'Ajouter un catalogue à l’App Store',
+    catalog_removeCatalog: 'Retirer un catalogue de l’App Store',
     place_create: 'Créer un emplacement',
     place_delete: 'Supprimer un emplacement',
     place_setIcon: 'Changer l’icône d’un emplacement',

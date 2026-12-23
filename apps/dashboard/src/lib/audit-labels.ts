@@ -57,6 +57,8 @@ export function actionLabel(action: string): string {
     'container.app.saveRaw':        'Edit container compose file',
     'container.app.remove':         'Remove container app',
     'catalog.install':              'Install app from catalog',
+    'catalog.addCatalog':           'Add an App Store catalog',
+    'catalog.removeCatalog':        'Remove an App Store catalog',
     'place.create':                 'Create place',
     'place.delete':                 'Delete place',
     'place.setIcon':                'Change place icon',

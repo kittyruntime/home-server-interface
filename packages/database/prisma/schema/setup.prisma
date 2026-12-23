@@ -22,3 +22,15 @@ model LoginPage {
   clock      Boolean  @default(true)
   updatedAt  DateTime @updatedAt
 }
+
+// Catalogs an administrator added beside HSI's own (services/catalog-source.ts):
+// the same format, from another address. The apps are never kept, only where
+// to read them.
+model CatalogSource {
+  id        String   @id // from the name; it prefixes the apps' ids: "team/wiki"
+  name      String
+  url       String   @unique
+  // The ed25519 key its index is signed with, PEM; empty when it is not signed.
+  publicKey String   @default("")
+  createdAt DateTime @default(now())
+}
