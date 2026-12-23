@@ -36,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Bookmark and Refresh are in its "More actions" menu, Permissions in the
   right-click menu. Rows no longer carry an eye, a pencil and an extension.
 - Escape clears the selection in Files.
+- Containers that HSI did not create no longer take a section at the bottom of
+  Apps: the header counts them and opens a window that lists them, by Compose
+  project, to import. "Add an app" offers it too, and nothing shows when there
+  are none. The import says that environment variables are not taken over.
 - An uploaded file keeps its original date instead of the date of the upload.
 - Writing, deleting or sharing now brings reading along, since nothing works
   without it.

@@ -55,7 +55,7 @@ export default {
     runningSummary: '{p0} running',
     stoppedSummary: '{p0} stopped',
     pendingSummary: '{p0} with changes to apply',
-    noContainersYet: 'No containers yet',
+    noContainersYet: 'No apps yet',
     containers: 'Containers',
     installedApps: 'Installed apps',
     loadFailed: 'Could not load containers:',
@@ -148,12 +148,6 @@ export default {
   },
   LabelsTable: {
     noLabels: 'No labels.',
-  },
-  UnmanagedContainers: {
-    unmanaged: 'Unmanaged containers',
-    refresh: 'Refresh',
-    refreshUnmanagedContainers: 'Refresh unmanaged containers',
-    noUnmanagedContainers: 'No unmanaged containers.',
   },
   DockerUnavailable: {
     appsAndTheAppStore: 'Apps and the App Store run on Docker. Run this on the server, then check again:',

@@ -5,6 +5,7 @@ import lib from './en/lib'
 import widgets from './en/widgets'
 import access from './en/access'
 import media from './en/media'
+import unmanaged from './en/unmanaged'
 // English messages: the source language. Every key here must exist in the
 // other languages (a test checks it); text says what the UI says, nothing more.
 export default {
@@ -946,6 +947,7 @@ export default {
   widgets,
   access,
   media,
+  unmanaged,
   agentRequests: {
     prompt: 'An AI assistant asks for a change | An AI assistant asks for {n} changes',
     review: 'Review',

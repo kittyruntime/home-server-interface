@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { computed, ref, shallowRef, watch } from 'vue'
-import { BoxIcon, ChevronRightIcon, FileCodeIcon, StoreIcon } from '@lucide/vue'
+import { BoxIcon, ImportIcon, ChevronRightIcon, FileCodeIcon, StoreIcon } from '@lucide/vue'
 import Modal from '../ui/Modal.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { trpc } from '../../lib/trpc'
+import { unmanaged } from '../../lib/unmanaged-containers'
 
 // The one way to add an app by hand. It asks what to add: a single app,
 // set up in the form, or several services from a Compose file (an app with
@@ -16,6 +17,7 @@ import { trpc } from '../../lib/trpc'
 const emit = defineEmits<{
   close: []
   single: []
+  existing: []
   store: []
   created: [name: string, start: boolean]
 }>()
@@ -113,6 +115,16 @@ async function add(start: boolean) {
             <span class="min-w-0 flex-1">
               <span class="block text-sm font-semibold text-base-content">{{ t('ui.apps.NewAppDialog.compose') }}</span>
               <span class="mt-0.5 block text-xs text-base-content/70">{{ t('ui.apps.NewAppDialog.composeHint') }}</span>
+            </span>
+            <ChevronRightIcon class="size-4 shrink-0 text-base-content/50" aria-hidden="true" />
+          </button>
+        </li>
+        <li v-if="unmanaged.length" class="border-t border-base-300">
+          <button type="button" class="choice" @click="leaveThen(() => emit('existing'))">
+            <span class="choice__icon"><ImportIcon aria-hidden="true" /></span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-semibold text-base-content">{{ t('unmanaged.choice') }}</span>
+              <span class="mt-0.5 block text-xs text-base-content/70">{{ t('unmanaged.choiceHint', unmanaged.length) }}</span>
             </span>
             <ChevronRightIcon class="size-4 shrink-0 text-base-content/50" aria-hidden="true" />
           </button>

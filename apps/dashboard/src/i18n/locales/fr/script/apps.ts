@@ -30,10 +30,6 @@ export default {
     connectionFailed: 'La connexion a échoué',
     streamError: 'Erreur du flux',
   },
-  UnmanagedContainers: {
-    failedToLoad: 'Impossible de charger',
-    importFailed: 'L’import a échoué',
-  },
   DockerUnavailable: {
     dockerIsNotInstalled: 'Docker n’est pas installé',
     dockerIsNotRunning: 'Docker ne fonctionne pas',

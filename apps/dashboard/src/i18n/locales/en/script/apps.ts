@@ -31,10 +31,6 @@ export default {
     connectionFailed: 'Connection failed',
     streamError: 'Stream error',
   },
-  UnmanagedContainers: {
-    failedToLoad: 'Failed to load',
-    importFailed: 'Import failed',
-  },
   DockerUnavailable: {
     dockerIsNotInstalled: 'Docker is not installed',
     dockerIsNotRunning: 'Docker is not running',

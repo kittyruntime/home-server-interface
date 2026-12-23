@@ -83,9 +83,10 @@ repository or to a newer tag is left alone.
   It also links to the App Store for a ready-made app.
 - **Editing**: edit an app to change its services, image, ports, volumes and
   mounts, environment variables, labels and networks.
-- **Unmanaged containers**: containers that run on the server but were not
-  created by HSI are listed under the apps, and **Import** adopts one as an app
-  HSI manages.
+- **Containers outside HSI**: the header counts the containers that are on the
+  server but were not created by HSI. Click the count, or **Add an app**, to list
+  them; **Import** adopts one as an app HSI manages. Its environment variables
+  are not taken over: add them by editing the app before you apply it.
 
 ## Safety
 

@@ -12,7 +12,8 @@ import AppFormModal from './AppFormModal.vue'
 import AppListSkeleton from './AppListSkeleton.vue'
 import NewAppDialog from './NewAppDialog.vue'
 import ContainerLogsPanel from './ContainerLogsPanel.vue'
-import UnmanagedContainers from './UnmanagedContainers.vue'
+import UnmanagedDialog from './UnmanagedDialog.vue'
+import { loadUnmanaged, unmanaged } from '../../lib/unmanaged-containers'
 import Modal from '../ui/Modal.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import { pollJobResult, JobError, type JobObservation, type JobResult } from '../../lib/jobs'
@@ -71,8 +72,7 @@ async function load() {
 }
 
 // Background refresh: no loading toggle: the spinner must show on the initial
-// mount only, or the whole panel would flicker (and remount UnmanagedContainers)
-// every 10 s.
+// mount only, or the whole panel would flicker every 10 s.
 async function silentRefresh() {
   await refreshKnownJobs()
   try {
@@ -112,6 +112,8 @@ onMounted(async () => {
 })
 // Container states change behind our back (crash, restart policy, the CLI).
 usePoll(silentRefresh, 10_000, { immediate: false })
+usePoll(loadUnmanaged, 60_000)
+const showUnmanaged = ref(false)
 
 onUnmounted(() => {
   if (focusTimer !== null) clearTimeout(focusTimer)
@@ -448,6 +450,7 @@ async function unpin(app: App) {
                 <Button @click="emit('browseStore')"><StoreIcon class="size-4" aria-hidden="true" />{{ t('ui.apps.AppList.browseTheStore') }}</Button>
                 <Button variant="outline" @click="openNew"><PlusIcon class="size-4" aria-hidden="true" />{{ t('ui.apps.AppList.newApp') }}</Button>
               </div>
+              <Button v-if="unmanaged.length" variant="link" class="mt-4 h-auto p-0 text-sm font-normal text-base-content/70 hover:text-base-content" @click="showUnmanaged = true">{{ t('unmanaged.already', unmanaged.length) }}</Button>
             </template>
           </EmptyState>
         </div>
@@ -460,6 +463,8 @@ async function unpin(app: App) {
                 <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-success" />{{ t('ui.apps.AppList.runningSummary', { p0: counts.running }) }}</span>
                 <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-base-content/50" />{{ t('ui.apps.AppList.stoppedSummary', { p0: counts.stopped }) }}</span>
                 <span v-if="counts.pending" class="inline-flex items-center gap-1.5 text-warning"><span class="size-1.5 rounded-full bg-warning" />{{ t('ui.apps.AppList.pendingSummary', { p0: counts.pending }) }}</span>
+                <!-- What runs here without HSI: said in passing, opened on demand. -->
+                <button v-if="unmanaged.length" type="button" class="touch-hit inline-flex items-center gap-1 rounded-field underline decoration-base-content/30 underline-offset-4 outline-none hover:text-base-content hover:decoration-current focus-visible:ring-3 focus-visible:ring-base-content/30" @click="showUnmanaged = true">{{ t('unmanaged.count', unmanaged.length) }}</button>
               </p>
             </div>
             <SearchInput v-model="search" :placeholder="t('ui.apps.AppList.searchApps')" :aria-label="t('ui.apps.AppList.searchApps')" class="sm:w-72" />
@@ -519,9 +524,9 @@ async function unpin(app: App) {
                       :aria-label="`${t('ui.apps.AppList.edit')} ${app.name}`"
                       @click="openEdit(app)">{{ catalogOf(app)?.name ?? app.name }}</button>
                     <Tip v-if="holdForApp(app.name)" :text="`Stopped by HSI: ${holdLabel(holdForApp(app.name)!)}`"><span class="badge badge-sm badge-soft badge-error whitespace-nowrap">{{ t('ui.apps.AppList.blocked') }}</span></Tip>
-                    <span v-if="app.catalogUpdate" class="badge badge-sm badge-soft badge-warning whitespace-nowrap" :title="`${updateText(app.catalogUpdate)}. Update it from the App Store.`">{{ t('ui.apps.AppList.update') }}</span>
-                    <span v-if="app.pendingApply" class="badge badge-sm badge-soft badge-warning whitespace-nowrap">{{ t('ui.apps.AppList.changesPending') }}</span>
-                    <span v-else-if="app.drifted" class="badge badge-sm badge-soft badge-warning whitespace-nowrap">{{ t('ui.apps.AppList.modifiedOutsideHsi') }}</span>
+                    <span v-if="app.catalogUpdate" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left" :title="`${updateText(app.catalogUpdate)}. Update it from the App Store.`">{{ t('ui.apps.AppList.update') }}</span>
+                    <span v-if="app.pendingApply" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left">{{ t('ui.apps.AppList.changesPending') }}</span>
+                    <span v-else-if="app.drifted" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left">{{ t('ui.apps.AppList.modifiedOutsideHsi') }}</span>
                   </div>
                   <p class="mt-0.5 truncate font-mono text-2xs text-base-content/60" :title="app.app?.image ?? undefined">
                     <template v-if="catalogOf(app)">{{ app.name }} · </template>{{ app.app?.image ?? '-' }}<template v-for="p in shownPorts(app)" :key="`${p.hostPort}/${p.protocol}`"> · <a
@@ -585,15 +590,15 @@ async function unpin(app: App) {
             </ul>
           </section>
         </div>
-
-        <!-- Containers HSI does not manage yet -->
-        <UnmanagedContainers v-if="!loading" class="mt-8" @imported="load" />
       </div>
     </div>
   </div>
 
+  <UnmanagedDialog v-if="showUnmanaged" @close="showUnmanaged = false" @imported="silentRefresh" />
+
   <NewAppDialog
     v-if="choosing"
+    @existing="showUnmanaged = true"
     @close="choosing = false"
     @single="openForm"
     @store="emit('browseStore')"

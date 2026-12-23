@@ -6,6 +6,7 @@ import lib from './fr/lib'
 import widgets from './fr/widgets'
 import access from './fr/access'
 import media from './fr/media'
+import unmanaged from './fr/unmanaged'
 
 // Messages en français : mêmes clés que en.ts (un test le vérifie).
 export default {
@@ -947,6 +948,7 @@ export default {
   widgets,
   access,
   media,
+  unmanaged,
   agentRequests: {
     prompt: 'Un assistant IA demande une modification | Un assistant IA demande {n} modifications',
     review: 'Examiner',

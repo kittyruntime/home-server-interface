@@ -54,7 +54,7 @@ export default {
     runningSummary: 'En marche : {p0}',
     stoppedSummary: 'Arrêtées : {p0}',
     pendingSummary: 'Modifications à appliquer : {p0}',
-    noContainersYet: 'Aucun conteneur pour l’instant',
+    noContainersYet: 'Aucune app pour l’instant',
     containers: 'Conteneurs',
     installedApps: 'Apps installées',
     loadFailed: 'Impossible de charger les conteneurs :',
@@ -147,12 +147,6 @@ export default {
   },
   LabelsTable: {
     noLabels: 'Aucune étiquette.',
-  },
-  UnmanagedContainers: {
-    unmanaged: 'Conteneurs non gérés',
-    refresh: 'Actualiser',
-    refreshUnmanagedContainers: 'Actualiser les conteneurs non gérés',
-    noUnmanagedContainers: 'Aucun conteneur non géré.',
   },
   DockerUnavailable: {
     appsAndTheAppStore: 'Les applications et l’App Store fonctionnent avec Docker. Lancez ceci sur le serveur, puis vérifiez à nouveau :',

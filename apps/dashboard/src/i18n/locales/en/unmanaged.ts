@@ -1,0 +1,23 @@
+// Containers started without HSI, in Apps.
+export default {
+  title: 'Containers outside HSI',
+  intro: 'They are on this server, but HSI did not create them. Import one to manage it here like your other apps.',
+  count: 'No container outside HSI | 1 container outside HSI | {n} containers outside HSI',
+  already: 'No container outside HSI | 1 container is already on this server | {n} containers are already on this server',
+  choice: 'A container already here',
+  choiceHint: 'No container outside HSI. | 1 container on this server is not managed by HSI. | {n} containers on this server are not managed by HSI.',
+  project: 'Compose project',
+  running: 'Running',
+  stopped: 'Stopped',
+  ports: 'ports',
+  badName: 'name not supported (capitals or dots)',
+  import: 'Import',
+  importNamed: 'Import {name}',
+  imported: '"{name}" is now managed by HSI.',
+  importFailed: 'The import failed.',
+  loadFailed: 'Could not read the containers:',
+  none: 'HSI manages every container on this server.',
+  confirmTitle: 'Import "{name}"?',
+  confirm: 'HSI records its image, ports, volumes and networks in a compose.yaml file. The container keeps running as it is.\n\nIts environment variables are not taken over: add them by editing the app before you apply, as applying recreates the container.',
+  confirmProject: 'It belongs to the Compose project "{project}": managing it on its own may conflict with that project.',
+}

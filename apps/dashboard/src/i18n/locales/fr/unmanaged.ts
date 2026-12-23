@@ -1,0 +1,23 @@
+// Conteneurs lancés sans HSI, dans Apps.
+export default {
+  title: 'Conteneurs hors de HSI',
+  intro: 'Ils sont sur ce serveur, mais HSI ne les a pas créés. Importez-en un pour le gérer ici comme vos autres apps.',
+  count: 'Aucun conteneur hors de HSI | 1 conteneur hors de HSI | {n} conteneurs hors de HSI',
+  already: 'Aucun conteneur hors de HSI | 1 conteneur est déjà sur ce serveur | {n} conteneurs sont déjà sur ce serveur',
+  choice: 'Un conteneur déjà présent',
+  choiceHint: 'Aucun conteneur hors de HSI. | 1 conteneur de ce serveur n’est pas géré par HSI. | {n} conteneurs de ce serveur ne sont pas gérés par HSI.',
+  project: 'Projet Compose',
+  running: 'En marche',
+  stopped: 'Arrêté',
+  ports: 'ports',
+  badName: 'nom non pris en charge (majuscules ou points)',
+  import: 'Importer',
+  importNamed: 'Importer {name}',
+  imported: '« {name} » est maintenant géré par HSI.',
+  importFailed: 'L’import a échoué.',
+  loadFailed: 'Impossible de lire les conteneurs :',
+  none: 'Tous les conteneurs de ce serveur sont gérés par HSI.',
+  confirmTitle: 'Importer « {name} » ?',
+  confirm: 'HSI enregistre son image, ses ports, ses volumes et ses réseaux dans un fichier compose.yaml. Le conteneur continue de tourner tel quel.\n\nSes variables d’environnement ne sont pas reprises : ajoutez-les en modifiant l’app avant d’appliquer, car appliquer recrée le conteneur.',
+  confirmProject: 'Il fait partie du projet Compose « {project} » : le gérer seul peut entrer en conflit avec ce projet.',
+}
