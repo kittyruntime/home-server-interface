@@ -7,10 +7,6 @@ export default {
     newApp: 'Ajouter une app',
     selectAnAppFromThe: 'Choisissez une application dans la barre latérale',
   },
-  LoginView: {
-    homeServer: 'Home Server',
-    homeServerInterface: 'Home Server Interface',
-  },
   SetupView: {
     homeServerInterface: 'Home Server Interface',
     setUpYourServer: 'Configurez votre serveur',

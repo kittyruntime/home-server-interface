@@ -60,6 +60,7 @@ export function actionLabel(action: string): string {
     'place.create':                 'Create place',
     'place.delete':                 'Delete place',
     'place.setIcon':                'Change place icon',
+    'loginPage.set':                'Change the sign-in page',
     'telemetry.setEnabled':         'Turn telemetry on or off',
     'network.confirm':              'Keep the new network settings',
     'network.rollback':             'Undo the network change',

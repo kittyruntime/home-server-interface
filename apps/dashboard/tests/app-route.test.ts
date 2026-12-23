@@ -15,6 +15,7 @@ test('appFromQuery opens an app the user has, else Overview', () => {
 test('appQuery keeps other parameters and drops app for Overview', () => {
   assert.deepEqual(appQuery({ x: '1' }, 'files'), { x: '1', app: 'files' })
   assert.deepEqual(appQuery({ x: '1', app: 'files' }, 'dashboard'), { x: '1' })
+  assert.deepEqual(appQuery({ app: 'settings', section: 'users' }, 'files'), { app: 'files' }, 'the section stays with its app')
 })
 
 test('the Activity app opens from the URL although it is not in the sidebar', () => {

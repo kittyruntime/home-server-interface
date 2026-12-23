@@ -17,6 +17,7 @@ import {
   MAX_CHUNKS, type UploadState,
 } from '../services/upload.service'
 import { wallpaperPath } from '../services/wallpaper-storage'
+import { LOGIN_IMAGE, loginImageExt } from '../services/login-page'
 import { authenticateRequest } from '../utils/request-auth'
 import { THUMB_SIZES, startThumbSweep, thumbnail, type ThumbSize } from '../services/thumbnails'
 
@@ -449,6 +450,23 @@ export async function fileRoutes(app: FastifyInstance) {
     reply.header('Content-Type', mime)
     reply.header('Cache-Control', 'private, max-age=300')
     reply.header('Content-Length', String(fileSize))
+    return reply.send(createReadStream(filePath))
+  })
+
+  // ── GET /files/login-image?v=<version> ───────────────────────────────────
+  //
+  // Public, like the sign-in page it is behind. `v` changes with the image, so
+  // a browser keeps it.
+  app.get('/files/login-image', async (_req, reply) => {
+    const ext = await loginImageExt(prisma)
+    if (!ext) return reply.status(404).send('Not found')
+    const filePath = wallpaperPath(LOGIN_IMAGE, ext)
+    const info = await stat(filePath).catch(() => null)
+    if (!info) return reply.status(404).send('Not found')
+    reply.header('Content-Type', ext === 'jpg' ? 'image/jpeg' : `image/${ext}`)
+    reply.header('X-Content-Type-Options', 'nosniff')
+    reply.header('Cache-Control', 'public, max-age=86400')
+    reply.header('Content-Length', String(info.size))
     return reply.send(createReadStream(filePath))
   })
 

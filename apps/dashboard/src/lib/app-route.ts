@@ -13,9 +13,10 @@ export function appFromQuery(value: QueryValue, allowed: string[]): string {
   return id && allowed.includes(id) ? id : 'dashboard'
 }
 
-/** The query for app `id`, keeping the other parameters. */
+/** The query for app `id`, keeping the other parameters but the section, which
+ *  belongs to the app left. */
 export function appQuery<T extends Record<string, unknown>>(query: T, id: string): Record<string, unknown> {
-  const { app: _app, ...rest } = query
+  const { app: _app, section: _section, ...rest } = query
   return id === 'dashboard' ? rest : { ...rest, app: id }
 }
 

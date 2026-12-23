@@ -115,10 +115,23 @@ administrators.
 | Notifications | Admins | Connectors and rules that send alerts out, see [Monitoring](/home-server-interface/guide/features/monitoring/#notifications) |
 | Secure access | Admins | HTTPS, certificates and reverse proxies, see [Secure access](/home-server-interface/guide/secure-access/) |
 | Network | Admins | The server's IPv4 address and DNS, see [Network](/home-server-interface/guide/network/) |
+| Sign-in page | Admins | Its title, message, background and layout (below) |
 | Updates | Admins | Install HSI updates, restart HSI, reboot the server (below) |
 | Telemetry | Admins | The anonymous heartbeat (below) |
 | Backup & restore | Admins | Encrypted configuration backup, see [Backup and restore](/home-server-interface/guide/backup-restore/) |
 | Data backups | Admins | Sync and versioned backup plans, see [Backups of your data](/home-server-interface/guide/data-backups/) |
+
+On a phone, Settings opens on this list; each section is a page, and the back
+button returns to the list.
+
+### Sign-in page
+
+Give the sign-in page a **title** and a **message**, a **background** (from the
+theme, a gradient, a color or your own image), a card in the middle or a pane on
+the side, and the time or not. The preview follows as you type; **Save** applies
+it for everyone. Whoever can reach the server sees this page before signing in,
+your image included: leave out anything private. The image is not part of the
+configuration backup.
 
 ### Updates, restart and reboot
 

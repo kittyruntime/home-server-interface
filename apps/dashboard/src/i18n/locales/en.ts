@@ -7,6 +7,7 @@ import access from './en/access'
 import media from './en/media'
 import unmanaged from './en/unmanaged'
 import mobileNav from './en/mobileNav'
+import loginPage from './en/loginPage'
 // English messages: the source language. Every key here must exist in the
 // other languages (a test checks it); text says what the UI says, nothing more.
 export default {
@@ -14,7 +15,7 @@ export default {
     close: 'Close',
     retry: 'Retry',
     save: 'Save',
-    section: 'Section',
+    back: 'Back',
     sections: 'Sections',
   },
   plan: {
@@ -67,6 +68,7 @@ export default {
       firewall: 'Firewall',
       network: 'Network',
       updates: 'Updates',
+      login: 'Sign-in page',
       telemetry: 'Telemetry',
       backups: 'Backup & restore',
       dataBackups: 'Data backups',
@@ -826,6 +828,7 @@ export default {
       twoFactor: 'Turn on two-step verification',
     },
     keywords: {
+      login: 'welcome background image logo message',
       share: 'smb nfs sftp network share',
       snapshot: 'zfs lvm version restore',
       user: 'account people',
@@ -927,7 +930,6 @@ export default {
   },
   login: {
     username: 'Username',
-    usernamePlaceholder: 'Your username',
     password: 'Password',
     twoFactorCode: 'Verification code',
     twoFactorHint: 'The 6-digit code of your authenticator app, or one of your recovery codes.',
@@ -940,6 +942,9 @@ export default {
     signIn: 'Sign In',
     signingIn: 'Signing in…',
     invalid: 'Invalid username or password',
+    unreachable: 'The server does not answer. Try again in a moment.',
+    capsLock: 'Caps Lock is on',
+    signedIn: 'Signed in',
   },
   ui,
   uip,
@@ -950,6 +955,7 @@ export default {
   media,
   unmanaged,
   mobileNav,
+  loginPage,
   agentRequests: {
     prompt: 'An AI assistant asks for a change | An AI assistant asks for {n} changes',
     review: 'Review',

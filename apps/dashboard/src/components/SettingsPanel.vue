@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import SectionNav from '@/components/ui/SectionNav.vue'
-import { ArchiveRestoreIcon, BellIcon, BotIcon, BrickWallIcon, CircleUserRoundIcon, DatabaseBackupIcon, FolderKeyIcon, KeyRoundIcon, NetworkIcon, RefreshCwIcon, SatelliteDishIcon, ShieldLockIcon, TriangleAlertIcon, UserRoundGroupIcon, UsersIcon } from '@lucide/vue'
+import SectionList from '@/components/ui/SectionList.vue'
+import { Button } from '@/components/ui/button'
+import { useMediaQuery } from '@vueuse/core'
+import { useRoute, useRouter } from 'vue-router'
+import { ArchiveRestoreIcon, BellIcon, BotIcon, BrickWallIcon, ChevronLeftIcon, CircleUserRoundIcon, DatabaseBackupIcon, FolderKeyIcon, KeyRoundIcon, LogInIcon, NetworkIcon, RefreshCwIcon, SatelliteDishIcon, ShieldLockIcon, TriangleAlertIcon, UserRoundGroupIcon, UsersIcon } from '@lucide/vue'
 import { ref, computed, watch } from 'vue'
 import type { Component } from 'vue'
 import { useAuth } from '../lib/auth'
@@ -21,12 +25,13 @@ import TelemetrySection from './TelemetrySection.vue'
 import NetworkSection from './NetworkSection.vue'
 import FirewallSection from './FirewallSection.vue'
 import AiAccessSection from './AiAccessSection.vue'
+import LoginPageSection from './LoginPageSection.vue'
 
 const { t } = useI18n()
 
 const { isAdmin, isUserManager } = useAuth()
 
-type SectionId = 'profile' | 'ai' | 'users' | 'places' | 'permissions' | 'groups' | 'updates' | 'alerting' | 'notifications' | 'secure' | 'network' | 'firewall' | 'telemetry' | 'backups' | 'data-backups'
+type SectionId = 'profile' | 'ai' | 'users' | 'places' | 'permissions' | 'groups' | 'updates' | 'alerting' | 'notifications' | 'secure' | 'network' | 'firewall' | 'login' | 'telemetry' | 'backups' | 'data-backups'
 
 const props = defineProps<{ focusSection?: SectionId | null }>()
 
@@ -54,6 +59,7 @@ const nav: NavItem[] = [
   { id: 'secure',      label: 'secure', show: () => isAdmin.value, group: 'system' },
   { id: 'network',     label: 'network',     show: () => isAdmin.value, group: 'system' },
   { id: 'firewall',    label: 'firewall',    show: () => isAdmin.value, group: 'system' },
+  { id: 'login',       label: 'login',       show: () => isAdmin.value, group: 'system' },
   { id: 'updates',     label: 'updates',     show: () => isAdmin.value, group: 'system' },
   { id: 'telemetry',   label: 'telemetry',   show: () => isAdmin.value, group: 'system' },
   { id: 'backups',     label: 'backups', show: () => isAdmin.value, group: 'backup' },
@@ -64,13 +70,43 @@ const visibleNav = computed(() => nav.filter(n => n.show()))
 
 const active = ref<SectionId>(props.focusSection ?? 'profile')
 
-watch(() => props.focusSection, s => { if (s) active.value = s })
+// On a phone, Settings opens on the list of its sections, and each is a page
+// after it: in the URL (?section=), so the back button returns to the list.
+const phone = useMediaQuery('(max-width: 639px)')
+const route = useRoute()
+const router = useRouter()
+const isSection = (v: unknown): v is SectionId => visibleNav.value.some(n => n.id === v)
+const listing = computed(() => phone.value && !isSection(route.query.section))
+
+function open(id: SectionId, replace = false) {
+  active.value = id
+  if (!phone.value || route.query.section === id) return
+  const to = { query: { ...route.query, app: 'settings', section: id } }
+  void (replace ? router.replace(to) : router.push(to))
+}
+function backToList() {
+  // The list is the page before, unless a link led straight here.
+  if (cameFromList.value) { router.back(); return }
+  const { section: _section, ...query } = route.query
+  void router.replace({ query })
+}
+const cameFromList = ref(false)
+function openFromList(id: SectionId) {
+  cameFromList.value = true
+  open(id)
+}
+watch(() => route.query.section, s => {
+  if (isSection(s)) active.value = s
+  else cameFromList.value = false
+}, { immediate: true })
+
+watch(() => props.focusSection, s => { if (s) open(s) })
 
 // A link from one access screen to a page of another.
-watch(accessTarget, target => { if (target) active.value = target.section })
+watch(accessTarget, target => { if (target) open(target.section) })
 
 function focusOn(section: SectionId) {
-  active.value = section
+  open(section)
 }
 
 defineExpose({ focusOn })
@@ -78,7 +114,7 @@ defineExpose({ focusOn })
 const ICONS: Record<SectionId, Component> = {
   'profile': CircleUserRoundIcon, 'ai': BotIcon, 'users': UsersIcon, 'places': FolderKeyIcon,
   'permissions': KeyRoundIcon, 'groups': UserRoundGroupIcon, 'alerting': TriangleAlertIcon,
-  'notifications': BellIcon, 'secure': ShieldLockIcon, 'network': NetworkIcon, 'firewall': BrickWallIcon, 'updates': RefreshCwIcon, 'telemetry': SatelliteDishIcon,
+  'notifications': BellIcon, 'secure': ShieldLockIcon, 'network': NetworkIcon, 'firewall': BrickWallIcon, 'login': LogInIcon, 'updates': RefreshCwIcon, 'telemetry': SatelliteDishIcon,
   'backups': ArchiveRestoreIcon, 'data-backups': DatabaseBackupIcon,
 }
 const navItems = computed(() => visibleNav.value.map(n => ({
@@ -89,11 +125,16 @@ const navItems = computed(() => visibleNav.value.map(n => ({
 <template>
   <div class="flex flex-col sm:flex-row h-full">
 
-    <SectionNav v-model="active" :items="navItems" />
+    <SectionNav v-model="active" :items="navItems" listed />
 
-    <!-- ── Content area ───────────────────────────────────────────────── -->
-    <div class="flex-1 overflow-y-auto">
-      <div :class="['p-4 sm:p-8', active === 'permissions' ? 'max-w-6xl' : ['users', 'groups', 'places'].includes(active) ? 'max-w-3xl' : 'max-w-2xl']">
+    <header v-if="phone" class="flex h-12 shrink-0 items-center gap-1 border-b border-base-300 px-2">
+      <Button v-if="!listing" variant="ghost" size="icon" :aria-label="t('common.back')" @click="backToList"><ChevronLeftIcon class="size-5" /></Button>
+      <h2 :class="['min-w-0 truncate text-base font-semibold', listing && 'px-2']">{{ listing ? t('apps.settings') : navItems.find(n => n.id === active)?.label }}</h2>
+    </header>
+    <SectionList v-if="listing" class="settings-back flex-1 overflow-y-auto" :items="navItems" @select="openFromList" />
+
+    <div v-else :key="phone ? active : ''" :class="['flex-1 overflow-y-auto', phone && 'settings-forward']">
+      <div :class="['p-4 sm:p-8', active === 'permissions' ? 'max-w-6xl' : active === 'login' ? 'max-w-5xl' : ['users', 'groups', 'places'].includes(active) ? 'max-w-3xl' : 'max-w-2xl']">
 
         <ProfileSection v-if="active === 'profile'" />
         <AiAccessSection v-else-if="active === 'ai'" />
@@ -104,6 +145,7 @@ const navItems = computed(() => visibleNav.value.map(n => ({
         <SecureAccessSection v-else-if="active === 'secure'" />
         <NetworkSection v-else-if="active === 'network'" />
         <FirewallSection v-else-if="active === 'firewall'" />
+        <LoginPageSection v-else-if="active === 'login'" />
         <TelemetrySection v-else-if="active === 'telemetry'" />
         <UpdateSection v-else-if="active === 'updates'" />
         <AlertingSection v-else-if="active === 'alerting'" />
@@ -116,3 +158,12 @@ const navItems = computed(() => visibleNav.value.map(n => ({
 
   </div>
 </template>
+
+<style scoped>
+/* One page to the next, in the direction one goes. */
+.settings-forward { animation: settings-in var(--dur-slow) var(--ease-out); --from: 24px; }
+.settings-back { animation: settings-in var(--dur-slow) var(--ease-out); --from: -24px; }
+/* The bar above already names the section. */
+.settings-forward > div > :deep(div > h2:first-child) { display: none; }
+@keyframes settings-in { from { opacity: 0; transform: translateX(var(--from)); } }
+</style>

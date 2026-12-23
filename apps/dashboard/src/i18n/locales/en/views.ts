@@ -8,10 +8,6 @@ export default {
     newApp: 'Add an app',
     selectAnAppFromThe: 'Select an app from the sidebar',
   },
-  LoginView: {
-    homeServer: 'Home Server',
-    homeServerInterface: 'Home Server Interface',
-  },
   SetupView: {
     homeServerInterface: 'Home Server Interface',
     setUpYourServer: 'Set up your server',

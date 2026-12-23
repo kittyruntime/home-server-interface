@@ -8,6 +8,7 @@ import access from './fr/access'
 import media from './fr/media'
 import unmanaged from './fr/unmanaged'
 import mobileNav from './fr/mobileNav'
+import loginPage from './fr/loginPage'
 
 // Messages en français : mêmes clés que en.ts (un test le vérifie).
 export default {
@@ -15,7 +16,7 @@ export default {
     close: 'Fermer',
     retry: 'Réessayer',
     save: 'Enregistrer',
-    section: 'Section',
+    back: 'Retour',
     sections: 'Sections',
   },
   plan: {
@@ -68,6 +69,7 @@ export default {
       firewall: 'Pare-feu',
       network: 'Réseau',
       updates: 'Mises à jour',
+      login: 'Page de connexion',
       telemetry: 'Télémétrie',
       backups: 'Sauvegarde et restauration',
       dataBackups: 'Sauvegardes des données',
@@ -827,6 +829,7 @@ export default {
       twoFactor: 'Activer la validation en deux étapes',
     },
     keywords: {
+      login: 'accueil fond image message login',
       share: 'smb nfs sftp réseau partage',
       snapshot: 'zfs lvm version restaurer instantané',
       user: 'compte personne',
@@ -928,7 +931,6 @@ export default {
   },
   login: {
     username: 'Nom d’utilisateur',
-    usernamePlaceholder: 'Votre nom d’utilisateur',
     password: 'Mot de passe',
     twoFactorCode: 'Code de vérification',
     twoFactorHint: 'Le code à 6 chiffres de votre application d’authentification, ou l’un de vos codes de secours.',
@@ -941,6 +943,9 @@ export default {
     signIn: 'Se connecter',
     signingIn: 'Connexion…',
     invalid: 'Nom d’utilisateur ou mot de passe incorrect',
+    unreachable: 'Le serveur ne répond pas. Réessayez dans un instant.',
+    capsLock: 'La touche Verr. maj. est activée',
+    signedIn: 'Connecté',
   },
   ui,
   uip,
@@ -951,6 +956,7 @@ export default {
   media,
   unmanaged,
   mobileNav,
+  loginPage,
   agentRequests: {
     prompt: 'Un assistant IA demande une modification | Un assistant IA demande {n} modifications',
     review: 'Examiner',

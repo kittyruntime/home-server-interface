@@ -123,7 +123,11 @@ const SENSITIVE_KEY = /pass(word|wd)?|secret|token|key|auth|credential|otp/i
 // A PEM private key block, of any type (RSA, EC, ENCRYPTED...), BEGIN to END, or to the end of the string when truncated.
 const PRIVATE_KEY_BLOCK = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g
 
+// An image sent as text is not for the log.
+const MAX_LOGGED = 20_000
+
 function redact(v: unknown): unknown {
+  if (typeof v === 'string' && v.length > MAX_LOGGED) return `[${v.length} characters]`
   if (typeof v === 'string') return v.includes('PRIVATE KEY-----') ? v.replace(PRIVATE_KEY_BLOCK, '[REDACTED PRIVATE KEY]') : v
   if (Array.isArray(v)) return v.map(redact)
   if (v && typeof v === 'object') {

@@ -32,6 +32,7 @@ import { dashboardRouter } from './dashboard'
 import { widgetSourceRouter } from './widgetSource'
 import { twoFactorRouter } from './twoFactor'
 import { pushRouter } from './push'
+import { loginPageRouter } from './loginPage'
 
 export const appRouter = router({
   auth: authRouter,
@@ -39,6 +40,7 @@ export const appRouter = router({
   user: userRouter,
   twoFactor: twoFactorRouter,
   push: pushRouter,
+  loginPage: loginPageRouter,
   place: placeRouter,
   fs: fsRouter,
   trash: trashRouter,

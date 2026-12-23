@@ -157,6 +157,7 @@ export default {
     place_create: 'Créer un emplacement',
     place_delete: 'Supprimer un emplacement',
     place_setIcon: 'Changer l’icône d’un emplacement',
+    loginPage_set: 'Modifier la page de connexion',
     telemetry_setEnabled: 'Activer ou désactiver la télémétrie',
     network_confirm: 'Conserver les nouveaux réglages réseau',
     network_rollback: 'Annuler le changement réseau',

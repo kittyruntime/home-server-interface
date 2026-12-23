@@ -119,10 +119,7 @@ watch(pendingSettings, section => {
   if (!section) return
   pendingSettings.value = null
   if (onDesktop.value) openApp('settings', section)
-  else {
-    activeApp.value = 'settings'
-    settingsSection.value = section
-  }
+  else openSettings(section)
 })
 
 // A dashboard widget asks for the app it is about.
@@ -133,10 +130,7 @@ watch(pendingApp, req => {
   const desktop = onDesktop.value
   if (req.app === 'settings') {
     if (desktop) openApp('settings', req.section as SettingsSection | undefined)
-    else {
-      activeApp.value = 'settings'
-      settingsSection.value = (req.section ?? null) as typeof settingsSection.value
-    }
+    else openSettings((req.section ?? null) as typeof settingsSection.value)
   } else if (desktop) openApp(req.app as AppId)
   else activeApp.value = req.app
 })
@@ -145,10 +139,7 @@ watch(pendingApp, req => {
 watch(pendingPlaceAccess, id => {
   if (!id) return
   if (onDesktop.value) openApp('settings', 'places')
-  else {
-    activeApp.value = 'settings'
-    settingsSection.value = 'places'
-  }
+  else openSettings('places')
 })
 
 const activeAppLabel = computed(() => {
@@ -164,6 +155,19 @@ const activeAppLabel = computed(() => {
   if (activeApp.value === 'activity') return t('apps.activity')
   return t('uis.views.DashboardLayout.overview')
 })
+
+// Settings on one of its sections. On a phone the section is a page of its own,
+// in the URL (SettingsPanel.vue).
+function openSettings(section: typeof settingsSection.value) {
+  if (isMobile.value && section) {
+    void router.push({ query: { ...route.query, app: 'settings', section } })
+    return
+  }
+  activeApp.value = 'settings'
+  // Through null, so asking twice for the same section opens it twice.
+  settingsSection.value = null
+  void nextTick(() => { settingsSection.value = section })
+}
 
 function selectApp(id: string) {
   activeApp.value = id
@@ -259,8 +263,7 @@ function onDashboardNavigate(target: 'places' | 'store' | 'backups' | 'secure') 
     activeApp.value = 'apps'
     return
   }
-  activeApp.value = 'settings'
-  settingsSection.value = target === 'places' ? 'places' : target === 'secure' ? 'secure' : 'data-backups'
+  openSettings(target === 'places' ? 'places' : target === 'secure' ? 'secure' : 'data-backups')
 }
 
 // The Activity app: a window on the desktop, the whole screen elsewhere.
@@ -270,12 +273,8 @@ function openActivity() {
 }
 
 function goToProfile() {
-  if (onDesktop.value) {
-    openApp('settings', 'profile')
-  } else {
-    activeApp.value = 'settings'
-    settingsSection.value = 'profile'
-  }
+  if (onDesktop.value) openApp('settings', 'profile')
+  else openSettings('profile')
 }
 
 async function handleLogout() {
@@ -462,8 +461,9 @@ onUnmounted(() => {
         <DesktopShell v-if="onDesktop" />
         <template v-else>
           <!-- Top bar, for the apps without a bar of their own: Files (its
-             toolbar) and the dashboard (its boards) carry their own header. -->
-          <header v-if="activeApp !== 'files' && activeApp !== 'dashboard'" class="h-11 flex items-center justify-between px-4 sm:px-6 border-b border-base-content/10 flex-shrink-0">
+             toolbar), the dashboard (its boards) and Settings on a phone (its way
+             back) carry their own header. -->
+          <header v-if="activeApp !== 'files' && activeApp !== 'dashboard' && !(activeApp === 'settings' && isMobile)" class="h-11 flex items-center justify-between px-4 sm:px-6 border-b border-base-content/10 flex-shrink-0">
             <AppsTabs v-if="activeApp === 'apps' && isAdmin" />
             <span v-else class="eyebrow">{{ activeAppLabel }}</span>
             <Button

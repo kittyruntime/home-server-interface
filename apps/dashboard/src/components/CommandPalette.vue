@@ -44,6 +44,7 @@ const SETTINGS: Array<{ id: string; label: string; show: () => boolean }> = [
   { id: 'notifications', label: 'notifications', show: () => isAdmin.value },
   { id: 'secure', label: 'secure', show: () => isAdmin.value },
   { id: 'network', label: 'network', show: () => isAdmin.value },
+  { id: 'login', label: 'login', show: () => isAdmin.value },
   { id: 'updates', label: 'updates', show: () => isAdmin.value },
   { id: 'telemetry', label: 'telemetry', show: () => isAdmin.value },
   { id: 'backups', label: 'backups', show: () => isAdmin.value },

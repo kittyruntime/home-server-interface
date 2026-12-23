@@ -162,6 +162,7 @@ export default {
     place_create: 'Create place',
     place_delete: 'Delete place',
     place_setIcon: 'Change place icon',
+    loginPage_set: 'Change the sign-in page',
     telemetry_setEnabled: 'Turn telemetry on or off',
     network_confirm: 'Keep the new network settings',
     network_rollback: 'Undo the network change',

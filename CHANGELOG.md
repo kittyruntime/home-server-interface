@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An administrator can reset the password of someone who forgot it, from their
   page: a temporary one to change at the next sign-in. Their open sessions end and
   their access tokens are revoked.
+- Settings > Sign-in page: a title, a message, a background (theme, gradient,
+  color or your own image), a card or a side pane, and the time or not, with a
+  live preview. Anyone who can reach the server sees that page.
 - Files shows thumbnails of pictures, videos and album covers. Videos, covers and
   formats such as HEIC need `ffmpeg` on the server; JPEG, PNG and GIF do not.
 - Files has a gallery view, by month, with a choice of picture size. A folder
@@ -42,6 +45,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are none. The import says that environment variables are not taken over.
 - On a phone, the bottom bar names its apps: the first four, always at the same
   place, and a menu with the others, search, activity and your account.
+- On a phone, Settings opens on the list of its sections, each a page with a way
+  back, and Storage, Monitor and Sharing show their sections as tabs to swipe
+  through. There is no drop-down list of sections any more.
+- The sign-in page is redrawn: a greeting, the time, a moving background, a
+  language choice, a Caps Lock warning, and a six-digit code that is sent as
+  soon as it is typed. A server that does not answer is no longer reported as a
+  wrong password.
 - On a tablet, the side bar names its apps. In desktop mode windows open full
   screen, and can be moved, resized and closed with a finger.
 - Phones and tablets get solid bars, menus and dialogs instead of blurred ones,
@@ -58,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A phone held sideways no longer switches to the windows of desktop mode.
 - On an iPhone, the bars stay clear of the notch and of the home indicator, and
   the page no longer zooms when a field is tapped.
+- The audit log no longer keeps a copy of an uploaded wallpaper.
 - Select all in Files no longer takes files that the filter hides.
 - Removing a place asks first: it took a single click. Making someone an
   administrator asks too.

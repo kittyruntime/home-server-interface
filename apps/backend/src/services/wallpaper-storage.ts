@@ -15,18 +15,18 @@ import { mkdir, writeFile, unlink } from 'node:fs/promises'
 // ReadWritePaths, e.g. resolving to /data instead of INSTALL_DIR/data.
 // INSTALL_DIR is set by systemd (same variable update.ts's installDir() uses)
 // so prefer it explicitly instead of guessing from the module's own path.
-const WALLPAPER_DIR = process.env.WALLPAPER_DIR
+const wallpaperDir = () => process.env.WALLPAPER_DIR
   ? path.resolve(process.env.WALLPAPER_DIR)
   : process.env.INSTALL_DIR
     ? path.resolve(process.env.INSTALL_DIR, 'data/wallpapers')
     : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../data/wallpapers')
 
 export function wallpaperPath(userId: string, ext: string): string {
-  return path.join(WALLPAPER_DIR, `${userId}.${ext}`)
+  return path.join(wallpaperDir(), `${userId}.${ext}`)
 }
 
 export async function writeWallpaperFile(userId: string, ext: string, data: Buffer): Promise<void> {
-  await mkdir(WALLPAPER_DIR, { recursive: true })
+  await mkdir(wallpaperDir(), { recursive: true })
   await writeFile(wallpaperPath(userId, ext), data)
 }
 

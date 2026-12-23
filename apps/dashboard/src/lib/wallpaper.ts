@@ -70,12 +70,7 @@ export function useWallpaper() {
 
   async function setImage(file: File) {
     file = await downscaleWallpaper(file)
-    const bytes = new Uint8Array(await file.arrayBuffer())
-    let binary = ''
-    for (let i = 0; i < bytes.length; i += 8192) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-    }
-    const data = btoa(binary)
+    const data = await toBase64(file)
     await trpc.wallpaper.setImage.mutate({ data, mimeType: file.type })
     state.value = { kind: 'image', url: await loadImageUrl() }
   }
@@ -90,12 +85,19 @@ export function useWallpaper() {
   return { backgroundStyle, current, setColor, setGradient, setImage, clear }
 }
 
+export async function toBase64(file: Blob): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return btoa(binary)
+}
+
 /**
  * A large photo, resized to MAX_WALLPAPER_SIDE and re-encoded as WebP before
  * it is sent: decoding and painting it behind the whole interface is then
  * cheap. A small image, or one the browser cannot redraw, is kept as is.
  */
-async function downscaleWallpaper(file: File): Promise<File> {
+export async function downscaleWallpaper(file: File): Promise<File> {
   try {
     const bitmap = await createImageBitmap(file)
     const { w, h } = fittedSize(bitmap.width, bitmap.height)

@@ -6,3 +6,19 @@ model SetupState {
   skipped   String   @default("")      // comma-separated step ids
   updatedAt DateTime @updatedAt
 }
+
+// What the sign-in page shows, set by an administrator and read by anyone who
+// can open it. A single row (id 1); without it, the page keeps its own look.
+model LoginPage {
+  id         Int      @id @default(1)
+  // Empty: a greeting for the time of day.
+  title      String   @default("")
+  message    String   @default("")
+  // center: a card over the background; side: a pane beside it.
+  layout     String   @default("center")
+  // JSON, empty for auto: { kind: auto | gradient | color | image, ... }. Text, so a release
+  // that does not know a kind still reads the row.
+  background String   @default("")
+  clock      Boolean  @default(true)
+  updatedAt  DateTime @updatedAt
+}
