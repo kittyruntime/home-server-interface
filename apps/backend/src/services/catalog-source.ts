@@ -12,10 +12,13 @@ import { log } from '../utils/log'
 // the public catalog repository, and the catalogs an administrator added, in
 // the same format. HSI ships no apps and keeps none on disk: an index lives in
 // memory, fetched at start (again and again until it answers) and every 12
-// hours, and never replaced by an older one (a replayed old index cannot bring
-// back a removed app or an old image).
+// hours. Only the newest version read is remembered: an older index never
+// applies, even after a restart (replayed, it could bring back a removed app or
+// an old image).
 
 const MAX_INDEX_BYTES = 8 * 1024 * 1024
+const MAX_SIGNATURE_BYTES = 1024
+const MAX_REDIRECTS = 5
 const REFRESH_EVERY_MS = 12 * 60 * 60 * 1000
 /** Waits before asking again while the public catalog has not answered yet. */
 const RETRY_MS = [15_000, 60_000, 5 * 60_000, 15 * 60_000]
@@ -46,6 +49,9 @@ const EMPTY: CatalogState = {
 const PUBLIC = ''
 const states = new Map<string, CatalogState>()
 let externals: ExternalCatalog[] = []
+/** The newest version read of each catalog, kept in the database. */
+const newest = new Map<string, number>()
+let db: PrismaClient | null = null
 const stateOf = (id: string): CatalogState => states.get(id) ?? EMPTY
 
 // An app of another catalog carries the catalog's id: "team/wiki". The public
@@ -123,6 +129,7 @@ function apply(id: string, body: Buffer, hsiVersion: string, oldest = 0): string
   const index = parseCatalogIndex(body.toString('utf8'), hsiVersion)
   const state = stateOf(id)
   if (index.version < oldest) return 'the catalog is older than this HSI release accepts'
+  if (index.version < (newest.get(id) ?? 0)) return 'the catalog is older than the one already read'
   if (state.source === 'online' && index.version <= state.version) return null // nothing newer: kept as is
   if (index.apps.length === 0) {
     const why = index.skipped[0]
@@ -135,21 +142,53 @@ function apply(id: string, body: Buffer, hsiVersion: string, oldest = 0): string
   return null
 }
 
-async function fetchCapped(url: string, httpsOnly = false): Promise<Buffer> {
-  const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(30_000), headers: { 'user-agent': 'hsi-catalog' } })
-  if (!res.ok) throw new Error(`${url} answered ${res.status}`)
-  if (httpsOnly && !res.url.startsWith('https://')) throw new Error('the catalog is not signed and its address leads out of HTTPS')
-  const length = Number(res.headers.get('content-length') ?? 0)
-  if (length > MAX_INDEX_BYTES) throw new Error('the catalog is too large')
-  const body = Buffer.from(await res.arrayBuffer())
-  if (body.length > MAX_INDEX_BYTES) throw new Error('the catalog is too large')
-  return body
+// Redirects are followed by hand, so that an unsigned catalog never sends one
+// request outside HTTPS, and the body is counted as it arrives: a small
+// compressed answer can hold a huge one.
+async function fetchCapped(address: string, { httpsOnly = false, max = MAX_INDEX_BYTES } = {}): Promise<Buffer> {
+  const signal = AbortSignal.timeout(30_000)
+  let url = address
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (httpsOnly && !url.startsWith('https://')) throw new Error('the catalog is not signed and its address leads out of HTTPS')
+    const res = await fetch(url, { redirect: 'manual', signal, headers: { 'user-agent': 'hsi-catalog' } })
+    const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
+    if (location) {
+      await res.body?.cancel()
+      url = new URL(location, url).toString()
+      continue
+    }
+    if (!res.ok) {
+      await res.body?.cancel()
+      throw new Error(`${address} answered ${res.status}`)
+    }
+    const chunks: Uint8Array[] = []
+    let size = 0
+    // Leaving the loop cancels the download.
+    for await (const chunk of res.body ?? []) {
+      size += chunk.length
+      if (size > max) throw new Error('the catalog is too large')
+      chunks.push(chunk)
+    }
+    return Buffer.concat(chunks)
+  }
+  throw new Error('the address of the catalog redirects too many times')
 }
+
+const fetchSignature = async (url: string) => (await fetchCapped(`${url}.sig`, { max: MAX_SIGNATURE_BYTES })).toString('utf8')
 
 // "fetch failed" says nothing: the reason is in its cause.
 const reason = (e: unknown) => {
   const cause = (e as { cause?: { code?: string; message?: string } }).cause
   return cause ? `the catalog cannot be reached (${cause.code ?? cause.message ?? 'network error'})` : (e as Error).message
+}
+
+/** Remembers the version in use, so that a restart does not accept an older one. */
+async function rememberVersion(id: string): Promise<void> {
+  const { source, version } = stateOf(id)
+  if (source !== 'online' || version <= (newest.get(id) ?? 0)) return
+  newest.set(id, version)
+  await db?.catalogVersion.upsert({ where: { id }, create: { id, version: BigInt(version) }, update: { version: BigInt(version) } })
+    .catch(err => log.error({ err, catalog: id || 'public' }, 'catalog: could not remember its version'))
 }
 
 /** One look at a catalog; what it holds now stays when this fails. */
@@ -161,15 +200,16 @@ async function refreshOne(id: string, read: () => Promise<string | null>): Promi
   if (id !== PUBLIC && !externals.some(c => c.id === id)) { states.delete(id); return }
   const state = { ...stateOf(id), checkedAt: new Date().toISOString(), error }
   states.set(id, state)
+  await rememberVersion(id)
   if (error) log.warn({ catalog: id || 'public', err: error }, 'catalog: online check failed, the current catalog stays')
   else if (state.version !== before) log.info({ catalog: id || 'public', version: state.version, apps: state.apps.length, skipped: state.skipped.length }, 'catalog: updated online')
 }
 
 /** The bytes of a catalog, checked against its key when it has one. */
 async function readExternal(c: Pick<ExternalCatalog, 'url' | 'publicKey'>): Promise<Buffer> {
-  if (!c.publicKey) return fetchCapped(c.url, true)
-  const [body, sig] = await Promise.all([fetchCapped(c.url), fetchCapped(`${c.url}.sig`)])
-  if (!verifyCatalog(body, sig.toString('utf8'), c.publicKey)) throw new Error('the catalog signature does not match')
+  if (!c.publicKey) return fetchCapped(c.url, { httpsOnly: true })
+  const [body, sig] = await Promise.all([fetchCapped(c.url), fetchSignature(c.url)])
+  if (!verifyCatalog(body, sig, c.publicKey)) throw new Error('the catalog signature does not match')
   return body
 }
 
@@ -178,8 +218,8 @@ export async function refreshCatalog(hsiVersion: string, url = CATALOG_URL): Pro
   await Promise.all([
     refreshOne(PUBLIC, async () => {
       if (!onlineCatalogTrusted()) return 'online catalog updates are off: this HSI has no catalog signing key yet'
-      const [body, sig] = await Promise.all([fetchCapped(url), fetchCapped(`${url}.sig`)])
-      return applyIndex(body, sig.toString('utf8'), hsiVersion)
+      const [body, sig] = await Promise.all([fetchCapped(url), fetchSignature(url)])
+      return applyIndex(body, sig, hsiVersion)
     }),
     ...externals.map(c => refreshOne(c.id, async () => apply(c.id, await readExternal(c), hsiVersion))),
   ])
@@ -216,7 +256,7 @@ export function catalogSlug(name: string): string {
 }
 
 /** Reads a new catalog before it is kept: one that cannot be read is refused, with why. */
-export async function addCatalog(db: PrismaClient, input: { name: string; url: string; publicKey: string }, hsiVersion: string): Promise<void> {
+export async function addCatalog(prisma: PrismaClient, input: { name: string; url: string; publicKey: string }, hsiVersion: string): Promise<void> {
   const c: ExternalCatalog = { id: catalogSlug(input.name), name: input.name.trim(), url: catalogUrl(input.url), publicKey: catalogKey(input.publicKey) }
   if (!c.id) throw new Error('The name needs a letter or a digit')
   if (!c.publicKey && !c.url.startsWith('https://')) throw new Error('A catalog read over plain HTTP must be signed: give its public key')
@@ -229,24 +269,30 @@ export async function addCatalog(db: PrismaClient, input: { name: string; url: s
   const why = apply(c.id, body, hsiVersion)
   if (why) throw new Error(why)
   try {
-    await db.catalogSource.create({ data: c })
+    await prisma.catalogSource.create({ data: c })
   } catch (e) {
     states.delete(c.id)
     throw e
   }
   states.set(c.id, { ...stateOf(c.id), checkedAt: new Date().toISOString() })
   externals = [...externals, c]
+  db = prisma
+  await rememberVersion(c.id)
 }
 
 /** Its installed apps stay; they only stop getting updates from it. */
-export async function removeCatalog(db: PrismaClient, id: string): Promise<void> {
-  await db.catalogSource.deleteMany({ where: { id } })
+export async function removeCatalog(prisma: PrismaClient, id: string): Promise<void> {
+  await prisma.catalogSource.deleteMany({ where: { id } })
+  await prisma.catalogVersion.deleteMany({ where: { id } })
   externals = externals.filter(c => c.id !== id)
   states.delete(id)
+  newest.delete(id)
 }
 
-export async function loadCatalogSources(db: PrismaClient): Promise<void> {
-  externals = (await db.catalogSource.findMany({ orderBy: { createdAt: 'asc' } })).map(({ id, name, url, publicKey }) => ({ id, name, url, publicKey }))
+export async function loadCatalogSources(prisma: PrismaClient): Promise<void> {
+  db = prisma
+  for (const v of await prisma.catalogVersion.findMany()) newest.set(v.id, Number(v.version))
+  externals = (await prisma.catalogSource.findMany({ orderBy: { createdAt: 'asc' } })).map(({ id, name, url, publicKey }) => ({ id, name, url, publicKey }))
 }
 
 /** Earlier releases kept the public catalog on disk: it goes. */
@@ -256,7 +302,7 @@ async function removeKeptCatalog(): Promise<void> {
   await rmdir(dir).catch(() => {})
 }
 
-export function startCatalogRefresh(db: PrismaClient, hsiVersion: () => string): void {
+export function startCatalogRefresh(prisma: PrismaClient, hsiVersion: () => string): void {
   void removeKeptCatalog()
   const refresh = () => refreshCatalog(hsiVersion()).catch(err => log.error({ err }, 'catalog: the check failed'))
   // At boot the network may come after HSI: asked again until it answers.
@@ -264,12 +310,14 @@ export function startCatalogRefresh(db: PrismaClient, hsiVersion: () => string):
     await refresh()
     if (catalogState().source === 'none') setTimeout(() => { void first(attempt + 1) }, RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)]).unref()
   }
-  void loadCatalogSources(db).catch(err => log.error({ err }, 'catalog: could not read the added catalogs')).then(() => first(0))
+  void loadCatalogSources(prisma).catch(err => log.error({ err }, 'catalog: could not read the added catalogs')).then(() => first(0))
   setInterval(() => { void refresh() }, REFRESH_EVERY_MS).unref()
 }
 
 /** Tests only: back to no catalog. */
 export function resetCatalogForTests(): void {
   states.clear()
+  newest.clear()
+  db = null
   externals = []
 }

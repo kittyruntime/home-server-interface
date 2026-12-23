@@ -34,3 +34,11 @@ model CatalogSource {
   publicKey String   @default("")
   createdAt DateTime @default(now())
 }
+
+// The newest version read of each catalog, "" for HSI's own: an older index,
+// even well signed, is refused after a restart too.
+model CatalogVersion {
+  id      String @id
+  // A date and time as a number (202612231200): beyond a 32-bit integer.
+  version BigInt
+}

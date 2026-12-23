@@ -38,8 +38,8 @@ An administrator can add other catalogs in the App Store. A catalog is one file,
 }
 ```
 
-- `version` is a number that grows with each publication: HSI ignores an index that
-  is not newer than the one it has.
+- `version` is a number that grows with each publication: HSI remembers the newest it
+  read, and refuses an older index even after a restart.
 - Each app is its manifest with its logo in `icon`, an SVG of 64 KB at most.
 - To sign it, publish `catalog.json.sig` beside it: the raw ed25519 signature of the
   file, in base64. Give the public key (PEM, or its base64 alone) when adding the

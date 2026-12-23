@@ -114,8 +114,11 @@ async function testExternalCatalogs() {
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/apps`
 
   const rows: any[] = []
+  const versions = new Map<string, bigint>()
   const prisma = { auditLog: { create: async () => ({}) }, catalogSource: {
-    create: async ({ data }: any) => { rows.push(data) }, deleteMany: async ({ where }: any) => { rows.splice(rows.findIndex(r => r.id === where.id), 1) }, findMany: async () => rows } }
+    create: async ({ data }: any) => { rows.push(data) }, deleteMany: async ({ where }: any) => { rows.splice(rows.findIndex(r => r.id === where.id), 1) }, findMany: async () => rows }, catalogVersion: {
+    upsert: async ({ create }: any) => { versions.set(create.id, create.version) }, deleteMany: async ({ where }: any) => { versions.delete(where.id) },
+    findMany: async () => [...versions].map(([id, version]) => ({ id, version })) } }
   const as = (isAdmin: boolean) => catalogRouter.createCaller({ audit: {}, user: { userId: 'u', isAdmin, capabilities: [] }, prisma, req: { ip: '127.0.0.1', headers: {} } } as any)
   const add = (over: object = {}) => as(true).addCatalog({ name: 'My team', url, publicKey: pem, ...over })
   const refused = (re: RegExp) => (e: any) => e.code === 'BAD_REQUEST' && re.test(e.message)
@@ -159,12 +162,33 @@ async function testExternalCatalogs() {
     // Read back from the database at start; gone with its apps once removed.
     cs.resetCatalogForTests()
     await cs.loadCatalogSources(prisma as any)
-    down = false; signer = privateKey; version = 8; apps = [{ ...demo, id: 'wiki', name: 'Wiki' }]
+    down = false; signer = privateKey; version = 5
+    await again()
+    assert.deepEqual([cs.catalogApps(), versions.get('my-team')], [[], 6n], 'an older index stays out after a restart')
+    assert.match(cs.externalCatalogs()[0]!.error!, /older than the one already read/)
+    version = 8; apps = [{ ...demo, id: 'wiki', name: 'Wiki' }]
     await again()
     assert.deepEqual(cs.catalogApps().map(a => a.id), ['my-team/wiki'])
     assert.equal((await as(false).source() as any).others, undefined, 'only administrators see where they come from')
     assert.deepEqual(await as(true).removeCatalog({ id: 'my-team' }), [])
-    assert.deepEqual([rows, cs.catalogApps()], [[], []])
+    assert.deepEqual([rows, cs.catalogApps(), versions.size], [[], [], 0])
+
+    // Unsigned: no request ever leaves HTTPS. And no answer fills the memory.
+    const real = globalThis.fetch, asked: string[] = []
+    let pulled = 0
+    try {
+      globalThis.fetch = (async (u: string) => {
+        asked.push(u)
+        if (u.includes('loop')) return new Response(null, { status: 302, headers: { location: u } })
+        if (u.includes('away')) return new Response(null, { status: 302, headers: { location: 'http://10.0.0.1/catalog.json' } })
+        return new Response(new ReadableStream({ pull(c) { pulled++; c.enqueue(new Uint8Array(1024 * 1024)) } }))
+      }) as typeof fetch
+      await assert.rejects(() => add({ url: 'https://example.com/away', publicKey: '' }), refused(/leads out of HTTPS/))
+      assert.deepEqual(asked, ['https://example.com/away/catalog.json'])
+      await assert.rejects(() => add({ url: 'https://example.com/loop', publicKey: '' }), refused(/redirects too many times/))
+      await assert.rejects(() => add({ url: 'https://example.com/huge', publicKey: '' }), refused(/too large/))
+      assert.ok(pulled < 12, `stopped after ${pulled} MB`)
+    } finally { globalThis.fetch = real }
   } finally {
     server.close()
     cs.resetCatalogForTests()

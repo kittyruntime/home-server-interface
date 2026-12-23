@@ -29,6 +29,8 @@ export default {
     format: 'Ce catalogue demande un HSI plus récent.',
     noApp: 'Ce catalogue ne contient aucune app que cet HSI peut installer{why}.',
     tooLarge: 'Ce catalogue est trop volumineux.',
+    older: 'Ce catalogue est plus ancien que celui qu’HSI a déjà lu.',
+    redirects: 'Cette adresse redirige trop de fois.',
     leavesHttps: 'Cette adresse sort du HTTPS : donnez la clé publique du catalogue.',
     needsKey: 'En HTTP simple, un catalogue doit être signé : donnez sa clé publique.',
     badKey: 'Ce n’est pas une clé publique ed25519.',

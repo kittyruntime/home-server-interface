@@ -29,6 +29,8 @@ export default {
     format: 'This catalog needs a newer HSI.',
     noApp: 'This catalog lists no app this HSI can install{why}.',
     tooLarge: 'This catalog is too large.',
+    older: 'This catalog is older than the one HSI already read.',
+    redirects: 'This address redirects too many times.',
     leavesHttps: 'This address leads out of HTTPS: give the public key of the catalog.',
     needsKey: 'Over plain HTTP, a catalog must be signed: give its public key.',
     badKey: 'This is not an ed25519 public key.',

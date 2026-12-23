@@ -10,6 +10,8 @@ const KNOWN: [key: string, pattern: RegExp][] = [
   ['format', /^catalog index format \S+ is not supported/],
   ['noApp', /^the catalog lists no app this HSI can install(?<why>.*)$/],
   ['tooLarge', /^the catalog is too large$/],
+  ['older', /^the catalog is older than/],
+  ['redirects', /^the address of the catalog redirects too many times$/],
   ['leavesHttps', /^the catalog is not signed and its address leads out of HTTPS$/],
   ['needsKey', /^A catalog read over plain HTTP must be signed/],
   ['badKey', /^This is not an ed25519 public key$/],
