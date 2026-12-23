@@ -1,0 +1,25 @@
+// Change a VM.
+export default {
+  edit: 'Edit',
+  title: 'Edit {name}',
+  running: 'It is running: CPUs and memory change when you shut it down and start it again. A restart is not enough. The disk and the disc change right away.',
+  disk: 'Disk (GiB)',
+  diskNamed: 'Disk {name} (GiB)',
+  diskHint: 'It only grows. Then extend the partition inside the VM to use the new space.',
+  diskByHand: 'HSI did not create this disk: its size is changed by hand.',
+  iso: 'Disc in the CD drive',
+  isoHint: 'Once the system is installed, take the disc out: the VM starts from it first.',
+  empty: 'Empty',
+  eject: 'Take out',
+  noDrive: 'This VM has no CD drive.',
+  planAction: 'Apply',
+  changed: '{name} is changed.',
+  changedLater: '{name} is changed. It gets its new CPUs and memory when you shut it down and start it again.',
+  pending: 'Change pending',
+  pendingHint: 'Once shut down and started again: {cpus} CPUs, {memory}',
+  problem: {
+    cpus: 'Between 1 and {max} CPUs.',
+    memory: 'Between 0.5 and {max} GiB.',
+    disk: 'A whole number of GiB, larger than now: a disk never shrinks.',
+  },
+}

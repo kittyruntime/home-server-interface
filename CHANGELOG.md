@@ -29,6 +29,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   filter button of a folder that mixes them.
 - Groups and places can be renamed, and a new user can join groups right away.
 
+- Apps shows the CPU and memory each app uses, and Virtual machines the CPU, the
+  memory and the disk space of each VM.
+- Edit a VM: its CPUs, its memory, a larger disk, and the ISO in its CD drive, to
+  change or take out. The disk and the ISO change while the VM runs; CPUs and
+  memory wait for its next start, and the list says so.
+- An alert when an app needs a look: a container that keeps restarting, fails its
+  health check, ran out of memory, stopped with an error or could not start. Apps
+  and the Apps widget show it too, with the reason and a link to the logs.
+
 ### Changed
 
 - Settings > Users, Places and Groups: each opens a page where everything is
@@ -64,6 +73,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Apps: two apps with a service of the same name, such as `db`, no longer show
+  each other's containers. An app could look running while it was stopped, and a
+  container created outside HSI could be missing from the ones to import.
 - Bars, menus and dialogs were see-through without any blur in Safari before 18.
 - A phone held sideways no longer switches to the windows of desktop mode.
 - On an iPhone, the bars stay clear of the notch and of the home indicator, and

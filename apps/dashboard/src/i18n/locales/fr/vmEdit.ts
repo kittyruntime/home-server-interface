@@ -1,0 +1,25 @@
+// Modifier une VM.
+export default {
+  edit: 'Modifier',
+  title: 'Modifier {name}',
+  running: 'Elle est allumée : les CPU et la mémoire changent quand vous l’arrêtez puis la démarrez. Un redémarrage ne suffit pas. Le disque et l’image ISO changent tout de suite.',
+  disk: 'Disque (Gio)',
+  diskNamed: 'Disque {name} (Gio)',
+  diskHint: 'Il peut seulement grandir. Étendez ensuite la partition dans la VM pour utiliser la place ajoutée.',
+  diskByHand: 'HSI n’a pas créé ce disque : sa taille se change à la main.',
+  iso: 'Image ISO dans le lecteur CD',
+  isoHint: 'Une fois le système installé, retirez l’image : la VM démarre d’abord dessus.',
+  empty: 'Vide',
+  eject: 'Retirer',
+  noDrive: 'Cette VM n’a pas de lecteur CD.',
+  planAction: 'Appliquer',
+  changed: '{name} est modifiée.',
+  changedLater: '{name} est modifiée. Elle aura ses nouveaux CPU et sa nouvelle mémoire quand vous l’aurez arrêtée puis démarrée.',
+  pending: 'Changement en attente',
+  pendingHint: 'Une fois arrêtée puis démarrée : {cpus} CPU, {memory}',
+  problem: {
+    cpus: 'Entre 1 et {max} CPU.',
+    memory: 'Entre 0,5 et {max} Gio.',
+    disk: 'Un nombre entier de Gio, plus grand qu’aujourd’hui : un disque ne rétrécit jamais.',
+  },
+}

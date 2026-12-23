@@ -75,6 +75,13 @@ repository or to a newer tag is left alone.
   **Open**, **Start**, **Apply** (when the saved file differs from what runs)
   or **Check status**. The **…** menu holds the rest: start, stop, restart,
   apply changes, logs, pin, edit and delete.
+- **Consumption**: the CPU (of the whole server) and the memory each running app
+  uses, all its containers together.
+- **Apps to look at**: an app whose container keeps restarting, fails its health
+  check, ran out of memory, stopped with an error or could not start is marked,
+  with the reason and a link to its logs. An alert is raised too, within five
+  minutes. A container that Docker keeps up (`always`, `unless-stopped`) and that is
+  stopped was stopped on purpose: it is not reported.
 - **Adding an app by hand**: **Add an app**, in the header, asks what to add:
   - **One app**: a container from an image, set up in a form (ports, volumes
     and mounts, environment variables, labels, networks, limits);

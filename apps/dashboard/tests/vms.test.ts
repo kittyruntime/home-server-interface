@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { vmActions, vmNetworkLabel, type Vm } from '../src/lib/vms.ts'
+import { editForm, editInput, validateEdit, vmActions, vmNetworkLabel, vmPending, type Vm } from '../src/lib/vms.ts'
 
 const vm = (over: Partial<Vm> = {}): Vm => ({
   name: 'apps', state: 'running', cpus: 2, memoryMiB: 4096, autostart: false, vnc: true, desktop: false, internal: false,
-  addresses: [], disks: [], nics: [{ kind: 'bridge', source: 'br0', model: 'virtio', mac: 'm' }], ...over,
+  addresses: [], disks: [], nics: [{ kind: 'bridge', source: 'br0', model: 'virtio', mac: 'm' }],
+  nextCpus: 2, nextMemoryMiB: 4096, cdrom: '', ...over,
 })
 
 test('vmActions offers what the state allows', () => {
@@ -116,4 +117,26 @@ test('supportSections groups the lines and counts what is missing', () => {
   assert.equal(s.missing, 3)
   assert.equal(s.container, '')
   assert.equal(supportSections(capsOf()).missing, 0)
+})
+
+test('editing a VM sends only what changed', () => {
+  const GIB = 1024 ** 3
+  const v = vm({ state: 'running', cpus: 2, memoryMiB: 4096, nextCpus: 2, nextMemoryMiB: 4096, cdrom: 'sda',
+    disks: [{ device: 'disk', path: '/srv/data/vms/a.qcow2', target: 'vda' }, { device: 'cdrom', path: '/srv/iso/d.iso', target: 'sda' }] })
+  const use = { name: 'a', cpuPct: 1, memory: 1, memoryFrom: 'host' as const, disks: [
+    { target: 'vda', capacity: 32 * GIB, used: GIB, growable: true }, { target: 'vdb', capacity: GIB, used: GIB, growable: false }] }
+  const from = editForm(v, use)
+  assert.deepEqual(from, { cpus: 2, memoryGiB: 4, iso: '/srv/iso/d.iso', disks: { vda: 32 } })
+  assert.equal(editInput('a', from, editForm(v, use)), null)
+  assert.deepEqual(editInput('a', from, { cpus: 4, memoryGiB: 6.5, iso: '', disks: { vda: 64 } }),
+    { name: 'a', cpus: 4, memoryMiB: 6656, disk: { target: 'vda', gib: 64 }, iso: '' })
+  const host = { cpus: 8, memoryMiB: 16384 }
+  assert.deepEqual(validateEdit(from, from, host), [])
+  assert.deepEqual(validateEdit(from, { cpus: 9, memoryGiB: 32, iso: '', disks: { vda: 16 } }, host), ['cpus', 'memory', 'disk'])
+  assert.deepEqual(validateEdit(from, { ...from, disks: { vda: '' as unknown as number } }, host), ['disk'])
+  // Set by hand beyond this server, and left alone.
+  assert.deepEqual(validateEdit({ ...from, cpus: 32 }, { ...from, cpus: 32, memoryGiB: 8 }, host), [])
+  assert.equal(vmPending(v), false)
+  assert.equal(vmPending({ ...v, nextCpus: 4 }), true)
+  assert.equal(vmPending({ ...v, nextCpus: 4, state: 'shut off' }), false)
 })

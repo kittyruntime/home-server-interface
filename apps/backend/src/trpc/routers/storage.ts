@@ -279,6 +279,14 @@ const PLAN_INPUTS = {
   'vm.autostart': z.object({ name: zVmName, on: z.boolean() }),
   'vm.remove':    z.object({ name: zVmName, deleteDisk: z.boolean().default(false) }),
   'vm.network':   z.object({ name: zVmName, internal: z.boolean() }),
+  // Only what changes is sent.
+  'vm.update': z.object({
+    name: zVmName,
+    cpus: z.number().int().min(1).optional(),
+    memoryMiB: z.number().int().min(512).optional(),
+    disk: z.object({ target: z.string().regex(/^[a-z0-9]{1,16}$/), gib: z.number().int().min(1).max(1_048_576) }).optional(),
+    iso: z.union([z.literal(''), z.string().startsWith('/').max(4096)]).optional(),
+  }),
   'network.bridge': z.object({ device: z.string().regex(/^[A-Za-z0-9._-]{1,15}$/, 'Invalid interface') }),
   // Quotas per account on an ext4/XFS volume (remounted once to turn them on).
   'volume.quota.enable': z.object({ mountpoint: zVolumeMount }),

@@ -343,6 +343,18 @@ export function composeNamedVolumes(content: string, project: string): Array<{ k
     .map(([key, v]) => ({ key, name: v && typeof v === 'object' && typeof v.name === 'string' ? v.name : `${project}_${key}` }))
 }
 
+/**
+ * The project name Compose gives a file kept in a folder named `dir`: its
+ * top-level `name`, else the folder's name, lowercased, without the characters
+ * a project name cannot hold ("my.app" runs as "myapp").
+ */
+export function composeProjectName(content: string, dir: string): string {
+  let named: unknown
+  try { named = (parse(content) as { name?: unknown } | null)?.name } catch { /* the folder's name */ }
+  if (typeof named === 'string' && /^[a-z0-9][a-z0-9_-]*$/.test(named)) return named
+  return dir.toLowerCase().replace(/[^a-z0-9_-]/g, '').replace(/^[_-]+/, '')
+}
+
 /** Absolute host paths bind-mounted by any service (missing volume guard, #3). */
 export function composeBindSources(content: string): string[] {
   let doc: any

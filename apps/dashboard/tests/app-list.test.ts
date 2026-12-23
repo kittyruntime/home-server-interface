@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { filterApps, summarizeApps } from '../src/lib/app-list.ts'
+import { appState, filterApps, summarizeApps } from '../src/lib/app-list.ts'
 
 const apps = [
   { name: 'Jellyfin', status: 'running', pendingApply: false, app: { image: 'jellyfin/jellyfin:latest', ports: [{ hostPort: 8096, containerPort: 8096 }] } },
@@ -9,7 +9,7 @@ const apps = [
 ]
 
 test('summarizeApps counts running, stopped and pending changes independently', () => {
-  assert.deepEqual(summarizeApps(apps), { running: 2, stopped: 1, pending: 1 })
+  assert.deepEqual(summarizeApps(apps), { running: 2, stopped: 1, pending: 1, trouble: 0 })
 })
 
 test('filterApps searches app names, images and published ports case-insensitively', () => {
@@ -23,4 +23,14 @@ test('filterApps supports compose apps without a single image', () => {
   const multiService = { name: 'Media Stack', status: 'running', app: null }
   assert.deepEqual(filterApps([multiService], 'media'), [multiService])
   assert.deepEqual(filterApps([multiService], 'nginx'), [])
+})
+
+test('an app with a container in trouble says so, running or not', () => {
+  const issues = [{ container: 'shop-db', kind: 'restarting', exitCode: 1 }]
+  assert.equal(appState({ status: 'running', issues }), 'degraded')
+  assert.equal(appState({ status: 'stopped', issues }), 'error')
+  assert.equal(appState({ status: 'running', issues: [] }), 'running')
+  // An action in progress says more than the state it is leaving.
+  assert.equal(appState({ status: 'transitioning', issues }), 'transitioning')
+  assert.equal(summarizeApps([{ status: 'running', issues }, { status: 'stopped' }]).trouble, 1)
 })

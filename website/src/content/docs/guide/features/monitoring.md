@@ -37,7 +37,8 @@ Audit log.
   a missing volume, a RAID consistency mismatch, a failed backup or update, an
   LVM snapshot over 80 % full (critical over 95 %, or once invalid), a
   maintenance run that failed (SMART test, RAID check, TRIM, a scrub that could
-  not start) and a remote share mounted at boot that is not mounted.
+  not start), a remote share mounted at boot that is not mounted and an app with
+  a container in trouble (restarting in a loop, unhealthy, stopped by an error).
   Monitor > Alerts lists them; an alert whose condition is still true comes back
   at the next check.
 - **Audit trail**: a filterable log of privileged actions, including every

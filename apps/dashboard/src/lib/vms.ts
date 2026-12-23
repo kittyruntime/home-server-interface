@@ -6,6 +6,7 @@ import { trpc } from './trpc'
 
 export type VmList = Awaited<ReturnType<typeof trpc.vm.list.query>>
 export type Vm = VmList['vms'][number]
+export type VmUse = Awaited<ReturnType<typeof trpc.vm.stats.query>>['vms'][number]
 export type VmAction = 'start' | 'shutdown' | 'reboot' | 'destroy' | 'screen'
 export type VmOp = 'vm.start' | 'vm.shutdown' | 'vm.reboot' | 'vm.destroy' | 'vm.autostart' | 'vm.network'
 
@@ -70,6 +71,54 @@ export function useVms(everyMs = 5000) {
   })
   onBeforeUnmount(() => clearInterval(timer))
   return { data, error, refresh }
+}
+
+/** Off for libvirt: its configuration applies as soon as it is changed. */
+export const vmIsOff = (v: Vm) => v.state === 'shut off' || v.state === 'crashed'
+
+/** Changed while it ran: it gets these at its next start. */
+export const vmPending = (v: Vm) => !vmIsOff(v) && (v.nextCpus !== v.cpus || v.nextMemoryMiB !== v.memoryMiB)
+
+// ── The edit form ───────────────────────────────────────────────────────────
+
+const GIB = 1024 ** 3
+/** `disks`: the size of each disk HSI can grow, by its name in the VM. */
+export type VmEdit = { cpus: number; memoryGiB: number; disks: Record<string, number>; iso: string }
+
+export const vmIso = (v: Vm) => v.disks.find(d => d.target === v.cdrom)?.path ?? ''
+const diskGiB = (capacity: number) => Math.round((capacity / GIB) * 100) / 100
+
+export function editForm(v: Vm, use: VmUse | undefined): VmEdit {
+  const growable = (use?.disks ?? []).filter(d => d.growable && d.capacity > 0)
+  return {
+    cpus: v.nextCpus, memoryGiB: v.nextMemoryMiB / 1024, iso: vmIso(v),
+    disks: Object.fromEntries(growable.map(d => [d.target, diskGiB(d.capacity)])),
+  }
+}
+
+export type VmEditProblem = 'cpus' | 'memory' | 'disk'
+
+/** What is wrong in what changed: a value set by hand and left alone is fine. */
+export function validateEdit(from: VmEdit, to: VmEdit, host: { cpus: number; memoryMiB: number }): VmEditProblem[] {
+  const out: VmEditProblem[] = []
+  if (to.cpus !== from.cpus && (!Number.isInteger(to.cpus) || to.cpus < 1 || to.cpus > host.cpus)) out.push('cpus')
+  const mib = Math.round(to.memoryGiB * 1024)
+  if (to.memoryGiB !== from.memoryGiB && !(mib >= 512 && mib <= host.memoryMiB)) out.push('memory')
+  if (Object.entries(to.disks).some(([k, n]) => n !== from.disks[k] && !(Number.isInteger(n) && n > from.disks[k]!))) out.push('disk')
+  return out
+}
+
+/** Only what changed, one disk at a time; null when nothing did. */
+export function editInput(name: string, from: VmEdit, to: VmEdit) {
+  const disk = Object.entries(to.disks).find(([k, n]) => n !== from.disks[k])
+  const input = {
+    name,
+    ...(to.cpus !== from.cpus ? { cpus: to.cpus } : {}),
+    ...(to.memoryGiB !== from.memoryGiB ? { memoryMiB: Math.round(to.memoryGiB * 1024) } : {}),
+    ...(disk ? { disk: { target: disk[0], gib: disk[1] } } : {}),
+    ...(to.iso !== from.iso ? { iso: to.iso } : {}),
+  }
+  return Object.keys(input).length > 1 ? input : null
 }
 
 // ── The create form ─────────────────────────────────────────────────────────

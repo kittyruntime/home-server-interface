@@ -5,6 +5,8 @@ import { requestSync } from '../nats'
 import { dispatchEvent, type NotificationEvent, type Severity } from './notifications'
 import { log } from '../utils/log'
 import { BACKUP_ALERT_SOURCE, backupFindings, backupTargets, type BackupStatus } from './backup-status'
+import { stacksWithIssues, type StackIssue } from './containerStacks'
+import { getDockerStatus } from './docker-status'
 import { lvmSnapshotAlerts, maintenanceAlerts, remoteMountAlerts, replicationAlerts } from './storage-alerts'
 
 type CheckResult = { target: string; message: string; severity: Severity }
@@ -223,12 +225,35 @@ async function checkMaintenance(): Promise<CheckOutcome> {
 
 // Just after boot, a share mounted at boot may still be on its way (its
 // network, its server): nothing is checked, so nothing raises or clears.
-const REMOTE_MOUNT_GRACE_S = 600
+const BOOT_GRACE_S = 600
 
 async function checkRemoteMounts(): Promise<CheckOutcome> {
-  if (uptime() < REMOTE_MOUNT_GRACE_S) return { found: [], checked: [] }
+  if (uptime() < BOOT_GRACE_S) return { found: [], checked: [] }
   const { mounts } = await requestSync<{ mounts: Parameters<typeof remoteMountAlerts>[0] }>('root.mount.remote.list', {}, 10_000)
   return remoteMountAlerts(mounts ?? [])
+}
+
+const ISSUE: Record<StackIssue['kind'], (i: StackIssue) => string> = {
+  restarting: i => `${i.container} keeps restarting (exit code ${i.exitCode})`,
+  unhealthy: i => `${i.container} runs but fails its health check`,
+  exited: i => `${i.container} stopped with an error (exit code ${i.exitCode})`,
+  memory: i => `${i.container} was stopped: it ran out of memory`,
+  start: i => `${i.container} could not start`,
+}
+
+/** One alert per app, whatever the number of its containers in trouble. */
+export function appAlerts(apps: Array<{ name: string; issues: StackIssue[] }>): CheckOutcome {
+  return {
+    found: apps.filter(a => a.issues.length).map(a => ({ target: a.name, severity: 'warning', message: `${a.name}: ${a.issues.map(i => ISSUE[i.kind](i)).join('; ')}` })),
+    checked: apps.map(a => a.name),
+    authoritative: true, // a deleted app closes its alert
+  }
+}
+
+async function checkApps(): Promise<CheckOutcome> {
+  // Just after boot, apps wait for each other and for their network.
+  if (uptime() < BOOT_GRACE_S || !(await getDockerStatus()).running) return { found: [], checked: [] }
+  return appAlerts(await stacksWithIssues())
 }
 
 const WORKER_TARGET = 'root-worker'
@@ -269,6 +294,7 @@ const checkers: Checker[] = [
   { source: 'storage.maintenance', check: checkMaintenance },
   { source: 'storage.remote-mount', check: checkRemoteMounts },
   { source: 'storage.replication', check: checkReplication },
+  { source: 'apps.state', check: checkApps },
   { source: BACKUP_ALERT_SOURCE, check: checkBackups },
 ]
 

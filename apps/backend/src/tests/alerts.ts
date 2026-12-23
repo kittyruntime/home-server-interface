@@ -56,3 +56,13 @@ async function testDiffAlerts() {
 }
 
 await testDiffAlerts()
+
+{
+  const { appAlerts } = await import('../services/alert-sampler')
+  const out = appAlerts([
+    { name: 'shop', issues: [{ container: 'shop-web', kind: 'unhealthy', exitCode: 0 }, { container: 'shop-db', kind: 'restarting', exitCode: 1 }] },
+    { name: 'blog', issues: [] },
+  ])
+  assert.deepEqual(out.found, [{ target: 'shop', severity: 'warning', message: 'shop: shop-web runs but fails its health check; shop-db keeps restarting (exit code 1)' }])
+  assert.deepEqual([out.checked, out.authoritative], [['shop', 'blog'], true])
+}

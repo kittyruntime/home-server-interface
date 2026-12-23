@@ -83,7 +83,12 @@ Each VM shows its state, its CPUs and memory, its network and its addresses
 (from the guest agent when it runs in the VM, else from the DHCP leases libvirt
 knows). The buttons follow the state: **Start**; **Screen**, **Shut down**
 (the system shuts down cleanly), **Restart** and **Force off** while it runs.
-The menu sets **Start with the server** and the internal network.
+The menu edits the VM, sets **Start with the server** and the internal network.
+
+While a VM runs, its row shows how busy its CPUs are and the memory it uses: what
+its system says when it reports it (VMs created by HSI from this version on do,
+once Linux or the VirtIO drivers run in them), else what the VM holds on the
+server. The disk figure is the room it really takes, also when the VM is off.
 
 **Screen** opens the VM's display in the browser, for the installation and
 daily use: full screen, Ctrl+Alt+Del. The display listens on the server only
@@ -92,10 +97,25 @@ leaves the VM running.
 
 HSI notifies when a VM starts, stops, or stops unexpectedly.
 
+## Edit a VM
+
+Click a VM's name, or **Edit** in its menu:
+
+- **CPUs** and **memory**: on a running VM, the change waits until you shut it down
+  and start it again (a restart is not enough), and the list shows **Change
+  pending**;
+- **disk**: larger only, at once, even while the VM runs. Then extend the partition
+  inside the VM. HSI only resizes disks it created;
+- **ISO in the CD drive**: change it, or take it out once the system is installed,
+  as the VM starts from it first.
+
+The review shows the commands before anything changes. A VM edited by hand keeps
+the rest of its configuration.
+
 ## Change a VM by hand
 
 Everything HSI shows is read from libvirt, so a change made with
-`virsh edit <name>` shows as it is: more CPUs, another disk, another network
+`virsh edit <name>` shows as it is: another disk, a passed-through device, another network
 card. Editing the file in `/etc/libvirt/qemu/` directly is not seen until the
 VM is defined again (`virsh define`). When a VM has no VNC display, HSI says so
 instead of offering **Screen**.

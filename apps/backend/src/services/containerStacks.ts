@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/p
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { TRPCError } from '@trpc/server'
-import { parseComposeYaml, STACK_NAME_RE, type AppInput } from '@app/compose'
+import { composeProjectName, parseComposeYaml, STACK_NAME_RE, type AppInput } from '@app/compose'
 import { scheduleProxySync } from './proxy-routes'
 import { requestSync } from '../nats'
 
@@ -34,6 +34,7 @@ export interface StackSummary {
   rawYaml: string
   observed: Array<{ name: string; status: string }>
   status: string
+  issues: StackIssue[]
   pendingApply: boolean
   drifted: boolean
 }
@@ -47,8 +48,40 @@ export function markStackWritten(name: string, hash: string) { lastWritten.set(n
 
 export function stackStatus(observed: Array<{ status: string }>): string {
   if (!observed.length) return 'unknown'
-  if (observed.some(c => c.status === 'running')) return 'running'
+  // A container between two crashes counts as running: Docker is about to
+  // start it again, so an update or a missing volume must still act on it.
+  if (observed.some(c => c.status === 'running' || c.status === 'restarting')) return 'running'
   return 'stopped'
+}
+
+export type StackIssue = { container: string; kind: 'restarting' | 'unhealthy' | 'exited' | 'memory' | 'start'; exitCode: number }
+
+// Docker restarts it whatever its exit code, unless someone stopped it.
+const KEPT_UP = ['always', 'unless-stopped']
+// 128 + signal: ended by Ctrl+C, a kill or a stop, not by an error of its own.
+const SIGNALS = [130, 137, 143]
+const LOOP_RESTARTS = 3
+const LOOP_WINDOW_MS = 10 * 60_000
+
+/** What is wrong with an app's containers, in a state Docker calls "running" or "exited" alike. */
+export function stackIssues(observed: Array<Partial<ObservedContainer> & { name: string; status: string }>, now = Date.now()): StackIssue[] {
+  const out: StackIssue[] = []
+  for (const c of observed) {
+    const exitCode = c.exitCode ?? 0
+    const add = (kind: StackIssue['kind']) => out.push({ container: c.name, kind, exitCode })
+    // A loop looks like a running container most of the time: the restarts
+    // Docker counted, with a start that is still recent, give it away.
+    const looping = (c.restartCount ?? 0) >= LOOP_RESTARTS && now - Date.parse(c.startedAt ?? '') < LOOP_WINDOW_MS
+    if (c.status === 'restarting' || (c.status === 'running' && looping)) add('restarting')
+    else if (c.status === 'running' && c.health === 'unhealthy') add('unhealthy')
+    else if (c.status === 'exited' || c.status === 'dead' || c.status === 'created') {
+      if (c.startError) add('start')
+      else if (c.status === 'created' || KEPT_UP.includes(c.restartPolicy ?? '')) continue // stopped on purpose, or not started yet
+      else if (c.oomKilled) add('memory')
+      else if (exitCode !== 0 && !SIGNALS.includes(exitCode)) add('exited')
+    }
+  }
+  return out
 }
 
 export async function scanStacks(): Promise<Array<{ name: string; content: string; hash: string }>> {
@@ -73,6 +106,9 @@ type ObservedContainer = {
   labels: Record<string, string>
   volumes: Array<{ type: string; source: string; target: string }>
   networkNames: string[]
+  // Absent from a root worker of an older release.
+  health?: string; exitCode?: number; oomKilled?: boolean; startError?: string
+  restartCount?: number; restartPolicy?: string; startedAt?: string
 }
 
 async function observedContainers(): Promise<ObservedContainer[]> {
@@ -82,15 +118,42 @@ async function observedContainers(): Promise<ObservedContainer[]> {
   return (await dockerContainers()) as unknown as ObservedContainer[]
 }
 
-function observedForStack(all: ObservedContainer[], name: string, services: string[]): ObservedContainer[] {
-  // Compose v2 lowercases the project name, so match case-insensitively for
-  // legacy mixed-case stack dirs.
-  const lower = name.toLowerCase()
-  return all.filter(c =>
-    c.labels['com.docker.compose.project'] === lower ||
-    (c.labels['com.docker.compose.service'] && services.includes(c.labels['com.docker.compose.service'])) ||
-    services.includes(c.name),
-  )
+const PROJECT = 'com.docker.compose.project'
+type StackFile = { name: string; content: string }
+
+/**
+ * The containers of one app: those Compose made for its project. A container
+ * started without Compose, then imported, keeps its name until the app is
+ * applied. The name of a service says nothing: many apps have a `db`.
+ */
+export function observedForStack<T extends { name: string; labels: Record<string, string> }>(all: T[], stack: StackFile): T[] {
+  const project = composeProjectName(stack.content, stack.name)
+  const own = all.filter(c => c.labels[PROJECT] === project)
+  if (own.length) return own.filter(c => c.labels['com.docker.compose.oneoff'] !== 'True')
+  return all.filter(c => c.name === stack.name && !fromStacksDir(c.labels))
+}
+
+/** Made from a compose file HSI manages, so never another app's container. */
+function fromStacksDir(labels: Record<string, string>): boolean {
+  return (labels['com.docker.compose.project.config_files'] ?? '').split(',').some(f => f.startsWith(STACKS_DIR + path.sep))
+}
+
+/** Every app with a problem, for the alerts. An unreachable Docker is an error, never "no problem". */
+export async function stacksWithIssues(): Promise<Array<{ name: string; issues: StackIssue[] }>> {
+  const all = await requestSync<ObservedContainer[]>('root.container.listAll', {}, 10_000)
+  return (await scanStacks()).map(s => ({ name: s.name, issues: stackIssues(observedForStack(all, s)) }))
+}
+
+export type ContainerStats = { containers: Array<{ name: string; cpuPct: number; memory: number }>; memory: number }
+let statsCache: { at: number; value: Promise<ContainerStats> } | null = null
+/** What the running containers use. Docker measures for a second or two: every page open shares one reading. */
+export function containerStats(): Promise<ContainerStats> {
+  if (!statsCache || Date.now() - statsCache.at > 4_000) {
+    const value = requestSync<ContainerStats>('root.container.stats', {}, 20_000)
+    value.catch(() => { statsCache = null })
+    statsCache = { at: Date.now(), value }
+  }
+  return statsCache.value
 }
 
 export async function listStacks() {
@@ -100,15 +163,15 @@ export async function listStacks() {
 
 function stackView(s: { name: string; content: string; hash: string }, all: ObservedContainer[]) {
   const parsed = parseComposeYaml(s.content, s.name)
-  const observed = observedForStack(all, s.name, parsed.services)
+  const observed = observedForStack(all, s)
   const status = stackStatus(observed)
-  const pendingApply = parsed.services.length > 0 &&
-    !observed.some(c => c.labels['com.docker.compose.project'] === s.name.toLowerCase())
+  const project = composeProjectName(s.content, s.name)
+  const pendingApply = parsed.services.length > 0 && !observed.some(c => c.labels[PROJECT] === project)
   const lw = lastWritten.get(s.name)
   return {
     name: s.name, path: path.dirname(stackFilePath(s.name)), hash: s.hash,
     app: parsed.app, services: parsed.services, unknownFields: parsed.unknownFields,
-    rawYaml: s.content, observed, status,
+    rawYaml: s.content, observed, status, issues: stackIssues(observed),
     pendingApply, drifted: lw !== undefined && lw !== s.hash,
   }
 }
@@ -120,7 +183,7 @@ function stackView(s: { name: string; content: string; hash: string }, all: Obse
 export async function stackStatusNow(name: string): Promise<string> {
   const content = await readFile(stackFilePath(name), 'utf8')
   const all = await requestSync<ObservedContainer[]>('root.container.listAll', {}, 10_000)
-  return stackStatus(observedForStack(all, name, parseComposeYaml(content).services))
+  return stackStatus(observedForStack(all, { name, content }))
 }
 
 // One app: reads its own compose file only, not every app's (it runs on each

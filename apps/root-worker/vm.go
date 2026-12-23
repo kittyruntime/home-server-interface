@@ -59,6 +59,12 @@ type vmInfo struct {
 	Addresses []string `json:"addresses"`
 	// A NIC on the internal network between VMs.
 	Internal bool `json:"internal"`
+	// What it gets from its next start: another value than CPUs or MemoryMiB
+	// when it was changed while running.
+	NextCPUs      int `json:"nextCpus"`
+	NextMemoryMiB int `json:"nextMemoryMiB"`
+	// The CD drive HSI changes the disc of, "" without one.
+	CDROM string `json:"cdrom"`
 }
 
 var (
@@ -116,6 +122,14 @@ func parseDomInfo(out string) (state string, cpus, memMiB int, autostart bool) {
 }
 
 type domainXML struct {
+	Memory struct {
+		Unit  string `xml:"unit,attr"`
+		Value int    `xml:",chardata"`
+	} `xml:"memory"`
+	VCPU struct {
+		Current int `xml:"current,attr"`
+		Max     int `xml:",chardata"`
+	} `xml:"vcpu"`
 	OS struct {
 		Firmware struct {
 			Features []struct {
@@ -177,6 +191,19 @@ func parseDomainXML(b []byte) vmInfo {
 			device = "disk"
 		}
 		v.Disks = append(v.Disks, vmDisk{Device: device, Path: path, Target: disk.Target.Dev})
+		// The drivers' disc stays where it is.
+		if device == "cdrom" && v.CDROM == "" && path != vmVirtioISO {
+			v.CDROM = disk.Target.Dev
+		}
+	}
+	v.NextCPUs = d.VCPU.Current
+	if v.NextCPUs == 0 {
+		v.NextCPUs = d.VCPU.Max
+	}
+	// libvirt writes KiB, whatever unit was given.
+	v.NextMemoryMiB = d.Memory.Value / 1024
+	if d.Memory.Unit == "MiB" {
+		v.NextMemoryMiB = d.Memory.Value
 	}
 	for _, i := range d.Devices.Interfaces {
 		n := vmNIC{Kind: i.Type, Model: i.Model.Type, MAC: i.MAC.Address}

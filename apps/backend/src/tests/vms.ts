@@ -10,6 +10,9 @@ async function testVmPlanInputs() {
   assert.equal(checkPlanInput('vm.start', { name: 'apps' }).success, true)
   assert.equal(checkPlanInput('vm.remove', { name: 'apps', deleteDisk: true }).success, true)
   assert.equal(checkPlanInput('vm.network', { name: 'apps', internal: 'yes' }).success, false)
+  assert.equal(checkPlanInput('vm.update', { name: 'apps', cpus: 4, memoryMiB: 4096, disk: { target: 'vda', gib: 40 }, iso: '' }).success, true)
+  for (const bad of [{ cpus: 0 }, { memoryMiB: 100 }, { disk: { target: '/dev/sda', gib: 40 } }, { disk: { target: 'vda', gib: 1.5 } }, { iso: 'debian.iso' }])
+    assert.equal(checkPlanInput('vm.update', { name: 'apps', ...bad }).success, false, JSON.stringify(bad))
   assert.equal(checkPlanInput('network.bridge', { device: 'eth0' }).success, true)
   assert.equal(checkPlanInput('network.bridge', { device: 'eth0; rm' }).success, false)
 }
@@ -18,7 +21,7 @@ await testVmPlanInputs()
 async function testVmOpsAdminOnly() {
   const { storageRouter } = await import('../trpc/routers/storage')
   const member = storageRouter.createCaller({ user: { userId: 'm', isAdmin: false, capabilities: ['storage'] }, prisma: { auditLog: { create: async () => ({}) } }, req: { ip: '127.0.0.1', headers: {} } } as any)
-  for (const op of ['vm.start', 'vm.create', 'vm.remove', 'network.bridge'] as const) {
+  for (const op of ['vm.start', 'vm.create', 'vm.remove', 'vm.update', 'network.bridge'] as const) {
     await assert.rejects(() => member.plan({ op, input: {} }), (e: any) => e.code === 'FORBIDDEN', op)
     await assert.rejects(() => member.execute({ op, input: {}, fingerprint: 'f' }), (e: any) => e.code === 'FORBIDDEN', op)
   }

@@ -7,7 +7,7 @@ import { router, adminProcedure } from '../index'
 import { lanAddress, callerIp } from '../../services/lan-address'
 import { publishJob, requestSync } from '../../nats'
 import {
-  listStacks, getStack, stackExists, writeStack,
+  containerStats, listStacks, getStack, stackExists, writeStack,
   dockerContainers, type DockerContainerLite,
 } from '../../services/containerStacks'
 import { assertDockerReady, getDockerStatus, dockerProblem } from '../../services/docker-status'
@@ -43,6 +43,8 @@ async function dockerBoundPorts(): Promise<Map<string, string>> {
 
 const appRouter = router({
   list: adminProcedure.query(async () => (await listStacks()).map(s => ({ ...s, id: s.name, catalogUpdate: catalogUpdateFor(s.app) }))),
+  // CPU and memory of each running container, by name.
+  stats: adminProcedure.query(() => containerStats()),
   // Where the viewer reaches published ports: the server's LAN address on
   // their network ("" when none), as HSI may be opened through a domain.
   lanAddress: adminProcedure.query(({ ctx }) => ({ address: lanAddress(undefined, callerIp(ctx.req)) })),
@@ -196,7 +198,7 @@ const appRouter = router({
         networkNames:   c.networkNames  ?? [],
         composeProject: c.labels?.['com.docker.compose.project'] ?? null,
         composeService: c.labels?.['com.docker.compose.service'] ?? null,
-        composeFile:    c.labels?.['com.docker.compose.config-files'] ?? null,
+        composeFile:    c.labels?.['com.docker.compose.project.config_files'] ?? null,
       }))
   }),
 })

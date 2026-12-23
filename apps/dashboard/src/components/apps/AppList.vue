@@ -27,7 +27,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { safePinnedUrl } from '../../lib/pinned-url'
 import { portUrl } from '../../lib/port-links'
-import { filterApps, summarizeApps } from '../../lib/app-list'
+import { appState, filterApps, summarizeApps } from '../../lib/app-list'
+import { appMeters } from '../../lib/usage'
+import UsageMeters from '../ui/UsageMeters.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { clearAppJob, knownAppJobs, registerAppJob, type PendingAppJob } from '../../lib/app-jobs'
@@ -113,6 +115,14 @@ onMounted(async () => {
 // Container states change behind our back (crash, restart policy, the CLI).
 usePoll(silentRefresh, 10_000, { immediate: false })
 usePoll(loadUnmanaged, 60_000)
+// What each app uses. A failed reading shows nothing rather than an old figure.
+type Stats = Awaited<ReturnType<typeof trpc.container.app.stats.query>>
+const stats = ref<Stats | null>(null)
+usePoll(async () => {
+  try { stats.value = await trpc.container.app.stats.query() } catch { stats.value = null }
+}, 10_000)
+const metersOf = (app: App) => (app.status === 'running' ? appMeters(app.observed, stats.value) : [])
+const issueText = (app: App) => app.issues.map(i => (app.services.length > 1 ? `${i.container} ` : '') + t(`appIssue.${i.kind}`, { code: i.exitCode })).join(' · ')
 const showUnmanaged = ref(false)
 
 onUnmounted(() => {
@@ -124,9 +134,15 @@ function statusDot(status: string) {
     case 'running':       return 'bg-success'
     case 'stopped':       return 'bg-base-content/70'
     case 'error':         return 'bg-error'
+    case 'degraded':      return 'bg-warning'
     case 'transitioning': return 'bg-warning animate-pulse'
     default:              return 'bg-warning'
   }
+}
+
+function serviceDot(app: App, svc: App['observed'][number]) {
+  if (app.issues.some(i => i.container === svc.name)) return svc.status === 'running' ? 'bg-warning' : 'bg-error'
+  return statusDot(svc.status === 'exited' ? 'stopped' : svc.status)
 }
 
 function statusText(status: string) {
@@ -134,6 +150,7 @@ function statusText(status: string) {
     case 'running':       return { label: t('uis.apps.AppList.running'),  cls: 'text-success' }
     case 'stopped':       return { label: t('uis.apps.AppList.stopped'),  cls: 'text-base-content/70' }
     case 'error':         return { label: t('uis.apps.AppList.error'),    cls: 'text-error' }
+    case 'degraded':      return { label: t('appIssue.state'),            cls: 'text-warning' }
     case 'transitioning': return { label: t('uis.apps.AppList.updating'), cls: 'text-warning' }
     default:              return { label: t('uis.apps.AppList.unknown'),  cls: 'text-base-content/70' }
   }
@@ -462,6 +479,7 @@ async function unpin(app: App) {
               <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70 tabular-nums">
                 <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-success" />{{ t('ui.apps.AppList.runningSummary', { p0: counts.running }) }}</span>
                 <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-base-content/50" />{{ t('ui.apps.AppList.stoppedSummary', { p0: counts.stopped }) }}</span>
+                <span v-if="counts.trouble" class="inline-flex items-center gap-1.5 text-error"><span class="size-1.5 rounded-full bg-error" />{{ t('appIssue.summary', { n: counts.trouble }, counts.trouble) }}</span>
                 <span v-if="counts.pending" class="inline-flex items-center gap-1.5 text-warning"><span class="size-1.5 rounded-full bg-warning" />{{ t('ui.apps.AppList.pendingSummary', { p0: counts.pending }) }}</span>
                 <!-- What runs here without HSI: said in passing, opened on demand. -->
                 <button v-if="unmanaged.length" type="button" class="touch-hit inline-flex items-center gap-1 rounded-field underline decoration-base-content/30 underline-offset-4 outline-none hover:text-base-content hover:decoration-current focus-visible:ring-3 focus-visible:ring-base-content/30" @click="showUnmanaged = true">{{ t('unmanaged.count', unmanaged.length) }}</button>
@@ -490,7 +508,7 @@ async function unpin(app: App) {
               >
                 <span class="relative">
                   <AppTile :svg="catalogOf(app)?.icon" :glyph="app.app?.icon" :name="catalogOf(app)?.name ?? app.name" size="lg" />
-                  <span :class="['absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-base-100', statusDot(app.status)]" />
+                  <span :class="['absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-base-100', statusDot(appState(app))]" />
                 </span>
                 <span class="w-full truncate text-xs text-base-content/80 group-hover:text-base-content">{{ catalogOf(app)?.name ?? app.name }}</span>
               </a>
@@ -505,7 +523,7 @@ async function unpin(app: App) {
             {{ t('ui.apps.AppList.containersUnavailable') }}
           </div>
 
-          <section v-else class="mt-7" :aria-label="t('ui.apps.AppList.containers')">
+          <section v-else class="@container mt-7" :aria-label="t('ui.apps.AppList.containers')">
             <h2 v-if="pinnedApps.length && !search.trim()" class="mb-3 text-lg font-semibold tracking-tight text-base-content">{{ t('ui.apps.AppList.allApps') }}</h2>
             <ul class="frost overflow-hidden rounded-box">
               <li
@@ -536,8 +554,13 @@ async function unpin(app: App) {
                   </p>
                   <p v-if="app.services && app.services.length > 1" class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
                     <span v-for="svc in app.observed" :key="svc.name" class="inline-flex items-center gap-1.5 font-mono text-2xs text-base-content/70">
-                      <span :class="['size-1.5 rounded-full', statusDot(svc.status)]" />{{ svc.name }}
+                      <span :class="['size-1.5 rounded-full', serviceDot(app, svc)]" />{{ svc.name }}
                     </span>
+                  </p>
+                  <UsageMeters inline :meters="metersOf(app)" :columns="['cpu', 'memory']" />
+                  <p v-if="app.issues.length && !busyFor(app)" class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs" :class="statusText(appState(app)).cls">
+                    <span class="inline-flex min-w-0 items-start gap-1.5"><TriangleAlertIcon class="mt-px size-3.5 shrink-0" aria-hidden="true" />{{ issueText(app) }}</span>
+                    <button type="button" class="touch-hit rounded-field underline decoration-current/40 underline-offset-4 outline-none hover:decoration-current focus-visible:ring-3 focus-visible:ring-base-content/30" @click="openLogs(app)">{{ t('appIssue.logs') }}</button>
                   </p>
                   <p v-if="appHasPendingJob(app.name)" role="status" class="mt-1 inline-flex items-center gap-1.5 text-xs text-warning">
                     <LoadingSpinner />{{ actionText(pendingJobAction(app.name)!) }} · {{ t('ui.apps.AppList.jobPending') }}
@@ -547,8 +570,10 @@ async function unpin(app: App) {
                   </p>
                 </div>
 
-                <span class="hidden w-24 shrink-0 items-center gap-1.5 text-xs sm:inline-flex" :class="statusText(app.status).cls">
-                  <span :class="['size-1.5 shrink-0 rounded-full', statusDot(app.status)]" />{{ statusText(app.status).label }}
+                <UsageMeters :meters="metersOf(app)" :columns="['cpu', 'memory']" />
+
+                <span class="hidden w-24 shrink-0 items-center gap-1.5 text-xs sm:inline-flex" :class="statusText(appState(app)).cls">
+                  <span :class="['size-1.5 shrink-0 rounded-full', statusDot(appState(app))]" />{{ statusText(appState(app)).label }}
                 </span>
 
                 <!-- One action for the state the app is in; the rest in the menu. -->

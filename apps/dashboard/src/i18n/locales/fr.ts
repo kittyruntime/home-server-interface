@@ -9,6 +9,9 @@ import media from './fr/media'
 import unmanaged from './fr/unmanaged'
 import mobileNav from './fr/mobileNav'
 import loginPage from './fr/loginPage'
+import usage from './fr/usage'
+import appIssue from './fr/appIssue'
+import vmEdit from './fr/vmEdit'
 
 // Messages en français : mêmes clés que en.ts (un test le vérifie).
 export default {
@@ -957,6 +960,9 @@ export default {
   unmanaged,
   mobileNav,
   loginPage,
+  usage,
+  appIssue,
+  vmEdit,
   agentRequests: {
     prompt: 'Un assistant IA demande une modification | Un assistant IA demande {n} modifications',
     review: 'Examiner',

@@ -1,25 +1,29 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { EllipsisIcon, MonitorPlayIcon, NetworkIcon, PlayIcon, PowerIcon, RefreshCwIcon, SquareIcon, Trash2Icon } from '@lucide/vue'
+import { EllipsisIcon, MonitorPlayIcon, NetworkIcon, PlayIcon, PowerIcon, RefreshCwIcon, SquareIcon, SquarePenIcon, Trash2Icon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import Tip from '../ui/Tip.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import AppTile from '../store/AppTile.vue'
-import { vmActions, vmNetworkLabel, type Vm, type VmAction } from '../../lib/vms'
+import UsageMeters from '../ui/UsageMeters.vue'
+import { vmMeters } from '../../lib/usage'
+import { vmActions, vmIsOff, vmNetworkLabel, vmPending, type Vm, type VmAction, type VmUse } from '../../lib/vms'
 import { fmtBytes } from '../storage/store'
 
 // One VM, laid out as a container of the Apps app: its tile, its name, a
 // technical line, its state, one action for that state and the rest in the
 // menu (only what the state allows).
-const props = defineProps<{ vm: Vm; busy: string }>()
+const props = defineProps<{ vm: Vm; use?: VmUse; busy: string }>()
 const emit = defineEmits<{
   action: [action: Exclude<VmAction, 'screen'>]
   screen: []
   autostart: [on: boolean]
   internal: [on: boolean]
+  edit: []
   remove: []
 }>()
 const { t } = useI18n()
@@ -42,7 +46,9 @@ const line = computed(() => [
   ...(props.vm.state === 'running' ? props.vm.addresses : []),
 ].join(' · '))
 const busyAction = computed(() => props.busy.startsWith(`${props.vm.name}:`) ? props.busy.slice(props.vm.name.length + 1) : '')
-const off = computed(() => props.vm.state === 'shut off' || props.vm.state === 'crashed')
+const off = computed(() => vmIsOff(props.vm))
+const meters = computed(() => vmMeters(props.vm, props.use))
+const pending = computed(() => vmPending(props.vm))
 
 function run(a: VmAction) {
   if (a === 'screen') emit('screen')
@@ -56,16 +62,21 @@ function run(a: VmAction) {
 
     <div class="min-w-0 flex-1">
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span class="truncate font-mono text-sm font-medium text-base-content">{{ vm.name }}</span>
+        <button type="button" class="truncate rounded-field text-left font-mono text-sm font-medium text-base-content outline-none hover:underline focus-visible:underline disabled:no-underline pointer-coarse:-my-3 pointer-coarse:py-3"
+          :disabled="!!busyAction" :aria-label="t('vmEdit.title', { name: vm.name })" @click="emit('edit')">{{ vm.name }}</button>
         <span v-if="vm.desktop" class="badge badge-sm badge-soft max-w-full truncate">{{ t('vms.desktop') }}</span>
         <span v-if="vm.autostart" class="badge badge-sm badge-soft max-w-full truncate">{{ t('vms.autostartBadge') }}</span>
+        <Tip v-if="pending" :text="t('vmEdit.pendingHint', { cpus: vm.nextCpus, memory: fmtBytes(vm.nextMemoryMiB * 1024 * 1024) })"><span class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left" tabindex="0">{{ t('vmEdit.pending') }}</span></Tip>
       </div>
       <p class="mt-0.5 truncate font-mono text-2xs text-base-content/60" :title="line">{{ line }}</p>
+      <UsageMeters inline :meters="meters" :columns="['cpu', 'memory', 'disk']" />
       <p v-if="busyAction && busyAction !== 'screen'" role="status" class="mt-1 inline-flex items-center gap-1.5 text-xs text-info">
         <LoadingSpinner />{{ t(`vms.busy.${busyAction}`) }}
       </p>
       <p v-else-if="vm.state === 'running' && !vm.vnc" class="mt-1 text-2xs text-base-content/60">{{ t('vms.noScreen') }}</p>
     </div>
+
+    <UsageMeters :meters="meters" :columns="['cpu', 'memory', 'disk']" />
 
     <span class="hidden w-28 shrink-0 items-center gap-1.5 text-xs sm:inline-flex" :class="state.text">
       <span :class="['size-1.5 shrink-0 rounded-full', state.dot]" />{{ state.label }}
@@ -90,6 +101,7 @@ function run(a: VmAction) {
           <DropdownMenuItem :disabled="!can('destroy')" @select="run('destroy')"><PowerIcon />{{ t('vms.action.destroy') }}</DropdownMenuItem>
           <DropdownMenuItem :disabled="!can('screen')" @select="run('screen')"><MonitorPlayIcon />{{ t('vms.action.screen') }}</DropdownMenuItem>
           <DropdownMenuSeparator />
+          <DropdownMenuItem @select="emit('edit')"><SquarePenIcon />{{ t('vmEdit.edit') }}</DropdownMenuItem>
           <DropdownMenuCheckboxItem :model-value="vm.autostart" @update:model-value="v => emit('autostart', !!v)">{{ t('vms.autostart') }}</DropdownMenuCheckboxItem>
           <DropdownMenuItem @select="emit('internal', !vm.internal)"><NetworkIcon />{{ vm.internal ? t('vms.leaveInternal') : t('vms.joinInternal') }}</DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -99,3 +111,15 @@ function run(a: VmAction) {
     </div>
   </li>
 </template>
+
+<style scoped>
+/* Hairlines between rows, from the text edge as in the list of apps. */
+.row + .row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 4.625rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
+}
+</style>

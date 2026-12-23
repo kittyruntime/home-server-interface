@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { TRPCError } from '@trpc/server'
 import { z } from 'zod'
-import { composeBindSources, composeImages, composeNamedVolumes, generateComposeYaml, parseComposeYaml, zAppInput, type AppInput } from '@app/compose'
+import { composeBindSources, composeImages, composeNamedVolumes, composeProjectName, generateComposeYaml, parseComposeYaml, zAppInput, type AppInput } from '@app/compose'
 import type { AppManifest } from '@app/app-catalog'
 import { availableUpdate, replaceImage } from './app-update'
 
@@ -341,7 +341,7 @@ export async function buildAppPlan(op: AppOp, input: unknown, deps: AppPlanDeps)
       const content = await existingStack(deps, req.name)
       const path = deps.stackPath(req.name)
       const dir = path.replace(/\/compose\.yaml$/, '/')
-      const volumes = composeNamedVolumes(content, req.name).map(v => v.name)
+      const volumes = composeNamedVolumes(content, composeProjectName(content, req.name)).map(v => v.name)
       const folders = composeBindSources(content)
       const steps: AppStep[] = [
         {

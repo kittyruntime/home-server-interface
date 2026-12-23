@@ -126,12 +126,12 @@ export default {
   apps: {
     none: 'Aucune app installée pour l\'instant.',
     running: 'en marche | en marche',
-    errors: '{n} en erreur | {n} en erreur',
+    errors: '{n} à vérifier | {n} à vérifier',
     stopped: '{n} arrêtée | {n} arrêtées',
     updates: '{n} mise à jour | {n} mises à jour',
     update: 'Mise à jour',
     openApp: 'Ouvrir {name}',
-    status: { running: 'En marche', stopped: 'Arrêtée', error: 'Erreur', other: 'En cours' },
+    status: { running: 'En marche', stopped: 'Arrêtée', degraded: 'À vérifier', error: 'Erreur', other: 'En cours' },
   },
   updates: {
     available: 'Version {v} disponible',

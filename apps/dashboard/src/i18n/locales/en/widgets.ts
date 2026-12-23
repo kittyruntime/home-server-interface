@@ -126,12 +126,12 @@ export default {
   apps: {
     none: 'No app installed yet.',
     running: 'running | running',
-    errors: '{n} in error | {n} in error',
+    errors: '{n} needs a look | {n} need a look',
     stopped: '{n} stopped | {n} stopped',
     updates: '{n} update | {n} updates',
     update: 'Update',
     openApp: 'Open {name}',
-    status: { running: 'Running', stopped: 'Stopped', error: 'Error', other: 'Changing' },
+    status: { running: 'Running', stopped: 'Stopped', degraded: 'Needs a look', error: 'Error', other: 'Changing' },
   },
   updates: {
     available: 'Version {v} available',

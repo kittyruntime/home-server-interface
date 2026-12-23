@@ -115,6 +115,8 @@ func vmDomainXML(s vmSpec, h hostNet, virtioISO string) string {
 	b.WriteString("    <input type='tablet' bus='usb'/>\n")
 	b.WriteString("    <graphics type='vnc' port='-1' autoport='yes' listen='127.0.0.1'>\n      <listen type='address' address='127.0.0.1'/>\n    </graphics>\n")
 	b.WriteString("    <video>\n      <model type='virtio'/>\n    </video>\n")
+	// The guest says how much memory it really uses.
+	b.WriteString("    <memballoon model='virtio'>\n      <stats period='10'/>\n    </memballoon>\n")
 	b.WriteString("    <rng model='virtio'>\n      <backend model='random'>/dev/urandom</backend>\n    </rng>\n")
 	b.WriteString("  </devices>\n</domain>\n")
 	return b.String()

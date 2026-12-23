@@ -130,7 +130,12 @@ func runDocker(args ...string) (string, error) {
 // Returns all Docker containers with name, image, status, ports, labels, volumes, networkNames.
 func handleDockerListAll(nc *nats.Conn, msg *nats.Msg) {
 	idsOut, err := runDocker("ps", "-aq")
-	if err != nil || strings.TrimSpace(idsOut) == "" {
+	if err != nil {
+		// Never "no container": an app would look removed, its alert solved.
+		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})
+		return
+	}
+	if strings.TrimSpace(idsOut) == "" {
 		replyOk(nc, msg.Reply, []interface{}{})
 		return
 	}
@@ -143,6 +148,46 @@ func handleDockerListAll(nc *nats.Conn, msg *nats.Msg) {
 		return
 	}
 
+	result, err := parseContainers([]byte(out))
+	if err != nil {
+		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: "parse inspect: " + err.Error()})
+		return
+	}
+	replyOk(nc, msg.Reply, result)
+}
+
+type publishedPort struct {
+	HostPort      int    `json:"hostPort"`
+	ContainerPort int    `json:"containerPort"`
+	Protocol      string `json:"protocol"`
+}
+
+type containerVolume struct {
+	Type   string `json:"type"`
+	Source string `json:"source"`
+	Target string `json:"target"`
+}
+
+type containerEntry struct {
+	Name         string            `json:"name"`
+	Image        string            `json:"image"`
+	Status       string            `json:"status"`
+	Ports        []publishedPort   `json:"ports"`
+	Labels       map[string]string `json:"labels"`
+	Volumes      []containerVolume `json:"volumes"`
+	NetworkNames []string          `json:"networkNames"`
+	// Why it is in that state. Health is "" without a health check.
+	Health        string `json:"health"`
+	ExitCode      int    `json:"exitCode"`
+	OOMKilled     bool   `json:"oomKilled"`
+	StartError    string `json:"startError"`
+	RestartCount  int    `json:"restartCount"`
+	RestartPolicy string `json:"restartPolicy"`
+	StartedAt     string `json:"startedAt"`
+}
+
+// parseContainers reads what `docker inspect` says of containers.
+func parseContainers(out []byte) ([]containerEntry, error) {
 	var inspects []struct {
 		Name   string `json:"Name"`
 		Config struct {
@@ -150,8 +195,21 @@ func handleDockerListAll(nc *nats.Conn, msg *nats.Msg) {
 			Labels map[string]string `json:"Labels"`
 		} `json:"Config"`
 		State struct {
-			Status string `json:"Status"`
+			Status    string `json:"Status"`
+			ExitCode  int    `json:"ExitCode"`
+			OOMKilled bool   `json:"OOMKilled"`
+			Error     string `json:"Error"`
+			StartedAt string `json:"StartedAt"`
+			Health    struct {
+				Status string `json:"Status"`
+			} `json:"Health"`
 		} `json:"State"`
+		RestartCount int `json:"RestartCount"`
+		HostConfig   struct {
+			RestartPolicy struct {
+				Name string `json:"Name"`
+			} `json:"RestartPolicy"`
+		} `json:"HostConfig"`
 		NetworkSettings struct {
 			Ports map[string][]struct {
 				HostPort string `json:"HostPort"`
@@ -164,29 +222,8 @@ func handleDockerListAll(nc *nats.Conn, msg *nats.Msg) {
 			Destination string `json:"Destination"`
 		} `json:"Mounts"`
 	}
-	if err := json.Unmarshal([]byte(out), &inspects); err != nil {
-		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: "parse inspect: " + err.Error()})
-		return
-	}
-
-	type portEntry struct {
-		HostPort      int    `json:"hostPort"`
-		ContainerPort int    `json:"containerPort"`
-		Protocol      string `json:"protocol"`
-	}
-	type volumeEntry struct {
-		Type   string `json:"type"`
-		Source string `json:"source"`
-		Target string `json:"target"`
-	}
-	type containerEntry struct {
-		Name         string            `json:"name"`
-		Image        string            `json:"image"`
-		Status       string            `json:"status"`
-		Ports        []portEntry       `json:"ports"`
-		Labels       map[string]string `json:"labels"`
-		Volumes      []volumeEntry     `json:"volumes"`
-		NetworkNames []string          `json:"networkNames"`
+	if err := json.Unmarshal(out, &inspects); err != nil {
+		return nil, err
 	}
 
 	result := make([]containerEntry, 0, len(inspects))
@@ -196,12 +233,15 @@ func handleDockerListAll(nc *nats.Conn, msg *nats.Msg) {
 			Image:  c.Config.Image,
 			Status: c.State.Status,
 			Labels: c.Config.Labels,
+
+			Health: c.State.Health.Status, ExitCode: c.State.ExitCode, OOMKilled: c.State.OOMKilled, StartError: c.State.Error,
+			RestartCount: c.RestartCount, RestartPolicy: c.HostConfig.RestartPolicy.Name, StartedAt: c.State.StartedAt,
 		}
 		if entry.Labels == nil {
 			entry.Labels = map[string]string{}
 		}
 
-		entry.Ports = []portEntry{}
+		entry.Ports = []publishedPort{}
 		for portProto, bindings := range c.NetworkSettings.Ports {
 			if len(bindings) == 0 {
 				continue
@@ -215,7 +255,7 @@ func handleDockerListAll(nc *nats.Conn, msg *nats.Msg) {
 			for _, b := range bindings {
 				hostPort, _ := strconv.Atoi(b.HostPort)
 				if hostPort > 0 {
-					entry.Ports = append(entry.Ports, portEntry{
+					entry.Ports = append(entry.Ports, publishedPort{
 						HostPort:      hostPort,
 						ContainerPort: containerPort,
 						Protocol:      proto,
@@ -229,13 +269,13 @@ func handleDockerListAll(nc *nats.Conn, msg *nats.Msg) {
 			entry.NetworkNames = append(entry.NetworkNames, name)
 		}
 
-		entry.Volumes = []volumeEntry{}
+		entry.Volumes = []containerVolume{}
 		for _, m := range c.Mounts {
 			mountType := strings.ToLower(m.Type)
 			if mountType == "" {
 				mountType = "bind"
 			}
-			entry.Volumes = append(entry.Volumes, volumeEntry{
+			entry.Volumes = append(entry.Volumes, containerVolume{
 				Type:   mountType,
 				Source: m.Source,
 				Target: m.Destination,
@@ -244,8 +284,64 @@ func handleDockerListAll(nc *nats.Conn, msg *nats.Msg) {
 
 		result = append(result, entry)
 	}
+	return result, nil
+}
 
-	replyOk(nc, msg.Reply, result)
+// ── Consumption ───────────────────────────────────────────────────────────────
+
+type containerStats struct {
+	Name string `json:"name"`
+	// Of the whole server: 100 when it keeps every CPU busy.
+	CPUPct float64 `json:"cpuPct"`
+	Memory int64   `json:"memory"` // bytes
+}
+
+var dockerSizes = map[string]float64{
+	"B": 1, "kB": 1e3, "KB": 1e3, "MB": 1e6, "GB": 1e9, "TB": 1e12,
+	"KiB": 1 << 10, "MiB": 1 << 20, "GiB": 1 << 30, "TiB": 1 << 40,
+}
+
+// parseDockerSize reads a size as docker prints it ("151.2MiB"), 0 when unknown.
+func parseDockerSize(s string) int64 {
+	s = strings.TrimSpace(s)
+	i := strings.IndexFunc(s, func(r rune) bool { return (r < '0' || r > '9') && r != '.' })
+	if i < 0 {
+		return 0
+	}
+	n, err := strconv.ParseFloat(s[:i], 64)
+	if err != nil {
+		return 0
+	}
+	return int64(n * dockerSizes[strings.TrimSpace(s[i:])])
+}
+
+// parseDockerStats reads `docker stats --format "{{json .}}"`, where 100% is
+// one CPU.
+func parseDockerStats(out string, cpus int) []containerStats {
+	stats := []containerStats{}
+	for _, l := range strings.Split(out, "\n") {
+		var row struct{ Name, CPUPerc, MemUsage string }
+		if json.Unmarshal([]byte(l), &row) != nil || row.Name == "" {
+			continue
+		}
+		pct, _ := strconv.ParseFloat(strings.TrimSuffix(row.CPUPerc, "%"), 64)
+		used, _, _ := strings.Cut(row.MemUsage, "/")
+		stats = append(stats, containerStats{Name: row.Name, CPUPct: pct / float64(max(cpus, 1)), Memory: parseDockerSize(used)})
+	}
+	return stats
+}
+
+// handleDockerStats answers what each running container uses. Docker measures
+// for a second or two before it replies.
+func handleDockerStats(nc *nats.Conn, msg *nats.Msg) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	out, err := commandContext(ctx, "docker", "stats", "--no-stream", "--format", "{{json .}}").Output()
+	if err != nil {
+		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: "docker stats: " + err.Error()})
+		return
+	}
+	replyOk(nc, msg.Reply, map[string]any{"containers": parseDockerStats(string(out), hostCPUs()), "memory": int64(hostMemMiB()) << 20})
 }
 
 // ── Log streaming ─────────────────────────────────────────────────────────────

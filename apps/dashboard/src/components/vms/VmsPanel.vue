@@ -8,13 +8,15 @@ import EmptyState from '../ui/EmptyState.vue'
 import LoadingState from '../ui/LoadingState.vue'
 import VmRow from './VmRow.vue'
 import CreateVmDialog from './CreateVmDialog.vue'
+import EditVmDialog from './EditVmDialog.vue'
 import RemoveVmDialog from './RemoveVmDialog.vue'
 import BridgePending from './BridgePending.vue'
 import VmSupportDialog from './VmSupportDialog.vue'
 import { trpc } from '../../lib/trpc'
 import VmScreen from './VmScreen.vue'
+import { usePoll } from '../../lib/poll'
 import { useToast } from '../../lib/toast'
-import { newVmRequest, runVmOp, supportSections, useVms, vmSupportMissing, vmSupportOpen, type Vm, type VmAction, type VmCaps } from '../../lib/vms'
+import { newVmRequest, runVmOp, supportSections, useVms, vmSupportMissing, vmSupportOpen, type Vm, type VmAction, type VmCaps, type VmUse } from '../../lib/vms'
 
 // Virtual machines (libvirt): the list, their actions in one click, and,
 // when something is missing on the server, only what is missing.
@@ -29,6 +31,12 @@ async function loadCaps() {
   vmSupportMissing.value = caps.value ? supportSections(caps.value).missing : 0
 }
 onMounted(loadCaps)
+// What each VM uses. A failed reading shows nothing rather than an old figure.
+const uses = ref<Record<string, VmUse>>({})
+async function loadUses() {
+  try { uses.value = Object.fromEntries((await trpc.vm.stats.query()).vms.map(u => [u.name, u])) } catch { uses.value = {} }
+}
+usePoll(loadUses, 5000)
 const busy = ref('')
 
 const available = computed(() => data.value?.availability.available ?? false)
@@ -62,6 +70,7 @@ const onInternal = (v: Vm, on: boolean) => act(`${v.name}:network`, () => runVmO
 
 const screenOf = ref<Vm | null>(null)
 const removing = ref<Vm | null>(null)
+const editing = ref<Vm | null>(null)
 const creating = ref(false)
 const openNew = () => { newVmRequest.value++ }
 // The New VM button lives in the shell header and the window title.
@@ -115,16 +124,19 @@ watch(newVmRequest, () => { if (available.value) creating.value = true })
           <BridgePending class="mt-5" @changed="() => { refresh(); loadCaps() }" />
 
           <div v-if="!shown.length" class="py-16 text-center text-sm text-base-content/70">{{ t('vms.noResult', { q: search }) }}</div>
-          <ul v-else class="frost mt-7 overflow-hidden rounded-box">
-            <VmRow v-for="v in shown" :key="v.name" :vm="v" :busy="busy"
-              @action="a => onAction(v, a)" @screen="screenOf = v" @autostart="on => onAutostart(v, on)"
-              @internal="on => onInternal(v, on)" @remove="removing = v" />
-          </ul>
+          <div v-else class="@container mt-7">
+            <ul class="frost overflow-hidden rounded-box">
+              <VmRow v-for="v in shown" :key="v.name" :vm="v" :use="uses[v.name]" :busy="busy"
+                @action="a => onAction(v, a)" @screen="screenOf = v" @autostart="on => onAutostart(v, on)"
+                @internal="on => onInternal(v, on)" @edit="editing = v" @remove="removing = v" />
+            </ul>
+          </div>
         </div>
       </div>
     </div>
     <CreateVmDialog v-if="creating && data" :caps="caps" :host="data.host" :network="data.network" :taken="vms.map(v => v.name)"
       @close="creating = false" @created="refresh" />
+    <EditVmDialog v-if="editing && data" :vm="editing" :use="uses[editing.name]" :host="data.host" @close="editing = null" @changed="() => { refresh(); loadUses() }" />
     <RemoveVmDialog v-if="removing" :vm="removing" @close="removing = null" @removed="refresh" />
     <VmSupportDialog v-if="vmSupportOpen && caps" :caps="caps" @close="vmSupportOpen = false; loadCaps()" />
     <VmScreen v-if="screenOf" :name="screenOf.name" @close="screenOf = null" />

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { composeBindSources, composeNamedVolumes, generateComposeYaml, parseComposeYaml, repairNamedVolumeDeclarations, withSidecars } from '../compose.js'
+import { composeBindSources, composeNamedVolumes, composeProjectName, generateComposeYaml, parseComposeYaml, repairNamedVolumeDeclarations, withSidecars } from '../compose.js'
 import { parseDocument } from 'yaml'
 import { STACK_NAME_RE, zAppInput, type AppInput } from '../model.js'
 
@@ -343,5 +343,12 @@ volumes:
   assert.deepEqual(composeNamedVolumes('services:\n  web:\n    image: nginx\n', 'web'), [])
   assert.deepEqual(composeNamedVolumes(': not yaml [', 'web'), [])
 }
+
+// The project Compose runs a folder's file as: its containers carry that name.
+assert.equal(composeProjectName('services: {}', 'shop'), 'shop')
+assert.equal(composeProjectName('services: {}', 'My.App_1'), 'myapp_1')
+assert.equal(composeProjectName('name: store\nservices: {}', 'shop'), 'store')
+assert.equal(composeProjectName('name: ${NAME}\nservices: {}', 'shop'), 'shop')
+assert.equal(composeProjectName(': not yaml [', 'shop'), 'shop')
 
 console.log('Compose package tests passed')

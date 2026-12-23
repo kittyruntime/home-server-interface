@@ -1463,6 +1463,24 @@ vms_scenario() {
   apply_plan vm.destroy '{"name":"alpha"}' >/dev/null
   apply_plan vm.destroy '{"name":"beta"}' >/dev/null
   [[ $(vm_state alpha) == "shut off" ]] || fail "alpha is not off"
+
+  # Changed while off: more of everything, and no disc left in the drive.
+  apply_plan vm.update '{"name":"alpha","cpus":2,"memoryMiB":768,"disk":{"target":"vda","gib":3},"iso":""}' >/dev/null
+  api_query vm.list | python3 -c 'import json,sys; v=[x for x in json.load(sys.stdin)["vms"] if x["name"]=="alpha"][0]; assert (v["cpus"],v["memoryMiB"],v["nextCpus"],v["nextMemoryMiB"])==(2,768,2,768), v; assert [d["path"] for d in v["disks"] if d["target"]==v["cdrom"]]==[""], v' \
+    || fail "alpha was not changed: $(api_query vm.list)"
+  api_query vm.stats | python3 -c 'import json,sys; v=[x for x in json.load(sys.stdin)["vms"] if x["name"]=="alpha"][0]; assert v["disks"][0]["capacity"]==3*2**30 and v["cpuPct"] is None, v' \
+    || fail "alpha's disk did not grow: $(api_query vm.stats)"
+  plan_refused vm.update '{"name":"alpha","disk":{"target":"vda","gib":1}}' "only grows"
+  # Changed while it runs: the disk at once, the memory at its next start.
+  apply_plan vm.start '{"name":"alpha"}' >/dev/null
+  apply_plan vm.update '{"name":"alpha","memoryMiB":1024,"disk":{"target":"vda","gib":4}}' >/dev/null
+  api_query vm.list | python3 -c 'import json,sys; v=[x for x in json.load(sys.stdin)["vms"] if x["name"]=="alpha"][0]; assert (v["memoryMiB"],v["nextMemoryMiB"])==(768,1024), v' \
+    || fail "the memory change does not wait for the next start: $(api_query vm.list)"
+  api_query vm.stats | python3 -c 'import json,sys; v=[x for x in json.load(sys.stdin)["vms"] if x["name"]=="alpha"][0]; assert v["cpuPct"] is not None and v["memory"]>0, v' \
+    || fail "a running VM reports no consumption: $(api_query vm.stats)"
+  apply_plan vm.destroy '{"name":"alpha"}' >/dev/null
+  log "A VM changed off and running, its consumption read"
+
   apply_plan vm.remove '{"name":"alpha","deleteDisk":false}' >/dev/null
   apply_plan vm.remove '{"name":"beta","deleteDisk":true}' >/dev/null
   vm_ssh 'test -s /srv/vmdata/vms/alpha.qcow2 && ! test -e /srv/vmdata/vms/beta.qcow2' || fail "remove did not keep alpha's disk and delete beta's"
