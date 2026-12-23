@@ -120,7 +120,7 @@ export default {
     cancel: 'Annuler',
     password: 'Mot de passe',
     change: 'Changer',
-    passwordUpdatedSuccessfully: 'Mot de passe modifié. Vos autres sessions sont déconnectées.',
+    passwordUpdatedSuccessfully: 'Mot de passe modifié. Vos autres sessions sont déconnectées ; vos jetons d’accès pour assistants IA restent valables.',
     currentPassword: 'Mot de passe actuel',
     newPassword: 'Nouveau mot de passe',
     min6Chars: '6 caractères min.',

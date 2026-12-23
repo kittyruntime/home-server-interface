@@ -121,7 +121,7 @@ export default {
     cancel: 'Cancel',
     password: 'Password',
     change: 'Change',
-    passwordUpdatedSuccessfully: 'Password changed. Your other sessions are signed out.',
+    passwordUpdatedSuccessfully: 'Password changed. Your other sessions are signed out; your access tokens for AI assistants still work.',
     currentPassword: 'Current password',
     newPassword: 'New password',
     min6Chars: 'Min. 6 chars',

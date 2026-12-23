@@ -88,13 +88,19 @@ const context = (prisma: object, isAdmin = true) => ({ audit: {}, user: { userId
   const bcrypt = (await import('bcryptjs')).default
   const row: any = { id: 'lea', username: 'lea', password: await bcrypt.hash('old-one', 4), mustChangePassword: true, isAdmin: false, isUserManager: false, capabilities: [], sessionsSince: null }
   const db = {
-    user: { findUnique: async () => row, update: async ({ data }: any) => Object.assign(row, data) },
+    user: { findUnique: async () => ({ ...row }), updateMany: async ({ where, data }: any) => where.password === row.password ? (Object.assign(row, data), { count: 1 }) : { count: 0 } },
     dashboardWall: { deleteMany: async () => {} },
     pushSubscription: { deleteMany: async () => {} },
     apiToken: { updateMany: async () => assert.fail('access tokens stay') },
   } as any
   await assert.rejects(() => changePassword(db, 'lea', 'wrong', 'new-one', async () => true), (e: any) => e.code === 'FORBIDDEN')
   assert.equal(row.sessionsSince, null, 'a wrong password ends nothing')
+  const old = row.password
+  const late = changePassword(db, 'lea', 'old-one', 'intruder', async () => assert.fail('nothing to pass on'))
+  setTimeout(() => { row.password = 'reset-meanwhile' }, 20)
+  await assert.rejects(late, (e: any) => e.code === 'FORBIDDEN', 'a reset in between wins')
+  assert.equal(row.password, 'reset-meanwhile')
+  row.password = old
 
   const before = Date.now()
   await changePassword(db, 'lea', 'old-one', 'new-one', async () => true)

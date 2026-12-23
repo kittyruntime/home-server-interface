@@ -69,23 +69,26 @@ export async function changePassword(
   newPassword: string,
   sync: typeof syncSystemPassword = syncSystemPassword,
 ) {
-  if (!(await verifyPassword(prisma, userId, currentPassword)))
-    throw new TRPCError({ code: 'FORBIDDEN', message: 'Current password is incorrect' })
+  const wrong = () => new TRPCError({ code: 'FORBIDDEN', message: 'Current password is incorrect' })
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, username: true, password: true } })
+  if (!user || !(await bcrypt.compare(currentPassword, user.password))) throw wrong()
   const newHashed = await bcrypt.hash(newPassword, 12)
-  const result = await prisma.user.update({
-    where: { id: userId },
+  const { count } = await prisma.user.updateMany({
+    // Only over the password just checked: one an administrator reset in the
+    // meantime is never written over by whoever knew the old one.
+    where: { id: userId, password: user.password },
     // A changed password can never leave mustChangePassword set: that flag only
     // ever means "still on the value it was created with".
     data: { password: newHashed, mustChangePassword: false, sessionsSince: new Date() },
-    select: { id: true, username: true },
   })
+  if (!count) throw wrong()
   void sync(prisma, userId, newPassword)
   // Wall displays sign in with their own links: a new password, often meant to
   // shut out whoever knew the old one, stops them too.
   await prisma.dashboardWall.deleteMany({ where: { ownerId: userId } })
   // Push notifications too: each device turns them on again once signed in.
   await prisma.pushSubscription.deleteMany({ where: { userId } })
-  return result
+  return { id: user.id, username: user.username }
 }
 
 /**
