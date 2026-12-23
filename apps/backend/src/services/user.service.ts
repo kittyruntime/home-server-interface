@@ -57,11 +57,17 @@ export async function verifyPassword(prisma: PrismaClient, userId: string, passw
   return user ? bcrypt.compare(password, user.password) : false
 }
 
+/**
+ * One's own password. Every session opened with the old one ends: the caller
+ * signs a new one for whoever asked. Access tokens stay, they are listed and
+ * revoked on their own page.
+ */
 export async function changePassword(
   prisma: PrismaClient,
   userId: string,
   currentPassword: string,
   newPassword: string,
+  sync: typeof syncSystemPassword = syncSystemPassword,
 ) {
   if (!(await verifyPassword(prisma, userId, currentPassword)))
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Current password is incorrect' })
@@ -70,10 +76,10 @@ export async function changePassword(
     where: { id: userId },
     // A changed password can never leave mustChangePassword set: that flag only
     // ever means "still on the value it was created with".
-    data: { password: newHashed, mustChangePassword: false },
+    data: { password: newHashed, mustChangePassword: false, sessionsSince: new Date() },
     select: { id: true, username: true },
   })
-  void syncSystemPassword(prisma, userId, newPassword)
+  void sync(prisma, userId, newPassword)
   // Wall displays sign in with their own links: a new password, often meant to
   // shut out whoever knew the old one, stops them too.
   await prisma.dashboardWall.deleteMany({ where: { ownerId: userId } })

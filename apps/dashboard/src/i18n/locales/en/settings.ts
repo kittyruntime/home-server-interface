@@ -121,7 +121,7 @@ export default {
     cancel: 'Cancel',
     password: 'Password',
     change: 'Change',
-    passwordUpdatedSuccessfully: 'Password updated successfully.',
+    passwordUpdatedSuccessfully: 'Password changed. Your other sessions are signed out.',
     currentPassword: 'Current password',
     newPassword: 'New password',
     min6Chars: 'Min. 6 chars',

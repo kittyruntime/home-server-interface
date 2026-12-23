@@ -9,7 +9,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { CheckIcon, ChevronDownIcon } from '@lucide/vue'
 import LoadingState from './ui/LoadingState.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
-import { trpc } from '../lib/trpc'
+import { duringSessionSwap, trpc } from '../lib/trpc'
 import { useAuth } from '../lib/auth'
 import { LOCALES, isLocale, locale, setLocale } from '../i18n'
 import { useI18n } from 'vue-i18n'
@@ -91,8 +91,8 @@ async function submitPassword() {
   if (pwForm.next.length < 6)         { pwError.value = t('uis.settings.ProfileSection.newPasswordMustBeAt'); return }
   pwLoading.value = true
   try {
-    const result = await trpc.user.changePassword.mutate({ currentPassword: pwForm.current, newPassword: pwForm.next })
-    setToken(result.token)
+    await duringSessionSwap(trpc.user.changePassword.mutate({ currentPassword: pwForm.current, newPassword: pwForm.next })
+      .then(result => setToken(result.token)))
     pwSuccess.value = true
     Object.assign(pwForm, { current: '', next: '', confirm: '' })
   } catch (e: any) {

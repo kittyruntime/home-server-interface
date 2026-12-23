@@ -78,7 +78,8 @@ Activity page. Turn it on on each device you want notified.
 
 Settings > My profile is for every account:
 
-- **Display name** and **password** (the current one is asked for).
+- **Display name** and **password** (the current one is asked for). A new
+  password signs out your other sessions; access tokens for AI assistants stay.
 - **Language** of the interface, English or French, on every device you sign
   in to.
 - **Appearance**: a **theme** (Paper, Graphite, Fog, Sage, Chalk, Ink, Moss,

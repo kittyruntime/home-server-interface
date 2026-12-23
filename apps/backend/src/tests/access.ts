@@ -79,3 +79,26 @@ const context = (prisma: object, isAdmin = true) => ({ audit: {}, user: { userId
   await assert.rejects(() => userRouter.createCaller(context(db)).resetPassword({ userId: 'nobody', password: 'whatever' }), (e: any) => e.code === 'NOT_FOUND')
   await assert.rejects(() => userRouter.createCaller(context(db)).resetPassword({ userId: 'lea', password: 'short' }), (e: any) => e.code === 'BAD_REQUEST')
 }
+
+// Changing one's own password ends the other sessions and keeps the access tokens.
+{
+  const { changePassword } = await import('../services/user.service')
+  const { authenticateSession } = await import('../trpc/session')
+  const { signToken } = await import('../trpc/auth')
+  const bcrypt = (await import('bcryptjs')).default
+  const row: any = { id: 'lea', username: 'lea', password: await bcrypt.hash('old-one', 4), mustChangePassword: true, isAdmin: false, isUserManager: false, capabilities: [], sessionsSince: null }
+  const db = {
+    user: { findUnique: async () => row, update: async ({ data }: any) => Object.assign(row, data) },
+    dashboardWall: { deleteMany: async () => {} },
+    pushSubscription: { deleteMany: async () => {} },
+    apiToken: { updateMany: async () => assert.fail('access tokens stay') },
+  } as any
+  await assert.rejects(() => changePassword(db, 'lea', 'wrong', 'new-one', async () => true), (e: any) => e.code === 'FORBIDDEN')
+  assert.equal(row.sessionsSince, null, 'a wrong password ends nothing')
+
+  const before = Date.now()
+  await changePassword(db, 'lea', 'old-one', 'new-one', async () => true)
+  assert.ok(await bcrypt.compare('new-one', row.password) && !row.mustChangePassword)
+  assert.ok(row.sessionsSince?.getTime() >= before, 'older sessions are over')
+  assert.ok(await authenticateSession(`Bearer ${signToken('lea', false, false, [], false)}`, async () => row), 'the one signed for the caller holds')
+}

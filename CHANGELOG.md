@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Apps: the header counts them and opens a window that lists them, by Compose
   project, to import. "Add an app" offers it too, and nothing shows when there
   are none. The import says that environment variables are not taken over.
+- Changing your password signs out your other sessions. The one you are using
+  goes on, and access tokens for AI assistants stay.
 - An uploaded file keeps its original date instead of the date of the upload.
 - Writing, deleting or sharing now brings reading along, since nothing works
   without it.

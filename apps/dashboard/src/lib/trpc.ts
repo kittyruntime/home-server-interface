@@ -2,11 +2,21 @@ import { createTRPCClient, httpBatchStreamLink, httpLink, splitLink, type TRPCLi
 import { tap } from '@trpc/server/observable'
 import type { AppRouter } from '@app/shared-types'
 
+// A password change ends every session, then answers with a new one. A call
+// refused in between waits for it rather than signing this tab out.
+let sessionSwap: Promise<unknown> | null = null
+export function duringSessionSwap<T>(swap: Promise<T>): Promise<T> {
+  const settled = swap.catch(() => undefined).finally(() => { if (sessionSwap === settled) sessionSwap = null })
+  sessionSwap = settled
+  return swap
+}
+
 // When a stored session token is rejected (expired or revoked), tear down the
 // local session and bounce to the login screen. Guarded on token presence so a
 // failed login attempt (which 401s before any token is stored) is left for the
 // login form to handle instead of triggering a redirect loop.
-function onSessionInvalid(rejectedToken: string) {
+async function onSessionInvalid(rejectedToken: string) {
+  await sessionSwap
   // A request can finish after the user has signed in again. Never remove the
   // newer session in response to an older token's rejection.
   if (localStorage.getItem('token') !== rejectedToken) return

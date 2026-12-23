@@ -273,9 +273,9 @@ export const userRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       const result = await changePassword(ctx.prisma, ctx.user.userId, input.currentPassword, input.newPassword)
-      // ctx.user's existing claims are still valid post-change (only the password
-      // moved): re-sign rather than re-query, so a forced change unblocks the
-      // account immediately instead of waiting for the next login.
+      // Every session just ended, this one included: sign a new one. ctx.user's
+      // claims are still valid (only the password moved), so no need to re-query,
+      // and a forced change unblocks the account immediately.
       const token = signToken(ctx.user.userId, ctx.user.isAdmin, ctx.user.isUserManager, ctx.user.capabilities, false)
       return { ...result, token }
     }),
