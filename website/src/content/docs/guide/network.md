@@ -11,13 +11,14 @@ servers. HSI handles IPv4 only.
 
 ## Reading the page
 
-Each interface has its own card:
+Each interface is one line: its **name** (`enp3s0`, `wlan0`...), its current
+**address** with its prefix, and how it gets it, **DHCP** (from the router) or
+**Manual** (fixed). The one the server reaches the internet through comes first, and
+**You are here** marks the one this page was opened at. Click a line to see its
+**gateway**, its **DNS** servers and the NetworkManager connection behind it.
 
-- its **name** (`enp3s0`, `wlan0`...), its **type** (ethernet, wifi, bridge...) and its
-  **state** as NetworkManager reports it;
-- how it gets its address: **DHCP** (from the router) or **Manual** (fixed), and the name
-  of the NetworkManager connection behind it;
-- its current **address** with its prefix, its **gateway** and its **DNS** servers.
+Interfaces without a network (a port with no cable, a spare card) are gathered under
+the list. With more than six interfaces, a search finds one by name or address.
 
 Only interfaces that NetworkManager manages through a connection have a **Change...**
 button. The others, such as the bridges Docker creates for its containers, are shown for
