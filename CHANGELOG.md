@@ -79,6 +79,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A configuration backup made by an older version can be restored after an update:
+  it was refused as soon as the new version had added something to the database.
 - Apps: two apps with a service of the same name, such as `db`, no longer show
   each other's containers. An app could look running while it was stopped, and a
   container created outside HSI could be missing from the ones to import.

@@ -1,10 +1,10 @@
 import { createCipheriv, createDecipheriv, randomBytes, scrypt as scryptCallback } from 'node:crypto'
-import { createReadStream, createWriteStream } from 'node:fs'
+import { createReadStream, createWriteStream, existsSync } from 'node:fs'
 import { chmod, copyFile, link, mkdtemp, open, readdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { once } from 'node:events'
 import { pipeline } from 'node:stream/promises'
-import { prisma, createPrismaClient } from '@app/database'
+import { prisma, createPrismaClient, upgradeDatabase } from '@app/database'
 import { requestSync } from '../nats'
 
 // Encrypted configuration backups. Format 1 holds the database only; format 2
@@ -127,7 +127,24 @@ export async function createEncryptedConfigBackup(password: string, hsiVersion: 
   }
 }
 
+/** The migration files, beside the running release or in a source tree. */
+function migrationsDir(): string | undefined {
+  const roots = [process.env.INSTALL_DIR && path.join(process.env.INSTALL_DIR, 'current', 'database'), 'database', 'packages/database', '../../packages/database']
+  return roots.filter(r => !!r).map(r => path.resolve(r!, 'prisma/schema/migrations')).find(d => existsSync(d))
+}
+
+/**
+ * Checks a backup's database, once brought to this server's schema: one made
+ * by an older release lacks the tables and columns added since.
+ */
 export async function validateRestoredDatabase(filename: string) {
+  await assertPlainDatabase(filename)
+  const dir = migrationsDir()
+  if (dir) upgradeDatabase(filename, await currentDatabasePath(), dir)
+  await assertSameSchema(filename)
+}
+
+async function assertPlainDatabase(filename: string) {
   const restored = createPrismaClient(`file:${filename}`)
   try {
     const integrity = await restored.$queryRawUnsafe<Array<Record<string, string>>>('PRAGMA integrity_check')
@@ -137,7 +154,16 @@ export async function validateRestoredDatabase(filename: string) {
       "SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view', 'trigger')",
     )
     if (objects.some(item => item.type === 'view' || item.type === 'trigger')) throw new Error('Backup contains unsupported database objects')
-    const tables = new Set(objects.filter(item => item.type === 'table').map(item => item.name))
+  } finally {
+    await restored.$disconnect()
+  }
+}
+
+async function assertSameSchema(filename: string) {
+  const restored = createPrismaClient(`file:${filename}`)
+  try {
+    const present = await restored.$queryRawUnsafe<Array<{ name: string }>>("SELECT name FROM sqlite_master WHERE type='table'")
+    const tables = new Set(present.map(item => item.name))
     const activeTables = await prisma.$queryRawUnsafe<Array<{ name: string }>>(
       "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
     )

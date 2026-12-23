@@ -17,6 +17,7 @@ const globalForPrisma = globalThis as unknown as { prisma: PrismaClient | undefi
 export const prisma = globalForPrisma.prisma ?? createPrismaClient()
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
 
+export { upgradeDatabase } from './upgrade'
 export { PrismaClient } from './generated/prisma/client'
 export { Prisma } from './generated/prisma/client'
 export type * from './generated/prisma/client'
