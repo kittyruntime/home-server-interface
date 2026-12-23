@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import BusyLabel from '../ui/BusyLabel.vue'
+import { planText } from '../../lib/plan-text'
 import { formatDateTime } from '../../lib/format-date'
 
 // One change an AI assistant asked for (#138): what it does, step by step or
@@ -75,7 +76,7 @@ function origin(): string {
 
     <ol v-if="steps().length" class="mt-3 divide-y divide-base-300 rounded-md border border-base-300">
       <li v-for="(s, i) in steps()" :key="i" class="px-3 py-2">
-        <p class="text-xs" :class="s.destructive ? 'text-error' : 'text-base-content'">{{ i + 1 }}. {{ s.summary }}</p>
+        <p class="text-xs" :class="s.destructive ? 'text-error' : 'text-base-content'">{{ i + 1 }}. {{ planText(s.summary ?? '') }}</p>
         <p v-if="s.target" class="mt-0.5 font-mono text-2xs text-base-content/70">{{ s.target }}</p>
         <details v-if="s.command?.length || s.diff" class="mt-1">
           <summary class="cursor-pointer text-2xs text-base-content/70 hover:text-base-content">{{ t('agentRequests.exactChange') }}</summary>

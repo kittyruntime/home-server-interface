@@ -11,6 +11,7 @@ import loginPage from './en/loginPage'
 import limits from './en/limits'
 import networkList from './en/networkList'
 import texts from './en/texts'
+import planText from './en/planText'
 import alertText from './en/alertText'
 import * as sets from './en/sets'
 import catalogs from './en/catalogs'
@@ -976,6 +977,7 @@ export default {
   networkList,
   texts,
   alertText,
+  planText,
   ...sets,
   catalogs,
   pageTitle: { shared: 'Shared with you', setup: 'Set up HSI' },

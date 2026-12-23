@@ -7,6 +7,7 @@ import LoadingState from './LoadingState.vue'
 import { ref, computed, watch, nextTick } from 'vue'
 import Modal from './Modal.vue'
 import { trpc } from '../../lib/trpc'
+import { planText } from '../../lib/plan-text'
 import { confirmMatches } from '../../lib/confirm-text'
 import { planRequest, workerCodeOf, type PlanPreview, type PlanApply, type PlanStep, type AppOp, type ShareOp, type StorageOp, type UserOp } from '../../lib/plan'
 import { Button } from '@/components/ui/button'
@@ -243,7 +244,7 @@ const failedApply = computed(() => applied.value !== null && !applied.value.ok)
             <div class="flex items-start gap-3">
               <span class="mt-0.5 w-5 shrink-0 text-right font-mono text-2xs tabular-nums text-base-content/70">{{ i + 1 }}</span>
               <div class="min-w-0 flex-1">
-                <p class="text-sm text-base-content" :class="s.destructive ? 'text-error' : ''">{{ s.summary }}</p>
+                <p class="text-sm text-base-content" :class="s.destructive ? 'text-error' : ''">{{ planText(s.summary) }}</p>
                 <p v-if="s.device && !s.destructive" class="mt-1 text-xs text-base-content/80">
                   <span class="font-mono text-base-content">{{ s.device.path }}</span>
                   <template v-if="s.device.model"> · <span>{{ s.device.model }}</span></template>
