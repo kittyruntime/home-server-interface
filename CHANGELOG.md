@@ -28,7 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Files can show only photos, videos, music, documents or archives, from the
   filter button of a folder that mixes them.
 - Groups and places can be renamed, and a new user can join groups right away.
-
 - Apps shows the CPU and memory each app uses, and Virtual machines the CPU, the
   memory and the disk space of each VM.
 - Edit a VM: its CPUs, its memory, a larger disk, and the ISO in its CD drive, to
