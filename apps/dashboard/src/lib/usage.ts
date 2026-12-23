@@ -5,8 +5,6 @@ import { formatBytes as fmtBytes } from './file-details'
 export type Meter = {
   key: 'cpu' | 'memory' | 'disk'
   value: string
-  /** How full the bar is, 0 to 100. */
-  pct: number
   /** Close to its limit, and that is worth a look. */
   high: boolean
   /** The value in full, for the tooltip. */
@@ -27,8 +25,8 @@ export function appMeters(observed: Array<{ name: string }>, stats: { containers
   const cpu = own.reduce((n, c) => n + c.cpuPct, 0)
   const memory = own.reduce((n, c) => n + c.memory, 0)
   return [
-    { key: 'cpu', value: fmtPct(cpu), pct: Math.min(100, cpu), high: cpu >= HIGH, detail: { key: 'usage.appCpu', params: { pct: fmtPct(cpu) } } },
-    { key: 'memory', value: fmtBytes(memory), pct: share(memory, stats.memory), high: share(memory, stats.memory) >= HIGH, detail: { key: 'usage.appMemory', params: { used: fmtBytes(memory), total: fmtBytes(stats.memory) } } },
+    { key: 'cpu', value: fmtPct(cpu), high: cpu >= HIGH, detail: { key: 'usage.appCpu', params: { pct: fmtPct(cpu) } } },
+    { key: 'memory', value: fmtBytes(memory), high: share(memory, stats.memory) >= HIGH, detail: { key: 'usage.appMemory', params: { used: fmtBytes(memory), total: fmtBytes(stats.memory) } } },
   ]
 }
 
@@ -39,11 +37,11 @@ export function vmMeters(vm: { cpus: number; memoryMiB: number }, use: VmUseLike
   if (!use) return []
   const out: Meter[] = []
   if (use.cpuPct !== null) {
-    out.push({ key: 'cpu', value: fmtPct(use.cpuPct), pct: use.cpuPct, high: use.cpuPct >= HIGH, detail: { key: 'usage.vmCpu', params: { pct: fmtPct(use.cpuPct), n: String(vm.cpus) } } })
+    out.push({ key: 'cpu', value: fmtPct(use.cpuPct), high: use.cpuPct >= HIGH, detail: { key: 'usage.vmCpu', params: { pct: fmtPct(use.cpuPct), n: String(vm.cpus) } } })
   }
   if (use.memory !== null) {
     const total = vm.memoryMiB * 1024 * 1024
-    out.push({ key: 'memory', value: fmtBytes(use.memory), pct: share(use.memory, total),
+    out.push({ key: 'memory', value: fmtBytes(use.memory),
       // Seen from the server, a VM fills its memory with time and never gives it back.
       high: use.memoryFrom === 'guest' && share(use.memory, total) >= HIGH, detail: {
         key: use.memoryFrom === 'guest' ? 'usage.vmMemoryGuest' : 'usage.vmMemoryHost', params: { used: fmtBytes(use.memory), total: fmtBytes(total) } } })
@@ -51,7 +49,7 @@ export function vmMeters(vm: { cpus: number; memoryMiB: number }, use: VmUseLike
   const used = use.disks.reduce((n, d) => n + d.used, 0)
   const capacity = use.disks.reduce((n, d) => n + d.capacity, 0)
   if (used > 0 && capacity > 0) {
-    out.push({ key: 'disk', value: fmtBytes(used), pct: share(used, capacity), high: false, detail: { key: 'usage.vmDisk', params: { used: fmtBytes(used), total: fmtBytes(capacity) } } })
+    out.push({ key: 'disk', value: fmtBytes(used), high: false, detail: { key: 'usage.vmDisk', params: { used: fmtBytes(used), total: fmtBytes(capacity) } } })
   }
   return out
 }

@@ -39,15 +39,15 @@ const can = (a: VmAction) => actions.value.includes(a)
 // The one action shown: what the state calls for first.
 const primary = computed<VmAction | null>(() => (['start', 'screen', 'shutdown', 'destroy'] as const).find(can) ?? null)
 const network = computed(() => vmNetworkLabel(props.vm))
+const meters = computed(() => vmMeters(props.vm, props.use))
+// While it runs, what it uses says more than what it was given.
 const line = computed(() => [
-  t('vms.cpus', { n: props.vm.cpus }, props.vm.cpus),
-  fmtBytes(props.vm.memoryMiB * 1024 * 1024),
+  ...(meters.value.length > 1 ? [] : [t('vms.cpus', { n: props.vm.cpus }, props.vm.cpus), fmtBytes(props.vm.memoryMiB * 1024 * 1024)]),
   t(`vms.network.${network.value}`) + (props.vm.internal && network.value !== 'internal' ? ` ${t('vms.internalBadge')}` : ''),
   ...(props.vm.state === 'running' ? props.vm.addresses : []),
 ].join(' · '))
 const busyAction = computed(() => props.busy.startsWith(`${props.vm.name}:`) ? props.busy.slice(props.vm.name.length + 1) : '')
 const off = computed(() => vmIsOff(props.vm))
-const meters = computed(() => vmMeters(props.vm, props.use))
 const pending = computed(() => vmPending(props.vm))
 
 function run(a: VmAction) {
@@ -64,12 +64,10 @@ function run(a: VmAction) {
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <button type="button" class="truncate rounded-field text-left font-mono text-sm font-medium text-base-content outline-none hover:underline focus-visible:underline disabled:no-underline pointer-coarse:-my-3 pointer-coarse:py-3"
           :disabled="!!busyAction" :aria-label="t('vmEdit.title', { name: vm.name })" @click="emit('edit')">{{ vm.name }}</button>
-        <span v-if="vm.desktop" class="badge badge-sm badge-soft max-w-full truncate">{{ t('vms.desktop') }}</span>
-        <span v-if="vm.autostart" class="badge badge-sm badge-soft max-w-full truncate">{{ t('vms.autostartBadge') }}</span>
         <Tip v-if="pending" :text="t('vmEdit.pendingHint', { cpus: vm.nextCpus, memory: fmtBytes(vm.nextMemoryMiB * 1024 * 1024) })"><span class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left" tabindex="0">{{ t('vmEdit.pending') }}</span></Tip>
       </div>
       <p class="mt-0.5 truncate font-mono text-2xs text-base-content/60" :title="line">{{ line }}</p>
-      <UsageMeters inline :meters="meters" :columns="['cpu', 'memory', 'disk']" />
+      <UsageMeters inline :meters="meters" :columns="['cpu', 'memory']" />
       <p v-if="busyAction && busyAction !== 'screen'" role="status" class="mt-1 inline-flex items-center gap-1.5 text-xs text-info">
         <LoadingSpinner />{{ t(`vms.busy.${busyAction}`) }}
       </p>

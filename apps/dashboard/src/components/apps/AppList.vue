@@ -546,13 +546,14 @@ async function unpin(app: App) {
                     <span v-if="app.pendingApply" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left">{{ t('ui.apps.AppList.changesPending') }}</span>
                     <span v-else-if="app.drifted" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left">{{ t('ui.apps.AppList.modifiedOutsideHsi') }}</span>
                   </div>
-                  <p class="mt-0.5 truncate font-mono text-2xs text-base-content/60" :title="app.app?.image ?? undefined">
+                  <p v-if="app.app || catalogOf(app)" class="mt-0.5 truncate font-mono text-2xs text-base-content/60" :title="app.app?.image ?? undefined">
                     <template v-if="catalogOf(app)">{{ app.name }} · </template>{{ app.app?.image ?? '-' }}<template v-for="p in shownPorts(app)" :key="`${p.hostPort}/${p.protocol}`"> · <a
                       v-if="portUrl(p, lanHost)" :href="portUrl(p, lanHost)!" target="_blank" rel="noopener noreferrer"
                       class="touch-hit link link-hover text-primary" :title="portUrl(p, lanHost)!"
                       :aria-label="`${t('ui.apps.AppList.openPort', { p0: p.hostPort })}: ${app.name}`">{{ p.hostPort }}</a><template v-else>{{ p.hostPort }}/{{ p.protocol }}</template></template><template v-if="hiddenPorts(app)"> +{{ hiddenPorts(app) }}</template>
                   </p>
-                  <p v-if="app.services && app.services.length > 1" class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                  <!-- Only when some are off: the reason below names one in trouble. -->
+                  <p v-if="app.status === 'running' && !app.issues.length && app.observed.some(s => s.status !== 'running')" class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
                     <span v-for="svc in app.observed" :key="svc.name" class="inline-flex items-center gap-1.5 font-mono text-2xs text-base-content/70">
                       <span :class="['size-1.5 rounded-full', serviceDot(app, svc)]" />{{ svc.name }}
                     </span>

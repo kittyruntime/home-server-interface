@@ -5,32 +5,26 @@ import { CpuIcon, HardDriveIcon, MemoryStickIcon } from '@lucide/vue'
 import Tip from './Tip.vue'
 import type { Meter } from '../../lib/usage'
 
-// What a row uses now. In a wide list, one narrow column per figure, always at
-// the same place so rows compare at a glance; on a line of text otherwise.
+// What a row uses now, kept quiet: figures alone, the rest in their tooltip,
+// a color only for one worth a look. In a wide list each figure has its place,
+// so rows compare at a glance; `inline` is the short form of a narrow one.
 const props = defineProps<{ meters: Meter[]; columns: Meter['key'][]; inline?: boolean }>()
 const { t } = useI18n()
-const slots = computed(() => props.columns.map(key => ({ key, meter: props.meters.find(m => m.key === key) })))
 const ICON = { cpu: CpuIcon, memory: MemoryStickIcon, disk: HardDriveIcon }
+const slots = computed(() => props.columns.map(key => ({ key, meter: props.meters.find(m => m.key === key) }))
+  .filter(s => s.meter || !props.inline))
 </script>
 
 <template>
-  <p v-if="inline" v-show="meters.length" class="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5 text-2xs tabular-nums text-base-content/80 @3xl:hidden">
-    <span v-for="m in meters" :key="m.key" class="inline-flex items-center gap-1" :class="m.high && 'text-warning'">
-      <component :is="ICON[m.key]" class="size-3 shrink-0 opacity-60" aria-hidden="true" /><span class="sr-only">{{ t(`usage.${m.key}`) }}</span>{{ m.value }}
-    </span>
-  </p>
-  <div v-else class="mr-3 hidden shrink-0 gap-4 @3xl:flex">
+  <div v-if="!inline || slots.length" class="text-2xs tabular-nums text-base-content/60"
+    :class="inline ? 'mt-1 flex gap-3 @3xl:hidden' : 'mr-2 hidden shrink-0 gap-3 @3xl:flex'">
     <template v-for="s in slots" :key="s.key">
       <Tip v-if="s.meter" :text="t(s.meter.detail.key, s.meter.detail.params)">
-        <div class="w-18">
-          <p class="text-2xs text-base-content/60">{{ t(`usage.${s.key}`) }}</p>
-          <p class="truncate text-xs tabular-nums text-base-content/90">{{ s.meter.value }}</p>
-          <div class="mt-1 h-0.75 overflow-hidden rounded-full bg-base-content/10" aria-hidden="true">
-            <div class="h-full origin-left rounded-full transition-transform duration-500 motion-reduce:transition-none" :class="s.meter.high ? 'bg-warning' : 'bg-base-content/45'" :style="{ transform: `scaleX(${s.meter.pct / 100})` }" />
-          </div>
-        </div>
+        <span class="inline-flex items-center gap-1 whitespace-nowrap" :class="[!inline && 'w-17', s.meter.high && 'text-warning']">
+          <component :is="ICON[s.key]" class="size-3 shrink-0 opacity-70" aria-hidden="true" /><span class="sr-only">{{ t(`usage.${s.key}`) }}</span>{{ s.meter.value }}
+        </span>
       </Tip>
-      <div v-else class="w-18" />
+      <span v-else class="w-17" />
     </template>
   </div>
 </template>

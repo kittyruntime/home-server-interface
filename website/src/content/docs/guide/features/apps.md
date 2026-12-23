@@ -71,7 +71,7 @@ repository or to a newer tag is left alone.
   the address to open.
 - **The list**: each app shows its logo and name when it comes from the App
   Store (its initial otherwise), its container name, image and ports, the state
-  of each service and the app's state. One button does what fits the state:
+  of its services when some are off, and the app's state. One button does what fits the state:
   **Open**, **Start**, **Apply** (when the saved file differs from what runs)
   or **Check status**. The **…** menu holds the rest: start, stop, restart,
   apply changes, logs, pin, edit and delete.

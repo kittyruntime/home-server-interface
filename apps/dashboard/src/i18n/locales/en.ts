@@ -85,7 +85,6 @@ export default {
     noResult: 'No VM matches “{q}”.',
     loadFailed: 'The VMs could not be read.',
     unavailableTitle: 'VMs cannot run on this server yet',
-    autostartBadge: 'Autostart',
     newVm: 'New VM',
     empty: 'No virtual machine yet.',
     emptyHint: 'Create one from an ISO image on the server.',
@@ -113,7 +112,6 @@ export default {
     cpus: '{n} CPU | {n} CPUs',
     memory: '{size} memory',
     noAddress: 'No address known yet',
-    desktop: 'Recent desktop OS',
     action: {
       start: 'Start',
       shutdown: 'Shut down',

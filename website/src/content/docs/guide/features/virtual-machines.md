@@ -79,7 +79,7 @@ rules.
 
 ## Daily use
 
-Each VM shows its state, its CPUs and memory, its network and its addresses
+Each VM shows its state, its network and its addresses
 (from the guest agent when it runs in the VM, else from the DHCP leases libvirt
 knows). The buttons follow the state: **Start**; **Screen**, **Shut down**
 (the system shuts down cleanly), **Restart** and **Force off** while it runs.

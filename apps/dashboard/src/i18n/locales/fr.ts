@@ -86,7 +86,6 @@ export default {
     noResult: 'Aucune VM ne correspond à « {q} ».',
     loadFailed: 'Les VM n’ont pas pu être lues.',
     unavailableTitle: 'Les VM ne peuvent pas encore tourner sur ce serveur',
-    autostartBadge: 'Démarrage auto',
     newVm: 'Nouvelle VM',
     empty: 'Aucune machine virtuelle pour l’instant.',
     emptyHint: 'Créez-en une à partir d’une image ISO présente sur le serveur.',
@@ -114,7 +113,6 @@ export default {
     cpus: '{n} CPU | {n} CPU',
     memory: '{size} de mémoire',
     noAddress: 'Aucune adresse connue pour l’instant',
-    desktop: 'OS de bureau récent',
     action: {
       start: 'Démarrer',
       shutdown: 'Arrêter',
