@@ -132,8 +132,8 @@ onMounted(async () => {
                 {{ me.displayName || me.username }}
               </span>
               <span v-if="me.displayName" class="text-base-content/70 text-sm">{{ me.username }}</span>
-              <span v-if="meIsAdmin" class="inline-flex items-center px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-primary/10 text-primary">admin</span>
-              <Badge variant="secondary" v-if="!meIsAdmin && meCanManage">manager</Badge>
+              <span v-if="meIsAdmin" class="inline-flex items-center px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-primary/10 text-primary">{{ t('texts.admin') }}</span>
+              <Badge variant="secondary" v-if="!meIsAdmin && meCanManage">{{ t('texts.manager') }}</Badge>
             </div>
           </div>
         </div>
@@ -167,7 +167,7 @@ onMounted(async () => {
             <p v-if="nameError" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ nameError }}</p>
             <div class="flex gap-2">
               <Button size="sm" @click="saveName" :disabled="nameLoading">
-                {{ nameLoading ? 'Saving…' : 'Save' }}
+                {{ nameLoading ? t('texts.saving') : t('texts.save') }}
               </Button>
               <Button variant="ghost" size="sm" @click="editingName = false"
                 class="text-base-content/70 hover:text-base-content">
@@ -219,7 +219,7 @@ onMounted(async () => {
               <p v-if="pwError" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ pwError }}</p>
               <div class="flex gap-2">
                 <Button size="sm" @click="submitPassword" :disabled="pwLoading || !pwForm.current || !pwForm.next">
-                  {{ pwLoading ? 'Saving…' : 'Update password' }}
+                  {{ pwLoading ? t('texts.saving') : t('texts.updatePassword') }}
                 </Button>
                 <Button variant="ghost" size="sm" @click="pwOpen = false"
                   class="text-base-content/70 hover:text-base-content">

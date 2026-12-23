@@ -105,7 +105,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   administrator asks too.
 - A change of access the server refuses is said and undone on screen, instead
   of staying silent.
-- Users, groups, places and the review of an operation are fully translated.
+- The interface no longer shows English texts here and there in another language:
+  notifications, connectors and rules, backups, storage pages, app settings and
+  uploads are translated, and so are the alerts. The steps of a review stay in
+  English, as the server writes them.
+- In French, a disk whose SMART check failed showed as a warning in Volumes instead
+  of an error.
 
 ## [1.104.1] - 2026-12-22
 

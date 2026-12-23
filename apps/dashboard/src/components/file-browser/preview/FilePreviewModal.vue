@@ -41,7 +41,7 @@ function tryClose() {
       <div class="flex items-center gap-2.5 min-w-0">
         <span class="text-sm font-medium text-base-content truncate" :title="entry.name">{{ entry.name }}</span>
         <Badge variant="secondary" v-if="ext" class="shrink-0">{{ ext }}</Badge>
-        <span v-if="dirty" class="status-text text-warning shrink-0">[UNSAVED]</span>
+        <span v-if="dirty" class="status-text text-warning shrink-0">{{ t('texts.unsaved') }}</span>
       </div>
       <Button
         as="a"

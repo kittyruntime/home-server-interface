@@ -80,7 +80,7 @@ async function resume(mp: string) {
             {{ t('uip.storage.VolumeHealthPanel.filesWereWrittenToThe', { p0: v.mountPoint }) }} <span class="font-mono">chattr -i {{ v.mountPoint }}</span>.
           </p>
           <Button size="sm" :disabled="resuming === v.mountPoint" @click="resume(v.mountPoint)">
-            {{ resuming === v.mountPoint ? 'Resuming…' : 'Resume' }}
+            {{ resuming === v.mountPoint ? t('texts.resuming') : t('texts.resume') }}
           </Button>
         </div>
       </li>

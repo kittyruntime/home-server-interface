@@ -37,7 +37,7 @@ async function fetchStatus() {
     loadError.value = ''
   } catch (e) {
     // A failed background refresh keeps the last status on screen.
-    if (!status.value) loadError.value = e instanceof Error && e.message ? e.message : 'Failed to load the backups'
+    if (!status.value) loadError.value = e instanceof Error && e.message ? e.message : t('texts.failedToLoadTheBackups')
   } finally {
     loading.value = false
   }
@@ -56,7 +56,7 @@ async function dismissSkipped() {
     await trpc.backup.dismissMigration.mutate()
     await load()
   } catch (e) {
-    dismissError.value = e instanceof Error && e.message ? e.message : 'Failed to dismiss'
+    dismissError.value = e instanceof Error && e.message ? e.message : t('texts.failedToDismiss')
   } finally {
     dismissing.value = false
   }
@@ -97,7 +97,7 @@ onUnmounted(() => polling.stop())
       <Card v-if="status.migrationSkipped?.length" role="alert" class="block gap-0 py-0 overflow-hidden mb-4 p-4 space-y-2">
         <p class="status-text text-warning"><span class="status-tag">[WARN]</span> {{ t('ui.settings.DataBackupSection.theseFormerBackupPlansCould') }}</p>
         <ul class="text-xs text-base-content/80 space-y-1">
-          <li v-for="s in status.migrationSkipped ?? []" :key="s.name" class="break-words"><span class="font-medium text-base-content">{{ s.name || 'Unnamed plan' }}</span>: {{ s.error }}</li>
+          <li v-for="s in status.migrationSkipped ?? []" :key="s.name" class="break-words"><span class="font-medium text-base-content">{{ s.name || t('texts.unnamedPlan') }}</span>: {{ s.error }}</li>
         </ul>
         <p v-if="dismissError" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ dismissError }}</p>
         <Button variant="ghost" size="xs" :disabled="dismissing" @click="dismissSkipped">{{ t('ui.settings.DataBackupSection.dismiss') }}</Button>

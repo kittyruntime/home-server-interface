@@ -15,6 +15,7 @@ import LoadingSpinner from './ui/LoadingSpinner.vue'
 import ActivityTaskList from './activity/ActivityTaskList.vue'
 import { useActivity } from '../lib/activity'
 import { dateFormat } from '../lib/intl-cache'
+import { alertText } from '../lib/alert-text'
 
 // Body of the Activity popover (DashboardLayout), mounted each time it opens:
 // what runs in the background first (on the NAS and in this browser), then the
@@ -168,7 +169,7 @@ function openSettings() {
                     </span>
                     <span class="shrink-0 text-xs tabular-nums text-base-content/70">{{ formatTime(n.createdAt) }}</span>
                   </span>
-                  <span class="mt-0.5 line-clamp-2 block text-xs text-base-content/70">{{ n.message }}</span>
+                  <span class="mt-0.5 line-clamp-2 block text-xs text-base-content/70">{{ alertText(n.message) }}</span>
                 </span>
                 <span v-if="!n.readAt" class="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
               </button>

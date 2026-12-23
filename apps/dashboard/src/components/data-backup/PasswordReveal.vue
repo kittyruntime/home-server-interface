@@ -35,7 +35,7 @@ async function reveal() {
     shown.value = (await trpc.backup.password.mutate({ repository: props.repository.id, currentPassword: accountPassword.value })).password
     accountPassword.value = ''
   } catch (e) {
-    error.value = e instanceof Error && e.message ? e.message : 'Failed to read the password'
+    error.value = e instanceof Error && e.message ? e.message : t('texts.failedToReadThePassword')
   } finally {
     busy.value = false
   }
@@ -81,7 +81,7 @@ function download() {
       <template v-else>
         <Input :model-value="shown" readonly class="w-full font-mono text-sm" :aria-label="t('ui.backups.PasswordReveal.repositoryPassword')" @focus="($event.target as HTMLInputElement).select()" />
         <div class="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" type="button" @click="copy">{{ copied ? 'Copied' : 'Copy' }}</Button>
+          <Button variant="outline" size="sm" type="button" @click="copy">{{ copied ? t('texts.copied') : t('texts.copy') }}</Button>
           <Button variant="outline" size="sm" type="button" @click="download">{{ t('ui.backups.PasswordReveal.download') }}</Button>
         </div>
         <label v-if="mode === 'new'" class="flex items-start gap-2 text-sm text-base-content">

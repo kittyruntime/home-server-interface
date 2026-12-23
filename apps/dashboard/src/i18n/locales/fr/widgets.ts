@@ -260,7 +260,7 @@ export default {
     alertSeverity: 'Niveau',
     severity: { warning: 'Avertissement', critical: 'Critique' },
     alertMessage: "Message ({'{'}value{'}'} est remplacé)",
-    alertHint: 'L\'alerte apparaît dans le Monitor, notifie selon vos règles de notification, et disparaît quand la condition cesse.',
+    alertHint: 'L\'alerte apparaît dans Supervision, notifie selon vos règles de notification, et disparaît quand la condition cesse.',
     test: 'Tester',
     testing: 'Test…',
     save: 'Enregistrer la source',

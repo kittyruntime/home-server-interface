@@ -261,7 +261,7 @@ const shown = computed(() => props.only ? lvmVGs.value.filter(x => x.name === pr
                   <span class="text-2xs px-1.5 py-0.5 rounded-sm bg-secondary/10 text-secondary shrink-0">{{ vg.pvCount }} PV · {{ vg.lvCount }} LV</span>
                   <span v-if="isSystemVg(vg.name)" class="inline-flex items-center gap-1 text-2xs px-1.5 py-0.5 rounded-sm bg-warning/10 text-warning border border-warning/20">
                     <CircleAlertIcon class="w-2.5 h-2.5" aria-hidden="true" />
-                    SYSTEM
+                    {{ t('texts.system3') }}
                   </span>
                 </div>
                 <!-- Capacity bar -->

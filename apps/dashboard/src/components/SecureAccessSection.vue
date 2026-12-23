@@ -122,8 +122,8 @@ function submitProxy() {
 function setStandardPorts(enabled: boolean) {
   return run(async () => {
     await applyPlanned('tls.standardPorts', { enabled }, {
-      title: enabled ? 'Also serve on ports 443 and 80' : 'Stop serving on ports 443 and 80',
-      actionLabel: enabled ? 'Turn on' : 'Turn off',
+      title: enabled ? t('texts.alsoServeOnPorts443And80') : t('texts.stopServingOnPorts443And80'),
+      actionLabel: enabled ? t('texts.turnOn') : t('texts.turnOff'),
     })
     await afterPlan({ https: true, port: status.value!.port, standardPorts: enabled })
   })
@@ -164,7 +164,7 @@ function setStandardPorts(enabled: boolean) {
             </div>
             <div class="flex justify-between gap-4">
               <span class="text-xs text-base-content/70">{{ $t('ui.settings.SecureAccessSection.certificate') }}</span>
-              <span class="text-base-content tabular-nums">expires {{ ymd(status.certificate.notAfter) }}</span>
+              <span class="text-base-content tabular-nums">{{ $t('texts.expiresOn', { date: ymd(status.certificate.notAfter) }) }}</span>
             </div>
           </template>
           <div v-if="status.authorityFingerprint">

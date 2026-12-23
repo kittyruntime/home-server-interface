@@ -285,7 +285,7 @@ async function save() {
     }
     const reply = await applyPlanned('app.save', { name, create, start, data: payload }, {
       domain: 'apps',
-      title: create ? `Create ${name}` : `Save ${name}`,
+      title: create ? t('texts.create', { p0: name }) : t('texts.save2', { p0: name }),
       actionLabel: create ? t('ui.apps.AppFormModal.create') : t('uis.apps.AppFormModal.save'),
     })
     if (create) {
@@ -405,7 +405,7 @@ function rawSaved(raw: string) {
       :task-status="deployment.taskStatus"
       :action="deployment.action"
       :error="deployment.error"
-      :can-view-job-logs="Boolean(viewableJobId(new JobError(deployment.error || 'Deployment task', deployment.jobId)))"
+      :can-view-job-logs="Boolean(viewableJobId(new JobError(deployment.error || t('texts.deploymentTask'), deployment.jobId)))"
       :can-retry="!loading && !observing"
       @retry="retryStart"
       @edit="editConfiguration"
@@ -528,7 +528,7 @@ function rawSaved(raw: string) {
               class="gap-1 rounded-sm text-xs bg-primary/10 text-primary border border-base-300 font-mono"
             >
               {{ n }}
-              <Button variant="ghost" size="icon-xs" :aria-label="`Remove network ${n}`" class="-mr-1 size-4 rounded-sm text-current opacity-70 hover:bg-transparent hover:text-current hover:opacity-100" @click="form.networkNames = form.networkNames.filter(x => x !== n)"><XIcon class="size-3" aria-hidden="true" /></Button>
+              <Button variant="ghost" size="icon-xs" :aria-label="t('texts.removeNetwork', { p0: n })" class="-mr-1 size-4 rounded-sm text-current opacity-70 hover:bg-transparent hover:text-current hover:opacity-100" @click="form.networkNames = form.networkNames.filter(x => x !== n)"><XIcon class="size-3" aria-hidden="true" /></Button>
             </Badge>
             <span v-if="form.networkNames.length === 0" class="text-xs text-base-content/70">{{ t('ui.apps.AppFormModal.noNetworksAttached') }}</span>
           </div>

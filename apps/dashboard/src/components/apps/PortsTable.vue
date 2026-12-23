@@ -46,7 +46,7 @@ async function runChecks() {
       const r = await trpc.container.app.checkPort.query({
         port: p.hostPort, protocol: p.protocol, excludeName: props.appName,
       })
-      if (r.inUse) next[i] = `Port ${p.hostPort} is already used by ${r.by}.`
+      if (r.inUse) next[i] = t('texts.portIsAlreadyUsedBy', { p0: p.hostPort, p1: r.by })
     } catch { /* best-effort, ignore */ }
   }))
   warnings.value = next
@@ -63,20 +63,20 @@ async function runChecks() {
   >
     <template #row="{ item, update }">
       <Input
-        type="number" aria-label="Host port" :placeholder="t('ui.apps.PortsTable.host')" min="1" max="65535"
+        type="number" :aria-label="t('texts.hostPort')" :placeholder="t('ui.apps.PortsTable.host')" min="1" max="65535"
         :model-value="item.hostPort"
         @input="update({ hostPort: +($event.target as HTMLInputElement).value })"
         class="w-20 sm:w-24 px-2 py-1.5 text-sm"
       />
       <span class="text-base-content/70 text-sm">:</span>
       <Input
-        type="number" aria-label="Container port" :placeholder="t('ui.apps.PortsTable.container')" min="1" max="65535"
+        type="number" :aria-label="t('texts.containerPort')" :placeholder="t('ui.apps.PortsTable.container')" min="1" max="65535"
         :model-value="item.containerPort"
         @input="update({ containerPort: +($event.target as HTMLInputElement).value })"
         class="w-20 sm:w-24 px-2 py-1.5 text-sm"
       />
       <NativeSelect wrapper-class="w-auto"
-        :model-value="item.protocol" aria-label="Protocol"
+        :model-value="item.protocol" :aria-label="t('texts.protocol')"
         @change="update({ protocol: ($event.target as HTMLSelectElement).value as 'tcp' | 'udp' })"
         class="px-2 py-1.5 text-sm"
       >
@@ -93,7 +93,7 @@ async function runChecks() {
       <div class="flex items-center gap-2 flex-wrap pl-1">
         <span class="text-2xs uppercase tracking-caps text-base-content/70 w-14 shrink-0">{{ t('ui.apps.PortsTable.access') }}</span>
         <Input
-          type="text" aria-label="Public domain" :placeholder="t('ui.apps.PortsTable.domainOptionalEGApp')"
+          type="text" :aria-label="t('texts.publicDomain')" :placeholder="t('ui.apps.PortsTable.domainOptionalEGApp')"
           :model-value="item.domain ?? ''"
           @input="update({ domain: ($event.target as HTMLInputElement).value || undefined })"
           class="flex-1 min-w-[12rem] px-2 py-1 text-xs"
@@ -103,7 +103,7 @@ async function runChecks() {
           HTTPS
         </label>
         <Input
-          type="number" aria-label="Public port" placeholder="443" min="1" max="65535"
+          type="number" :aria-label="t('texts.publicPort')" placeholder="443" min="1" max="65535"
           :model-value="item.publicPort ?? ''"
           @input="update({ publicPort: ($event.target as HTMLInputElement).value ? +($event.target as HTMLInputElement).value : undefined })"
           class="w-20 px-2 py-1 text-xs"

@@ -1,4 +1,5 @@
 // Pure helpers of the Create volume wizard (#40). No Vue or tRPC imports.
+import { tr } from '../../lib/tr.ts'
 
 export type Level = 'none' | 'raid1' | 'raid5' | 'raid6' | 'raid10'
 
@@ -12,8 +13,8 @@ export function possibleLevels(n: number): Level[] {
 
 /** What more disks would allow, for the levels `n` disks cannot do yet. */
 export function levelsHint(n: number): string {
-  if (n < 3) return 'RAID 5 needs 3 disks, RAID 6 and RAID 10 need 4.'
-  if (n < 4) return 'RAID 6 and RAID 10 need 4 disks.'
+  if (n < 3) return tr('texts.levelsNeed3', 'RAID 5 needs 3 disks, RAID 6 and RAID 10 need 4.')
+  if (n < 4) return tr('texts.levelsNeed4', 'RAID 6 and RAID 10 need 4 disks.')
   return ''
 }
 

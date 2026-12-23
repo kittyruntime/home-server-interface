@@ -42,7 +42,7 @@ const { confirm } = useConfirm()
 function selectRestoreFile(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0] ?? null
   restoreFile.value = file
-  restoreError.value = file && file.size > 256 * 1024 * 1024 ? 'Backup files are limited to 256 MiB.' : null
+  restoreError.value = file && file.size > 256 * 1024 * 1024 ? t('texts.backupFilesAreLimitedTo256Mib') : null
 }
 
 function encodePassword(value: string) {
@@ -154,7 +154,7 @@ function pollRestoreRestart() {
       <p class="text-sm font-medium text-base-content">{{ t('ui.backups.RestoreForm.theConfigurationWasRestoredLeft') }}</p>
       <ul class="space-y-1.5">
         <li v-for="f in FOLLOW_UPS" :key="f.href" class="flex flex-wrap items-center justify-between gap-2 text-xs text-base-content/80">
-          <span>{{ f.text }}</span><Button as="a" variant="outline" size="xs" :href="f.href" class="shrink-0">{{ f.label }}</Button>
+          <span>{{ t(f.text) }}</span><Button as="a" variant="outline" size="xs" :href="f.href" class="shrink-0">{{ t(f.label) }}</Button>
         </li>
       </ul>
       <div class="flex justify-end"><Button variant="ghost" size="xs" type="button" @click="dismissFollowUps">{{ t('ui.backups.RestoreForm.done') }}</Button></div>
@@ -173,7 +173,7 @@ function pollRestoreRestart() {
       </label>
       <div v-if="restoreStep" class="flex items-center gap-2 text-xs text-primary">
         <LoadingSpinner />
-        <span>{{ restoreStep === 'checking' ? 'Checking the backup…' : restoreStep === 'uploading' ? 'Restoring…' : restoreStep === 'restarting' ? 'Restarting HSI…' : 'Waiting for HSI to come back online…' }}</span>
+        <span>{{ restoreStep === 'checking' ? t('texts.checkingTheBackup') : restoreStep === 'uploading' ? t('texts.restoring') : restoreStep === 'restarting' ? t('texts.restartingHsi') : t('texts.waitingForHsiToComeBackOnline') }}</span>
       </div>
       <div v-if="preview" class="space-y-2 rounded-lg border border-base-300 p-3 text-xs">
         <p class="font-medium text-base-content">{{ backupLine(preview.backup, preview.format) }}</p>
@@ -187,7 +187,7 @@ function pollRestoreRestart() {
       <p v-if="restoreError" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ restoreError }}</p>
       <div class="flex justify-end">
         <Button variant="outline" size="sm" v-if="!preview" :disabled="!restoreFile || restorePassword.length < 16 || restoring">
-          <BusyLabel :busy="restoring" busy-label="Checking">{{ t('ui.backups.RestoreForm.checkTheBackup') }}</BusyLabel>
+          <BusyLabel :busy="restoring" :busy-label="t('texts.checking2')">{{ t('ui.backups.RestoreForm.checkTheBackup') }}</BusyLabel>
         </Button>
         <template v-else>
           <Button variant="ghost" size="sm" type="button" :disabled="restoring" @click="resetPreview">{{ t('ui.backups.RestoreForm.cancel') }}</Button>

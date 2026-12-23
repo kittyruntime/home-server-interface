@@ -55,20 +55,20 @@ const ext = computed(() => {
 })
 
 const KIND: Record<string, string> = {
-  jpg: 'JPEG Image', jpeg: 'JPEG Image', png: 'PNG Image', gif: 'GIF Image',
-  webp: 'WebP Image', bmp: 'Bitmap Image', svg: 'SVG Image', ico: 'Icon',
-  avif: 'AVIF Image', mp4: 'MPEG-4 Video', webm: 'WebM Video', mov: 'QuickTime Video',
-  mkv: 'MKV Video', avi: 'AVI Video', mp3: 'MP3 Audio', flac: 'FLAC Audio',
-  wav: 'WAV Audio', ogg: 'OGG Audio', aac: 'AAC Audio', m4a: 'M4A Audio',
-  pdf: 'PDF Document', txt: 'Plain Text File', md: 'Markdown File', json: 'JSON File',
-  yaml: 'YAML File', yml: 'YAML File', xml: 'XML File', csv: 'CSV File',
-  ts: 'TypeScript File', js: 'JavaScript File', vue: 'Vue Component',
-  py: 'Python File', go: 'Go File', sh: 'Shell Script', dockerfile: 'Dockerfile',
-  zip: 'ZIP Archive', tar: 'TAR Archive', gz: 'GZip Archive',
+  jpg: t('texts.jpegImage'), jpeg: t('texts.jpegImage'), png: t('texts.pngImage'), gif: t('texts.gifImage'),
+  webp: t('texts.webpImage'), bmp: t('texts.bitmapImage'), svg: t('texts.svgImage'), ico: t('texts.icon'),
+  avif: t('texts.avifImage'), mp4: t('texts.mpeg4Video'), webm: t('texts.webmVideo'), mov: t('texts.quicktimeVideo'),
+  mkv: t('texts.mkvVideo'), avi: t('texts.aviVideo'), mp3: t('texts.mp3Audio'), flac: t('texts.flacAudio'),
+  wav: t('texts.wavAudio'), ogg: t('texts.oggAudio'), aac: t('texts.aacAudio'), m4a: t('texts.m4aAudio'),
+  pdf: t('texts.pdfDocument'), txt: t('texts.plainTextFile'), md: t('texts.markdownFile'), json: t('texts.jsonFile'),
+  yaml: t('texts.yamlFile'), yml: t('texts.yamlFile'), xml: t('texts.xmlFile'), csv: t('texts.csvFile'),
+  ts: t('texts.typescriptFile'), js: t('texts.javascriptFile'), vue: t('texts.vueComponent'),
+  py: t('texts.pythonFile'), go: t('texts.goFile'), sh: t('texts.shellScript'), dockerfile: 'Dockerfile',
+  zip: t('texts.zipArchive'), tar: t('texts.tarArchive'), gz: t('texts.gzipArchive'),
 }
 
 const kindLabel = computed(() => {
-  if (stat.value?.type === 'dir') return isPlace.value ? 'Place' : 'Folder'
+  if (stat.value?.type === 'dir') return isPlace.value ? t('texts.place') : t('texts.folder')
   if (!ext.value) return t('uis.files.FilePropertiesModal.file2')
   return KIND[ext.value] ?? t('uis.files.FilePropertiesModal.file', { p0: ext.value.toUpperCase() })
 })
@@ -152,9 +152,9 @@ onMounted(async () => {
       <PropSection v-if="isPlace && diskInfo" id="storage" :title="t('ui.files.FilePropertiesModal.storage')">
         <progress :class="['progress w-full', diskUsedPct > 90 ? 'progress-error' : 'progress-primary']" :value="Math.min(diskUsedPct, 100)" max="100" :aria-label="t('ui.files.FilePropertiesModal.storage')" />
         <div class="flex justify-between text-xs text-base-content/70">
-          <span><span class="text-base-content font-medium">{{ fmtBytes(diskUsed) }}</span> used</span>
-          <span><span class="text-base-content font-medium">{{ fmtBytes(diskInfo.free) }}</span> free</span>
-          <span>{{ fmtBytes(diskInfo.total) }} total</span>
+          <span><span class="text-base-content font-medium">{{ fmtBytes(diskUsed) }}</span> {{ t('texts.used') }}</span>
+          <span><span class="text-base-content font-medium">{{ fmtBytes(diskInfo.free) }}</span> {{ t('texts.free') }}</span>
+          <span>{{ fmtBytes(diskInfo.total) }} {{ t('texts.total') }}</span>
         </div>
         <dl v-if="diskInfo.fsType || diskInfo.mountPoint" class="space-y-1.5 pt-1 text-sm">
           <div class="flex justify-between gap-4">

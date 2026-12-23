@@ -30,7 +30,7 @@ async function load() {
   try {
     runs.value = await trpc.backup.runs.query({ kind: props.kind, id: props.id, limit: 50 })
   } catch (e) {
-    error.value = e instanceof Error && e.message ? e.message : 'Failed to load the history'
+    error.value = e instanceof Error && e.message ? e.message : t('texts.failedToLoadTheHistory')
   } finally {
     loading.value = false
   }
@@ -38,7 +38,7 @@ async function load() {
 
 onMounted(load)
 
-const STATUS: Record<string, string> = { success: 'Succeeded', failed: 'Failed', running: 'Running' }
+const STATUS: Record<string, string> = { success: t('texts.succeeded'), failed: t('texts.failed'), running: t('texts.running') }
 </script>
 
 <template>
@@ -69,8 +69,8 @@ const STATUS: Record<string, string> = { success: 'Succeeded', failed: 'Failed',
                 <TableCell class="px-3 py-2 text-xs text-base-content/80 tabular-nums whitespace-nowrap">{{ durationLabel(r.start, r.end) || '-' }}</TableCell>
                 <TableCell class="px-3 py-2 text-xs whitespace-nowrap">
                   <span :class="TONE_CLASS[runLabel(r).tone]">{{ STATUS[r.status] ?? r.status }}</span>
-                  <Tip v-if="r.consistent === true" text="The apps were stopped during the run"><Badge variant="secondary" class="ml-2">{{ t('ui.backups.RunHistory.consistent') }}</Badge></Tip>
-                  <Tip v-else-if="r.consistent === false" text="An app could not be stopped during the run"><Badge variant="outline" class="bg-warning/10 text-warning ml-2">{{ t('ui.backups.RunHistory.notConsistent') }}</Badge></Tip>
+                  <Tip v-if="r.consistent === true" :text="t('texts.theAppsWereStoppedDuringTheRun')"><Badge variant="secondary" class="ml-2">{{ t('ui.backups.RunHistory.consistent') }}</Badge></Tip>
+                  <Tip v-else-if="r.consistent === false" :text="t('texts.anAppCouldNotBeStoppedDuring')"><Badge variant="outline" class="bg-warning/10 text-warning ml-2">{{ t('ui.backups.RunHistory.notConsistent') }}</Badge></Tip>
                 </TableCell>
                 <TableCell v-if="kind === 'runs'" class="px-3 py-2 text-right text-xs text-base-content/80 tabular-nums whitespace-nowrap">{{ r.added !== undefined ? bytesLabel(r.added) : '-' }}</TableCell>
                 <TableCell v-if="kind === 'runs'" class="px-3 py-2 font-mono text-2xs text-base-content/70">{{ r.snapshotId ? r.snapshotId.slice(0, 8) : '-' }}</TableCell>

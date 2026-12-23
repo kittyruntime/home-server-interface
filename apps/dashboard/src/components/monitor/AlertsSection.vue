@@ -8,6 +8,7 @@ import { ref, computed, onMounted } from 'vue'
 import { trpc } from '../../lib/trpc'
 import { useDesktop } from '../../lib/desktop'
 import { useConfirm } from '../../lib/confirm'
+import { alertText } from '../../lib/alert-text'
 import { useAlerts } from '../../composables/useAlerts'
 import LoadingState from '../ui/LoadingState.vue'
 import ErrorState from '../ui/ErrorState.vue'
@@ -118,7 +119,7 @@ onMounted(load)
             <NativeSelectOption v-for="p in sourcePrefixes" :key="p" :value="p">{{ p.replace(/\.$/, '') }}</NativeSelectOption>
           </NativeSelect>
           <Button variant="ghost" size="xs" v-if="alerts.length" type="button" :disabled="clearing" @click="clearAll">
-            {{ clearing ? 'Clearing…' : 'Clear all' }}
+            {{ clearing ? t('texts.clearing') : t('texts.clearAll') }}
           </Button>
         </div>
       </div>
@@ -134,7 +135,7 @@ onMounted(load)
           />
           <div class="min-w-0 flex-1">
             <div class="text-sm text-base-content font-mono truncate">{{ a.target }}</div>
-            <div class="text-xs text-base-content/70 mt-0.5">{{ a.message }}</div>
+            <div class="text-xs text-base-content/70 mt-0.5">{{ alertText(a.message) }}</div>
           </div>
           <span class="text-2xs uppercase tracking-caps text-base-content/70 shrink-0 mt-0.5">{{ a.source.split('.')[0] }}</span>
           <div class="text-2xs text-base-content/70 shrink-0 tabular-nums">{{ formatDateTime(a.lastSeenAt) }}</div>

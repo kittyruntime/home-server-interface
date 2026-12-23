@@ -198,12 +198,14 @@ function keepJobPending(notifId: string, title: string, jobId: string, message: 
   toast.info(message)
 }
 
+const ACTIONS = ['start', 'stop', 'restart', 'delete', 'apply']
+const knownAction = (a: string) => (ACTIONS.includes(a) ? a : 'other')
 function notificationForJob(job: PendingAppJob): string {
   const existing = notificationByJob.get(job.jobId)
   if (existing) return existing
   const id = pushNotif({
     type: 'progress',
-    title: `${job.action} ${job.name}…`,
+    title: t(`appAction.doing.${knownAction(job.action)}`, { name: job.name }),
     progress: -1,
     jobId: job.jobId,
   })
@@ -247,7 +249,7 @@ async function observePendingJob(job: PendingAppJob) {
   const notifId = notificationForJob(job)
   const result = await pollJobResult(job.jobId, 10 * 60_000, observation => observeAction(notifId, observation))
   if (result.status === 'timeout' || result.failureSource === 'observer') {
-    keepJobPending(notifId, `${job.action} ${job.name} is still running`, job.jobId, jobPendingMessage(result))
+    keepJobPending(notifId, t('appAction.still', { name: job.name }), job.jobId, jobPendingMessage(result))
     await silentRefresh()
     return
   }
@@ -267,10 +269,10 @@ async function runAction(id: string, action: 'start' | 'stop' | 'restart' | 'del
   const name = app?.name ?? id
   if (knownAppJobs.has(name)) return
   actionLoading.value[id] = action
-  const actionLabel = { start: 'Starting', stop: 'Stopping', restart: 'Restarting', delete: 'Deleting' }[action]
+  const title = (step: 'doing' | 'failed') => t(`appAction.${step}.${action}`, { name: app?.name ?? name })
   const planned = action === 'start' || action === 'delete'
   let notifId = !planned
-    ? pushNotif({ type: 'progress', title: `${actionLabel} ${name}…`, progress: -1 })
+    ? pushNotif({ type: 'progress', title: title('doing'), progress: -1 })
     : null
   try {
     if (action === 'delete') {
@@ -286,7 +288,7 @@ async function runAction(id: string, action: 'start' | 'stop' | 'restart' | 'del
     const jobId = action === 'start'
       ? await applyPlannedJob('app.start', { name: app?.name ?? id }, { title: t('uis.apps.AppList.start', { p0: app?.name ?? id }), actionLabel: t('uis.apps.AppList.start2') })
       : (await trpc.container.app[action].mutate({ name: app?.name ?? id })).jobId
-    notifId ??= pushNotif({ type: 'progress', title: `${actionLabel} ${name}…`, progress: -1 })
+    notifId ??= pushNotif({ type: 'progress', title: title('doing'), progress: -1 })
     if (app) app.status = 'transitioning'
     const job = { name, jobId, action }
     registerAppJob(job)
@@ -295,7 +297,7 @@ async function runAction(id: string, action: 'start' | 'stop' | 'restart' | 'del
   } catch (e: any) {
     if (planned && e?.message === '') return // cancelled in the plan dialog
     await silentRefresh()
-    if (notifId) updateNotif(notifId, { type: 'error', title: `${actionLabel} ${app?.name ?? ''} failed`, detail: e?.message, progress: undefined, jobId: viewableJobId(e) })
+    if (notifId) updateNotif(notifId, { type: 'error', title: title('failed'), detail: e?.message, progress: undefined, jobId: viewableJobId(e) })
     toast.error(e.message ?? t('uis.apps.AppList.failed', { p0: action }), viewLogsAction(e))
   } finally {
     delete actionLoading.value[id]
@@ -403,7 +405,7 @@ async function savePin() {
   const app = pinDialog.value
   if (!app) return
   const url = pinDialogUrl.value.trim()
-  if (!url) { pinDialogErr.value = 'Enter a URL'; return }
+  if (!url) { pinDialogErr.value = t('texts.enterAUrl'); return }
   pinDialogBusy.value = true
   pinDialogErr.value  = ''
   try {
@@ -533,8 +535,8 @@ async function unpin(app: App) {
                     :disabled="appHasPendingJob(app.name)"
                     :aria-label="`${t('ui.apps.AppList.edit')} ${app.name}`"
                     @click="openEdit(app)">{{ catalogOf(app)?.name ?? app.name }}</button>
-                  <Tip v-if="holdForApp(app.name)" :text="`Stopped by HSI: ${holdLabel(holdForApp(app.name)!)}`"><span class="badge badge-sm badge-soft badge-error whitespace-nowrap">{{ t('ui.apps.AppList.blocked') }}</span></Tip>
-                  <span v-if="app.catalogUpdate" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left" :title="`${updateText(app.catalogUpdate)}. Update it from the App Store.`">{{ t('ui.apps.AppList.update') }}</span>
+                  <Tip v-if="holdForApp(app.name)" :text="t('texts.stoppedByHsi', { p0: holdLabel(holdForApp(app.name)!) })"><span class="badge badge-sm badge-soft badge-error whitespace-nowrap">{{ t('ui.apps.AppList.blocked') }}</span></Tip>
+                  <span v-if="app.catalogUpdate" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left" :title="t('texts.updateItFromTheAppStore', { p0: updateText(app.catalogUpdate) })">{{ t('ui.apps.AppList.update') }}</span>
                   <span v-if="app.pendingApply" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left">{{ t('ui.apps.AppList.changesPending') }}</span>
                   <span v-else-if="app.drifted" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left">{{ t('ui.apps.AppList.modifiedOutsideHsi') }}</span>
                 </div>
@@ -656,7 +658,7 @@ async function unpin(app: App) {
       <Button size="sm"
         @click="savePin"
         :disabled="pinDialogBusy || !pinDialogUrl.trim()"
-      >{{ pinDialogBusy ? 'Saving…' : 'Pin' }}</Button>
+      >{{ pinDialogBusy ? t('texts.saving') : t('texts.pin') }}</Button>
     </template>
   </Modal>
 </template>

@@ -40,7 +40,7 @@ const ALL_TASKS: Array<{ id: TaskId; title: string; desc: string }> = [
 // The scrub only on a server with ZFS.
 const TASKS = computed(() => ALL_TASKS.filter(x => x.id !== 'zfsScrub' || !!zfs.value?.available))
 const TERM: Record<TaskId, 'smart' | 'raidCheck' | 'scrub' | 'trim'> = { smartShort: 'smart', smartLong: 'smart', raidCheck: 'raidCheck', zfsScrub: 'scrub', trim: 'trim' }
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const WEEKDAYS = [t('texts.sunday'), t('texts.monday'), t('texts.tuesday'), t('texts.wednesday'), t('texts.thursday'), t('texts.friday'), t('texts.saturday')]
 
 const data = ref<Data | null>(null)
 const draft = ref<Record<TaskId, Schedule> | null>(null)
@@ -190,7 +190,7 @@ const inProgress = computed(() => poolRows({
               <NativeSelectOption value="monthly">{{ $t('ui.storage.MaintenanceSection.everyMonth') }}</NativeSelectOption>
             </NativeSelect>
             <template v-if="draft[t.id].every === 'weekly'">
-              <span class="text-base-content/70">on</span>
+              <span class="text-base-content/70">{{ $t('texts.on') }}</span>
               <NativeSelect wrapper-class="!w-auto" v-model.number="draft[t.id].weekday" class="!py-1 text-xs">
                 <NativeSelectOption v-for="(d, i) in WEEKDAYS" :key="d" :value="i">{{ d }}</NativeSelectOption>
               </NativeSelect>
@@ -202,7 +202,7 @@ const inProgress = computed(() => poolRows({
               </NativeSelect>
             </template>
             <template v-if="draft[t.id].every !== 'off'">
-              <span class="text-base-content/70">at</span>
+              <span class="text-base-content/70">{{ $t('texts.at') }}</span>
               <NativeSelect wrapper-class="!w-auto" v-model.number="draft[t.id].hour" class="!py-1 text-xs">
                 <NativeSelectOption v-for="h in 24" :key="h" :value="h - 1">{{ String(h - 1).padStart(2, '0') }}:00</NativeSelectOption>
               </NativeSelect>
@@ -214,13 +214,13 @@ const inProgress = computed(() => poolRows({
             <div>{{ $t('ui.storage.MaintenanceSection.nextRun') }} <span class="text-base-content/80">{{ fmtWhen(data.tasks[t.id].nextRun) }}</span></div>
           </div>
           <p v-if="data.tasks[t.id].postponed" class="mt-2 status-text text-warning">
-            <span class="status-tag">[WARN]</span> {{ $t('uip.storage.MaintenanceSection.notRunAt', { p0: fmtWhen(data.tasks[t.id].postponed!.at), p1: data.tasks[t.id].postponed!.reason, p2: data.tasks[t.id].schedule.every === 'off' ? 'Run it again once that is over.' : 'HSI tries again every hour.' }) }}
+            <span class="status-tag">[WARN]</span> {{ $t('uip.storage.MaintenanceSection.notRunAt', { p0: fmtWhen(data.tasks[t.id].postponed!.at), p1: data.tasks[t.id].postponed!.reason, p2: data.tasks[t.id].schedule.every === 'off' ? $t('texts.runItAgainOnceThatIsOver') : $t('texts.hsiTriesAgainEveryHour') }) }}
           </p>
 
           <div v-if="data.tasks[t.id].results?.length" class="mt-2 rounded-lg border border-base-300 divide-y divide-base-300">
             <div v-for="(r, i) in data.tasks[t.id].results!" :key="i" class="flex items-start gap-2 px-3 py-1.5 text-2xs">
               <span class="shrink-0 rounded-sm px-1.5 py-0.5 font-semibold uppercase" :class="statusClass[r.status]">{{ r.status }}</span>
-              <span :class="['shrink-0 text-base-content', r.device && 'font-mono']">{{ r.device ? (t.id === 'zfsScrub' || t.id === 'trim' ? r.device : '/dev/' + r.device) : 'all' }}</span>
+              <span :class="['shrink-0 text-base-content', r.device && 'font-mono']">{{ r.device ? (t.id === 'zfsScrub' || t.id === 'trim' ? r.device : '/dev/' + r.device) : $t('texts.all') }}</span>
               <span v-if="r.serial" class="shrink-0 text-base-content/70">{{ r.serial }}</span>
               <span class="min-w-0 break-words text-base-content/70">{{ r.message }}</span>
             </div>

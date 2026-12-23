@@ -19,13 +19,13 @@ const error   = ref('')
 const open    = ref<Set<string>>(new Set())
 
 const OP_LABELS: Record<string, string> = {
-  'format': 'Format', 'mount': 'Mount', 'umount': 'Unmount',
-  'part.init': 'New partition table', 'part.create': 'Create partition', 'part.delete': 'Delete partition',
-  'pv.create': 'Create physical volume', 'vg.create': 'Create volume group', 'lv.create': 'Create logical volume',
-  'lv.remove': 'Remove logical volume', 'vg.remove': 'Remove volume group',
-  'raid.create': 'Create RAID array', 'raid.stop': 'Stop RAID array', 'raid.fail': 'Mark disk as failed',
-  'raid.remove': 'Remove disk from array', 'raid.add': 'Add disk to array',
-  'import.assemble': 'Import array', 'import.activate': 'Import volume group',
+  'format': t('texts.formatADisk'), 'mount': t('texts.mount'), 'umount': t('texts.unmount'),
+  'part.init': t('texts.newPartitionTable'), 'part.create': t('texts.createPartition'), 'part.delete': t('texts.deletePartition'),
+  'pv.create': t('texts.createPhysicalVolume'), 'vg.create': t('texts.createVolumeGroup'), 'lv.create': t('texts.createLogicalVolume'),
+  'lv.remove': t('texts.removeLogicalVolume'), 'vg.remove': t('texts.removeVolumeGroup'),
+  'raid.create': t('texts.createRaidArray'), 'raid.stop': t('texts.stopRaidArray'), 'raid.fail': t('texts.markDiskAsFailed'),
+  'raid.remove': t('texts.removeDiskFromArray'), 'raid.add': t('texts.addDiskToArray'),
+  'import.assemble': t('texts.importArray'), 'import.activate': t('texts.importVolumeGroup'),
 }
 function label(e: Entry): string {
   if (e.op) return OP_LABELS[e.op] ?? e.op
@@ -39,7 +39,7 @@ async function load() {
   try {
     entries.value = props.targets.length ? await trpc.storage.activity.query({ targets: props.targets.slice(0, 20), arrays: props.arrays }) : []
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Could not read the activity'
+    error.value = e instanceof Error ? e.message : t('texts.couldNotReadTheActivity')
   } finally {
     loading.value = false
   }
@@ -64,10 +64,10 @@ function toggle(id: string) {
         <div class="flex items-center gap-3 text-sm">
           <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="e.success ? 'bg-success' : 'bg-error'" />
           <span class="flex-1 min-w-0 truncate text-base-content">{{ label(e) }}</span>
-          <span class="text-xs text-base-content/70 shrink-0">{{ e.user ?? 'system' }} · {{ when(e.at) }}</span>
+          <span class="text-xs text-base-content/70 shrink-0">{{ e.user ?? t('texts.system2') }} · {{ when(e.at) }}</span>
         </div>
         <Button variant="link" v-if="e.steps?.length" class="h-auto p-0 mt-1 ml-4.5 text-base-content/70 hover:text-base-content" :aria-expanded="open.has(e.id)" @click="toggle(e.id)">
-          {{ open.has(e.id) ? 'Hide steps' : `${e.steps.length} ${e.steps.length === 1 ? 'step' : 'steps'}` }}
+          {{ open.has(e.id) ? t('texts.hideSteps') : t('texts.steps', { n: e.steps.length }, e.steps.length) }}
         </Button>
         <ol v-if="open.has(e.id)" class="mt-1.5 ml-4.5 space-y-1">
           <li v-for="(s, i) in e.steps" :key="i" class="flex items-start gap-2 text-xs">

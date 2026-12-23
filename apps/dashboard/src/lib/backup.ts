@@ -10,6 +10,7 @@ export interface RepoLocation { type: 'local' | 'sftp' | 's3' | 'rest' | 'rclone
 export const DEFAULT_RETENTION: Retention = { keepLast: 0, keepDaily: 7, keepWeekly: 4, keepMonthly: 6 }
 
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+export const weekday = (i: number) => tr(`weekday.d${i}`, WEEKDAYS[i] ?? '')
 const pad = (n: number) => String(n).padStart(2, '0')
 
 export function scheduleLabel(s: Schedule): string {
@@ -18,7 +19,7 @@ export function scheduleLabel(s: Schedule): string {
     case 'manual': return tr('lib.backup.manual', 'Manual')
     case 'hourly': return tr('lib.backup.everyHourAt', `Every hour at :${pad(s.minute)}`, { p0: pad(s.minute) })
     case 'daily': return tr('lib.backup.everyDayAt', `Every day at ${at}`, { p0: at })
-    case 'weekly': return WEEKDAYS[s.weekday] ? tr('lib.backup.everyAt', `Every ${WEEKDAYS[s.weekday]} at ${at}`, { p0: WEEKDAYS[s.weekday], p1: at }) : tr('lib.backup.everyWeekAt', `Every week at ${at}`, { p0: at })
+    case 'weekly': return WEEKDAYS[s.weekday] ? tr('lib.backup.everyAt', `Every ${WEEKDAYS[s.weekday]} at ${at}`, { p0: weekday(s.weekday), p1: at }) : tr('lib.backup.everyWeekAt', `Every week at ${at}`, { p0: at })
   }
 }
 

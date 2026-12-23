@@ -26,7 +26,7 @@ const tab = ref<ObjectTab>('overview')
 watch(() => props.name, () => { tab.value = 'overview' })
 
 const array = computed(() => raids.value.find(r => r.name === props.name) ?? null)
-const LEVEL: Record<string, string> = { raid0: 'Striped', raid1: 'Mirror', raid4: 'RAID 4', raid5: 'RAID 5', raid6: 'RAID 6', raid10: 'RAID 10' }
+const LEVEL: Record<string, string> = { raid0: t('texts.striped'), raid1: t('texts.mirror'), raid4: 'RAID 4', raid5: 'RAID 5', raid6: 'RAID 6', raid10: 'RAID 10' }
 
 const state = computed(() => {
   const a = array.value
@@ -34,7 +34,7 @@ const state = computed(() => {
   const syncing = a.syncAction && ['recovery', 'resync', 'reshape', 'check'].includes(a.syncAction) && a.resyncPercent != null
   if (a.active < a.total && syncing) return { cls: 'text-warning', dot: 'bg-warning', text: t('uis.storage.ArrayPage.rebuilding', { p0: Math.round(a.resyncPercent!) }) }
   if (a.active < a.total) return { cls: 'text-error', dot: 'bg-error', text: t('uis.storage.ArrayPage.degradedOfMissing', { p0: a.total - a.active, p1: a.total }) }
-  if (syncing) return { cls: 'text-warning', dot: 'bg-warning', text: `${a.syncAction === 'check' ? 'Checking' : 'Resyncing'} ${Math.round(a.resyncPercent!)}%` }
+  if (syncing) return { cls: 'text-warning', dot: 'bg-warning', text: t(a.syncAction === 'check' ? 'texts.checkingPct' : 'texts.resyncingPct', { p0: Math.round(a.resyncPercent!) }) }
   return { cls: 'text-base-content/80', dot: 'bg-success', text: t('uis.storage.ArrayPage.healthy') }
 })
 
@@ -72,7 +72,7 @@ const targets = computed(() => arrayTargets({ name: props.name, mountPoint: find
     :subtitle="array ? `${array.active} of ${array.total} disks` : ''"
     :loading="!loaded && !error"
     :error="error && !array ? error : ''"
-    :gone="loaded && !loading && !array ? { text: 'This array is no longer assembled.', back: 'Back to Arrays' } : undefined"
+    :gone="loaded && !loading && !array ? { text: t('texts.thisArrayIsNoLongerAssembled'), back: t('texts.backToArrays') } : undefined"
     @back="emit('navigate', 'pools')"
   >
     <template v-if="array" #chips>

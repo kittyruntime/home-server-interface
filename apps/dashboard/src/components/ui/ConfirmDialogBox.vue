@@ -48,7 +48,7 @@ function choose(v: boolean) {
     <Transition name="ui-pop" appear @after-leave="finish">
       <div v-if="open && confirmState" class="modal-box flex w-full flex-col gap-4 sm:max-w-sm">
         <div class="flex flex-col gap-2">
-          <h2 :id="titleId" class="text-lg font-semibold">{{ confirmState.title ?? 'Confirm' }}</h2>
+          <h2 :id="titleId" class="text-lg font-semibold">{{ confirmState.title ?? t('texts.confirm') }}</h2>
           <p :id="descId" class="whitespace-pre-line text-sm text-base-content/70">{{ confirmState.message }}</p>
         </div>
         <label v-if="confirmState.optOutLabel" class="flex items-center gap-2 text-sm text-base-content/70">
@@ -57,7 +57,7 @@ function choose(v: boolean) {
         </label>
         <div class="modal-action mt-0 flex-col-reverse sm:flex-row">
           <Button variant="outline" autofocus @click="choose(false)">{{ confirmState.cancelLabel ?? t('ui.shared.ConfirmDialog.cancel') }}</Button>
-          <Button :variant="confirmState.danger ? 'destructive' : 'default'" @click="choose(true)">{{ confirmState.confirmLabel ?? 'Confirm' }}</Button>
+          <Button :variant="confirmState.danger ? 'destructive' : 'default'" @click="choose(true)">{{ confirmState.confirmLabel ?? t('texts.confirm') }}</Button>
         </div>
       </div>
     </Transition>

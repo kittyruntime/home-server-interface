@@ -1,4 +1,5 @@
 import { trpc } from './trpc'
+import { tr } from './tr.ts'
 
 // Push notifications on this device (Web Push): the service worker shows
 // them, the server sends what this user sees in the bell.
@@ -55,7 +56,7 @@ export async function enablePush(): Promise<PushState> {
   if (why) return why
   if (await Notification.requestPermission() !== 'granted') return 'denied'
   const { publicKey } = await trpc.push.key.query()
-  if (!publicKey) throw new Error('Push notifications are unavailable on this server.')
+  if (!publicKey) throw new Error(tr('texts.pushUnavailable', 'Push notifications are unavailable on this server.'))
   const reg = await registration()
   await navigator.serviceWorker.ready
   const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) })

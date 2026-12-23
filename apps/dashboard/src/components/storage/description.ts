@@ -1,12 +1,13 @@
 // Storage descriptions (#37): wording of the drift card and the Reapply
 // request. No Vue imports, so it is tested directly.
+import { tr } from '../../lib/tr.ts'
 
 export type DriftItem = { kind: string; text: string; role?: string }
 
 export function driftTitle(items: DriftItem[]): string {
   if (items.length === 0) return ''
   if (items.length === 1) return items[0]!.text
-  return `${items.length} differences from its description`
+  return tr('texts.differences', `${items.length} differences from its description`, { n: items.length })
 }
 
 /**
@@ -20,7 +21,7 @@ export function reapplyRequest(mountPoint: string, items: DriftItem[]): { input:
   if (!stopped || missing.length === 0) return { input: { mountPoint } }
   return {
     input: { mountPoint, degraded: true },
-    acknowledge: `Start the array without ${missing.join(', ')}: it has no redundancy until a disk is added`,
+    acknowledge: tr('texts.startWithout', `Start the array without ${missing.join(', ')}: it has no redundancy until a disk is added`, { p0: missing.join(', ') }),
   }
 }
 

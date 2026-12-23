@@ -68,7 +68,7 @@ async function load() {
   try {
     snapshots.value = await trpc.backup.snapshots.query({ repository: props.repository.id })
   } catch (e) {
-    error.value = e instanceof Error && e.message ? e.message : 'Failed to list the snapshots'
+    error.value = e instanceof Error && e.message ? e.message : t('texts.failedToListTheSnapshots')
   } finally {
     loading.value = false
   }
@@ -89,7 +89,7 @@ async function open(path: string) {
     dir.value = path
   } catch (e) {
     if (!current()) return
-    listError.value = e instanceof Error && e.message ? e.message : 'Failed to list this folder'
+    listError.value = e instanceof Error && e.message ? e.message : t('texts.failedToListThisFolder')
   } finally {
     if (current()) listing.value = false
   }
@@ -195,7 +195,7 @@ onUnmounted(() => {
               <span class="flex flex-wrap items-center gap-2">
                 <span class="text-sm text-base-content">{{ formatDateTime(s.time) }}</span>
                 <span class="text-xs text-base-content/80">{{ planName(s) }}</span>
-                <Tip v-if="!s.consistent" text="An app could not be stopped during the run"><Badge variant="outline" class="bg-warning/10 text-warning">{{ t('ui.backups.RestoreDialog.inconsistent') }}</Badge></Tip>
+                <Tip v-if="!s.consistent" :text="t('texts.anAppCouldNotBeStoppedDuring')"><Badge variant="outline" class="bg-warning/10 text-warning">{{ t('ui.backups.RestoreDialog.inconsistent') }}</Badge></Tip>
               </span>
               <span class="mt-1 block break-all font-mono text-2xs text-base-content/70">{{ s.paths.join(', ') }}</span>
             </Item>
@@ -229,7 +229,7 @@ onUnmounted(() => {
           <EmptyState v-if="!entries.length" :message="t('ui.backups.RestoreDialog.thisFolderIsEmpty')" />
           <RadioGroup v-else v-model="selected" as="ul" class="gap-0 divide-y divide-base-300" :class="{ 'opacity-60': listing }">
             <li v-for="e in entries" :key="e.path" class="flex min-w-0 items-center gap-2 px-3 py-2">
-              <RadioGroupItem :value="e.path" :aria-label="`Select ${e.name}`" class="shrink-0" />
+              <RadioGroupItem :value="e.path" :aria-label="t('texts.select', { p0: e.name })" class="shrink-0" />
               <Button variant="link" v-if="e.type === 'dir'" class="h-auto p-0 min-w-0 break-all text-left text-base-content" @click="open(e.path)">{{ e.name }}/</Button>
               <span v-else class="min-w-0 break-all text-sm text-base-content">{{ e.name }}</span>
               <span v-if="e.type !== 'dir'" class="ml-auto shrink-0 text-2xs tabular-nums text-base-content/70">{{ bytesLabel(e.size) }}</span>
@@ -264,7 +264,7 @@ onUnmounted(() => {
         <div class="flex justify-end gap-2">
           <Button variant="ghost" size="sm" @click="emit('close')">{{ t('ui.backups.RestoreDialog.close') }}</Button>
           <Button size="sm" :disabled="!selected || starting || (target === 'original' && !confirmOverwrite)" @click="restore">
-            <BusyLabel :busy="starting" busy-label="Preparing">{{ selectedEntry ? `Restore ${selectedEntry.name}…` : 'Restore…' }}</BusyLabel>
+            <BusyLabel :busy="starting" busy-label="Preparing">{{ selectedEntry ? t('texts.restore', { p0: selectedEntry.name }) : t('texts.restore2') }}</BusyLabel>
           </Button>
         </div>
       </template>
@@ -279,7 +279,7 @@ onUnmounted(() => {
 
       <!-- Result -->
       <template v-else-if="result">
-        <p v-if="result.status === 'failed'" role="alert" class="status-text text-error break-words"><span class="status-tag">[ERR]</span> {{ result.error || 'The restore failed' }}</p>
+        <p v-if="result.status === 'failed'" role="alert" class="status-text text-error break-words"><span class="status-tag">[ERR]</span> {{ result.error || t('texts.theRestoreFailed') }}</p>
         <p v-else class="text-sm text-success">{{ t('uip.backups.RestoreDialog.filesRestored', { p0: result.files ?? 0 }) }}</p>
         <p v-if="result.status === 'success' && result.target" class="break-all text-xs text-base-content/80">{{ t('ui.backups.RestoreDialog.restoredTo') }} <span>{{ result.target }}</span></p>
         <div v-if="result.warnings?.length">

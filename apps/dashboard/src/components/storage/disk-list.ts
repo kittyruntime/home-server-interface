@@ -4,6 +4,7 @@
 
 import { deviceRole, isFreeDisk } from './device-state.ts'
 import { bayOwner, type BayOwner } from './disk-bays.ts'
+import { tr } from '../../lib/tr.ts'
 
 export type DiskRole = 'system' | 'raid' | 'lvm' | 'zfs' | 'mounted' | 'free' | 'unmounted'
 export type DiskHealth = 'passed' | 'warning' | 'failed' | 'unknown'
@@ -204,10 +205,10 @@ export function groupRows<R extends DiskRow>(rows: R[]): DiskGroup<R>[] {
   for (const r of rows) {
     if (r.role === 'raid') {
       const md = r.raidOwners[0]
-      add(md ? `raid:${md}` : 'raid:', md ? `RAID ${md}` : 'RAID members (inactive)', r)
+      add(md ? `raid:${md}` : 'raid:', md ? `RAID ${md}` : tr('texts.raidInactive', 'RAID members (inactive)'), r)
     } else if (r.role === 'lvm') {
       const vg = r.vgOwners[0]
-      add(vg ? `lvm:${vg}` : 'lvm:', vg ? `Volume group ${vg}` : 'LVM members (no volume group)', r)
+      add(vg ? `lvm:${vg}` : 'lvm:', vg ? tr('texts.vgNamed', `Volume group ${vg}`, { p0: vg }) : tr('texts.lvmNoGroup', 'LVM members (no volume group)'), r)
     } else {
       add(r.role, ROLE_LABELS[r.role], r)
     }
@@ -228,8 +229,8 @@ export type UsedBy = { owner: BayOwner; text: string; target: { kind: 'array' | 
 
 export function usedBy(r: DiskRow): UsedBy {
   const owner = bayOwner(r.role)
-  if (r.role === 'raid') return { owner, text: r.raidOwners.length ? `RAID ${r.raidOwners.join(', ')}` : 'RAID (inactive)', target: r.raidOwners[0] ? { kind: 'array', name: r.raidOwners[0] } : null }
-  if (r.role === 'lvm') return { owner, text: r.vgOwners.length ? `VG ${r.vgOwners.join(', ')}` : 'LVM (no VG)', target: r.vgOwners[0] ? { kind: 'vg', name: r.vgOwners[0] } : null }
+  if (r.role === 'raid') return { owner, text: r.raidOwners.length ? `RAID ${r.raidOwners.join(', ')}` : tr('texts.raidOff', 'RAID (inactive)'), target: r.raidOwners[0] ? { kind: 'array', name: r.raidOwners[0] } : null }
+  if (r.role === 'lvm') return { owner, text: r.vgOwners.length ? `VG ${r.vgOwners.join(', ')}` : tr('texts.lvmOff', 'LVM (no VG)'), target: r.vgOwners[0] ? { kind: 'vg', name: r.vgOwners[0] } : null }
   if (r.role === 'zfs') return { owner, text: r.poolOwners.length ? `ZFS ${r.poolOwners.join(', ')}` : 'ZFS', target: r.poolOwners[0] ? { kind: 'pool', name: r.poolOwners[0] } : null }
   return { owner, text: ROLE_LABELS[r.role], target: null }
 }

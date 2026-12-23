@@ -33,7 +33,7 @@ function placePath(id: string): string | null {
     <template #row="{ item, update }">
       <!-- Type -->
       <NativeSelect wrapper-class="w-auto"
-        :model-value="item.type" aria-label="Volume type"
+        :model-value="item.type" :aria-label="t('texts.volumeType')"
         @change="update({ type: ($event.target as HTMLSelectElement).value as VolumeMount['type'], source: '' })"
         class="px-2 py-1.5 text-sm"
       >
@@ -46,21 +46,21 @@ function placePath(id: string): string | null {
       <!-- bind: free-form host path -->
       <Input
         v-if="item.type === 'bind'"
-        :model-value="item.source" aria-label="Volume source" placeholder="/host/path"
+        :model-value="item.source" :aria-label="t('texts.volumeSource')" placeholder="/host/path"
         @input="update({ source: ($event.target as HTMLInputElement).value })"
         class="flex-1 min-w-0 px-2 py-1.5 text-sm font-mono"
       />
       <!-- named: container volume name -->
       <Input
         v-else-if="item.type === 'named'"
-        :model-value="item.source" aria-label="Volume source" placeholder="my-volume"
+        :model-value="item.source" :aria-label="t('texts.volumeSource')" placeholder="my-volume"
         @input="update({ source: ($event.target as HTMLInputElement).value })"
         class="flex-1 min-w-0 px-2 py-1.5 text-sm font-mono"
       />
       <!-- place: select parmi les Places -->
       <NativeSelect wrapper-class="flex-1 min-w-0"
         v-else
-        :model-value="item.source" aria-label="Volume source"
+        :model-value="item.source" :aria-label="t('texts.volumeSource')"
         @change="update({ source: ($event.target as HTMLSelectElement).value })"
         class="px-2 py-1.5 text-sm"
       >
@@ -72,7 +72,7 @@ function placePath(id: string): string | null {
 
       <!-- Target (path inside the container) -->
       <Input
-        :model-value="item.target" aria-label="Container mount path" placeholder="/container/path"
+        :model-value="item.target" :aria-label="t('texts.containerMountPath')" placeholder="/container/path"
         @input="update({ target: ($event.target as HTMLInputElement).value })"
         class="flex-1 min-w-0 px-2 py-1.5 text-sm font-mono"
       />

@@ -9,6 +9,7 @@ import { now, useSource } from '../../../lib/widget-data'
 import { trpc } from '../../../lib/trpc'
 import { relativeTime } from '../../../lib/relative-time'
 import type { BoardWidget, WidgetSize } from '../../../lib/dashboard-boards'
+import { alertText } from '../../../lib/alert-text'
 
 const props = defineProps<{ widget: BoardWidget; size: WidgetSize }>()
 const { t, locale } = useI18n()
@@ -32,7 +33,7 @@ const warning = computed(() => alerts.value.length - critical.value)
       <li v-for="a in alerts.slice(0, ROWS[props.size] - (props.size === 's' ? 2 : 0))" :key="a.id" class="flex items-start gap-2 py-1.5 text-xs">
         <CircleAlertIcon v-if="a.severity === 'critical'" class="mt-px size-3.5 shrink-0 text-error" :aria-label="t('widgets.alerts.critical', 1)" />
         <TriangleAlertIcon v-else class="mt-px size-3.5 shrink-0 text-warning" :aria-label="t('widgets.alerts.warning', 1)" />
-        <span class="min-w-0 flex-1 text-base-content/90 line-clamp-2">{{ a.message }}</span>
+        <span class="min-w-0 flex-1 text-base-content/90 line-clamp-2">{{ alertText(a.message) }}</span>
         <span class="shrink-0 tabular-nums text-base-content/60" :title="String(a.firstSeenAt)">{{ relativeTime(a.firstSeenAt, now, locale) }}</span>
       </li>
     </ul>

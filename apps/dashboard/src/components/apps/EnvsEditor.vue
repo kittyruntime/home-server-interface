@@ -51,7 +51,7 @@ watch(() => props.modelValue, () => {
         @click="toggleMode"
         class="text-base-content/70 hover:text-base-content"
       >
-        {{ mode === 'table' ? 'Raw' : 'Table' }}
+        {{ mode === 'table' ? t('texts.raw') : t('texts.table') }}
       </Button>
     </div>
 
@@ -66,13 +66,13 @@ watch(() => props.modelValue, () => {
       >
         <template #row="{ item, update }">
           <Input
-            :model-value="item.key" placeholder="KEY" aria-label="Variable name"
+            :model-value="item.key" placeholder="KEY" :aria-label="t('texts.variableName')"
             @input="update({ key: ($event.target as HTMLInputElement).value })"
             class="flex-1 px-2 py-1.5 text-sm font-mono"
           />
           <span class="text-base-content/70 text-sm">=</span>
           <Input
-            :model-value="item.value" placeholder="value" aria-label="Variable value"
+            :model-value="item.value" :placeholder="t('texts.value')" :aria-label="t('texts.variableValue')"
             @input="update({ value: ($event.target as HTMLInputElement).value })"
             class="flex-1 px-2 py-1.5 text-sm font-mono"
           />

@@ -11,6 +11,9 @@ import mobileNav from './fr/mobileNav'
 import loginPage from './fr/loginPage'
 import limits from './fr/limits'
 import networkList from './fr/networkList'
+import texts from './fr/texts'
+import alertText from './fr/alertText'
+import * as sets from './fr/sets'
 import usage from './fr/usage'
 import appIssue from './fr/appIssue'
 import vmEdit from './fr/vmEdit'
@@ -971,6 +974,9 @@ export default {
   loginPage,
   limits,
   networkList,
+  texts,
+  alertText,
+  ...sets,
   usage,
   appIssue,
   vmEdit,

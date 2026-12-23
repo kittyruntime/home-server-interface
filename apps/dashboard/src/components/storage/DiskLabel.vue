@@ -37,7 +37,7 @@ async function save() {
     emit('saved', res.label ?? '')
     editing.value = false
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Could not save the label'
+    error.value = e instanceof Error ? e.message : t('texts.couldNotSaveTheLabel')
   } finally {
     saving.value = false
   }

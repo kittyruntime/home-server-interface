@@ -38,7 +38,7 @@ async function assemble(a: Scan['arrays'][number]) {
   try {
     // The server picks the name: it knows the names mdadm.conf keeps.
     const res = await applyPlanned('import.assemble', { uuid: a.uuid, allowDegraded: degraded },
-      { title: t('uis.storage.ImportFound.assembleTheExistingArray', { p0: a.name || a.device }), actionLabel: degraded ? 'Start degraded' : 'Assemble' })
+      { title: t('uis.storage.ImportFound.assembleTheExistingArray', { p0: a.name || a.device }), actionLabel: degraded ? t('texts.startDegraded') : t('texts.assemble') })
     for (const w of res.warnings ?? []) toast.error(w)
     toast.success(t('uis.storage.ImportFound.arrayAssembledAs', { p0: res.device }))
     emit('imported')
@@ -85,7 +85,7 @@ defineExpose({ load })
         </div>
       </div>
       <Button size="xs" v-if="!(a.extra > 0)" type="button" :disabled="busy !== null" @click="assemble(a)">
-        {{ busy === a.uuid ? 'Assembling…' : a.missing > 0 ? 'Start degraded…' : 'Assemble' }}
+        {{ busy === a.uuid ? t('texts.assembling') : a.missing > 0 ? t('texts.startDegraded2') : t('texts.assemble') }}
       </Button>
     </div>
   </Alert>
@@ -99,7 +99,7 @@ defineExpose({ load })
         <div class="text-2xs text-base-content/70 font-mono break-all">{{ vg.lvs.join(', ') }}</div>
       </div>
       <Button size="xs" type="button" :disabled="busy !== null" @click="activate(vg)">
-        {{ busy === vg.name ? 'Activating…' : 'Activate' }}
+        {{ busy === vg.name ? t('texts.activating') : t('texts.activate') }}
       </Button>
     </div>
   </Alert>

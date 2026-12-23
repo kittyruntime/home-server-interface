@@ -92,10 +92,10 @@ onMounted(async () => {
       <div v-else-if="info && info.state !== 'ok'" class="text-center py-8">
         <h2 class="text-base font-semibold text-base-content">{{ t('ui.views.SharePublicView.linkUnavailable') }}</h2>
         <p class="text-sm text-base-content/70 mt-1">
-          {{ info.state === 'expired' ? 'This link has expired.'
-            : info.state === 'exhausted' ? 'This link has reached its download limit.'
-              : info.state === 'disabled' ? 'This link has been revoked.'
-                : 'This link does not exist.' }}
+          {{ info.state === 'expired' ? t('texts.thisLinkHasExpired')
+            : info.state === 'exhausted' ? t('texts.thisLinkHasReachedItsDownloadLimit')
+              : info.state === 'disabled' ? t('texts.thisLinkHasBeenRevoked')
+                : t('texts.thisLinkDoesNotExist') }}
         </p>
       </div>
 

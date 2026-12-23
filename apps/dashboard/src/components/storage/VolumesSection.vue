@@ -66,7 +66,7 @@ async function load() {
     void loadSmart()
   } catch (e) {
     // A failed reload keeps the list shown; the error appears above it.
-    error.value = e instanceof Error ? e.message : 'Could not read the volumes'
+    error.value = e instanceof Error ? e.message : t('texts.couldNotReadTheVolumes')
   } finally {
     loading.value = false
   }
@@ -82,11 +82,11 @@ async function loadSmart() {
   const names = [...new Set((overview.value?.volumes ?? []).flatMap(v => v.disks.map(d => d.name)))]
   await readSmartList(names, () => left)
 }
-function smartIssue(v: Volume): string | null {
+function smartIssue(v: Volume): { level: 'danger' | 'warning'; text: string } | null {
   for (const d of v.disks) {
     const st = smartStatus(smart.value[d.name])
-    if (st === 'failed')  return t('uis.storage.VolumesSection.smartFailedOn', { p0: d.name })
-    if (st === 'warning') return t('uis.storage.VolumesSection.smartWarningOn', { p0: d.name })
+    if (st === 'failed')  return { level: 'danger', text: t('uis.storage.VolumesSection.smartFailedOn', { p0: d.name }) }
+    if (st === 'warning') return { level: 'warning', text: t('uis.storage.VolumesSection.smartWarningOn', { p0: d.name }) }
   }
   return null
 }
@@ -96,11 +96,11 @@ function health(v: Volume): { level: Health; text: string } {
   if (v.state === 'missing') return { level: 'danger', text: v.issues[0]?.text ?? t('uis.storage.VolumesSection.missing') }
   const bad = v.issues.find(i => i.kind === 'degraded' || i.kind === 'blocked')
   if (bad) return { level: 'danger', text: bad.text }
-  const smartText = smartIssue(v)
-  if (smartText?.startsWith('SMART failed')) return { level: 'danger', text: smartText }
+  const smart = smartIssue(v)
+  if (smart?.level === 'danger') return smart
   const warn = v.issues[0]
   if (warn) return { level: 'warning', text: warn.text }
-  if (smartText) return { level: 'warning', text: smartText }
+  if (smart) return smart
   if (v.state === 'not-mounted') return { level: 'idle', text: t('uis.storage.VolumesSection.notMounted') }
   return { level: 'ok', text: t('uis.storage.VolumesSection.healthy') }
 }
@@ -184,7 +184,7 @@ async function mount(v: Volume) {
         <span v-if="warnings" class="text-warning"> · {{ t('ui.storage.VolumesSection.needAttention', warnings) }}</span>
       </template>
       <template #actions>
-        <Tip :text="overview && !overview.freeDisks.length ? 'No free disk: connect a disk to create a volume' : undefined" wrap>
+        <Tip :text="overview && !overview.freeDisks.length ? t('texts.noFreeDiskConnectADiskTo') : undefined" wrap>
           <Button size="sm" class="shrink-0" :disabled="!overview?.freeDisks.length" @click="createVolume">{{ t('ui.storage.VolumesSection.createVolume') }}</Button>
         </Tip>
       </template>
@@ -197,7 +197,7 @@ async function mount(v: Volume) {
     <Alert variant="info" v-if="found.arrays || found.vgs" class="mb-4 flex flex-wrap items-center justify-between gap-3" role="note">
       <p class="text-sm text-base-content">
         {{ t('ui.storage.VolumesSection.existingStorageWasFoundOn') }}
-        <template v-if="found.arrays">{{ found.arrays }} {{ found.arrays === 1 ? 'array' : 'arrays' }}</template><template v-if="found.arrays && found.vgs"> and </template><template v-if="found.vgs">{{ found.vgs }} inactive {{ found.vgs === 1 ? 'volume group' : 'volume groups' }}</template>{{ t('ui.storage.VolumesSection.importingKeepsItsData') }}
+        {{ [found.arrays && t('texts.arraysFound', { n: found.arrays }, found.arrays), found.vgs && t('texts.vgsFound', { n: found.vgs }, found.vgs)].filter(Boolean).join(', ') }}{{ t('ui.storage.VolumesSection.importingKeepsItsData') }}
       </p>
       <Button variant="outline" size="sm" class="shrink-0" @click="emit('navigate', { kind: 'import' })">{{ t('ui.storage.VolumesSection.reviewAndImport') }}</Button>
     </Alert>

@@ -178,7 +178,7 @@ function onMaximizeClick() {
       <div v-if="win.appId === 'file-preview'" class="flex items-center gap-2 min-w-0">
         <span class="text-xs text-base-content truncate" :title="win.filePreview?.name">{{ win.filePreview?.name }}</span>
         <Badge variant="secondary" v-if="filePreviewExt" class="shrink-0">{{ filePreviewExt }}</Badge>
-        <span v-if="win.dirty" class="status-text text-warning shrink-0 text-2xs">[UNSAVED]</span>
+        <span v-if="win.dirty" class="status-text text-warning shrink-0 text-2xs">{{ t('texts.unsaved') }}</span>
       </div>
       <div v-else class="flex items-center gap-2 min-w-0">
         <AppIcon :app="win.appId" :stroke-width="2" class="w-3.5 h-3.5 text-base-content/75 shrink-0" />
@@ -240,7 +240,7 @@ function onMaximizeClick() {
         <Button variant="ghost" size="icon-xs" @click="onMinimizeClick" :tooltip="t('ui.desktop.DesktopWindow.minimize')" :aria-label="t('ui.desktop.DesktopWindow.minimize')" class="text-base-content/75 hover:text-base-content">
           <MinusIcon class="w-3.5 h-3.5" aria-hidden="true" />
         </Button>
-        <Button variant="ghost" size="icon-xs" @click="onMaximizeClick" :tooltip="win.maximized ? 'Restore' : 'Maximize'" :aria-label="win.maximized ? 'Restore' : 'Maximize'" class="text-base-content/75 hover:text-base-content">
+        <Button variant="ghost" size="icon-xs" @click="onMaximizeClick" :tooltip="win.maximized ? t('texts.restoreTheWindow') : t('texts.maximize')" :aria-label="win.maximized ? t('texts.restoreTheWindow') : t('texts.maximize')" class="text-base-content/75 hover:text-base-content">
           <CopyIcon v-if="win.maximized" class="w-3.5 h-3.5" aria-hidden="true" />
           <SquareIcon v-else class="w-3.5 h-3.5" aria-hidden="true" />
         </Button>

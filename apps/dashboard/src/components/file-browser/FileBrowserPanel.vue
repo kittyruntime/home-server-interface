@@ -370,7 +370,7 @@ function openFile(entry: Entry) {
 }
 
 // ── places ───────────────────────────────────────────────────────────────────
-const VIRTUAL_ROOT: Place = { id: '__root__', name: 'Root', path: '/' }
+const VIRTUAL_ROOT: Place = { id: '__root__', name: t('texts.root'), path: '/' }
 
 const allPlaces = computed((): Place[] =>
   isAdmin.value ? [VIRTUAL_ROOT, ...dbPlaces.value] : dbPlaces.value,
@@ -1201,7 +1201,7 @@ watch(pendingFolder, path => {
                 <div class="text-center space-y-2">
                   <UploadIcon class="w-10 h-10 mx-auto opacity-20" aria-hidden="true" />
                   <p class="text-sm">{{ t('ui.files.FileBrowserPanel.thisFolderIsEmpty') }}</p>
-                  <p class="text-xs">{{ t('ui.files.FileBrowserPanel.dragFilesHereOrUse') }} <strong class="text-base-content/80">{{ t('ui.files.FileBrowserPanel.upload') }}</strong> / <strong class="text-base-content/80">{{ t('ui.files.FileBrowserPanel.newFolder') }}</strong> above.</p>
+                  <p class="text-xs">{{ t('ui.files.FileBrowserPanel.dragFilesHereOrUse') }} <strong class="text-base-content/80">{{ t('ui.files.FileBrowserPanel.upload') }}</strong> / <strong class="text-base-content/80">{{ t('ui.files.FileBrowserPanel.newFolder') }}</strong>.</p>
                 </div>
               </div>
 

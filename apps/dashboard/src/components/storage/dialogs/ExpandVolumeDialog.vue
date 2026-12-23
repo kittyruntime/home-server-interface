@@ -65,7 +65,7 @@ async function expand() {
       title: t('uis.storage.ExpandVolumeDialog.expandTheVolume', { p0: d.name }),
       actionLabel: t('uis.storage.ExpandVolumeDialog.expand'),
       danger: erasesADisk(mode),
-      acknowledge: needsBackup(mode) ? 'I have a backup of this volume' : undefined,
+      acknowledge: needsBackup(mode) ? t('texts.iHaveABackupOfThisVolume') : undefined,
     })
     dlg.value = null
     emit('done', res.pending === true)
@@ -86,7 +86,7 @@ defineExpose({ open })
     </div>
     <div class="p-5 space-y-4">
       <p v-if="dlg.loading" class="text-sm text-base-content/70">{{ t('ui.storage.ExpandVolumeDialog.lookingAtWhatThisVolume') }}</p>
-      <p v-else-if="!dlg.options.length" class="text-sm text-base-content/80">{{ dlg.reason || 'Nothing to grow into right now.' }}</p>
+      <p v-else-if="!dlg.options.length" class="text-sm text-base-content/80">{{ dlg.reason || t('texts.nothingToGrowIntoRightNow') }}</p>
       <div v-else class="space-y-2">
         <RadioGroup :model-value="dlg.mode" class="gap-2" @update:model-value="mode => pick(mode as ExpandMode)">
           <label v-for="o in dlg.options" :key="o.mode" class="flex items-start gap-2.5 rounded-lg border border-base-300 px-3 py-2 cursor-pointer"

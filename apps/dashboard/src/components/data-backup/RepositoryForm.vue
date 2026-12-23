@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 import { trpc } from '../../lib/trpc'
 import { applyPlanned, previewCodeOf, previewErrorOf } from '../../lib/plan'
 import { randomId } from '../../lib/uuid'
-import { asksRepositoryPassword, CLOUD_PROVIDERS, cloudTokenError, emptyRepositoryForm, locationSecretsRequired, repositoryFormOf, repositoryPayload, TOKEN_PROVIDERS, WEEKDAYS } from '../../lib/backup'
+import { asksRepositoryPassword, CLOUD_PROVIDERS, cloudTokenError, emptyRepositoryForm, locationSecretsRequired, repositoryFormOf, repositoryPayload, TOKEN_PROVIDERS, WEEKDAYS, weekday } from '../../lib/backup'
 import PasswordReveal from './PasswordReveal.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -29,7 +29,7 @@ const generated = ref('')
 const secretsRequired = computed(() => locationSecretsRequired(props.repository?.type ?? null, form.value.type, props.repository?.provider, form.value.provider))
 const tokenError = computed(() => form.value.type === 'rclone' && TOKEN_PROVIDERS.includes(form.value.provider) ? cloudTokenError(form.value.cloud.token) : '')
 const authorizeCommand = computed(() => `rclone authorize "${form.value.provider}"`)
-const secretPlaceholder = computed(() => secretsRequired.value ? '' : 'Unchanged')
+const secretPlaceholder = computed(() => secretsRequired.value ? '' : t('texts.unchanged'))
 
 async function save() {
   error.value = ''
@@ -39,7 +39,7 @@ async function save() {
   }
   try {
     const reply = await applyPlanned('backup.repository.save', repositoryPayload(form.value), {
-      title: props.repository ? `Edit the repository ${form.value.name.trim()}` : `Add the repository ${form.value.name.trim()}`,
+      title: props.repository ? t('texts.editTheRepository', { p0: form.value.name.trim() }) : t('texts.addTheRepository', { p0: form.value.name.trim() }),
       actionLabel: t('uis.backups.RepositoryForm.saveRepository'),
     })
     if (typeof reply.password === 'string' && reply.password) generated.value = reply.password
@@ -55,7 +55,7 @@ async function save() {
 
 <template>
   <form class="frost rounded-xl text-base-content overflow-hidden p-5 space-y-4" @submit.prevent="save">
-    <h3 class="text-sm font-semibold text-base-content">{{ repository ? 'Edit repository' : 'New repository' }}</h3>
+    <h3 class="text-sm font-semibold text-base-content">{{ repository ? t('texts.editRepository') : t('texts.newRepository') }}</h3>
 
     <div class="grid gap-3 sm:grid-cols-2">
       <label class="text-xs text-base-content/80">{{ t('ui.backups.RepositoryForm.name') }}
@@ -191,7 +191,7 @@ async function save() {
         </label>
         <label v-if="form.check.every === 'weekly'" class="text-2xs text-base-content/70">{{ t('ui.backups.RepositoryForm.day') }}
           <NativeSelect wrapper-class="mt-1" v-model.number="form.check.weekday">
-            <NativeSelectOption v-for="(d, i) in WEEKDAYS" :key="d" :value="i">{{ d }}</NativeSelectOption>
+            <NativeSelectOption v-for="(d, i) in WEEKDAYS" :key="d" :value="i">{{ weekday(i) }}</NativeSelectOption>
           </NativeSelect>
         </label>
         <label v-if="form.check.every === 'monthly'" class="text-2xs text-base-content/70">{{ t('ui.backups.RepositoryForm.dayOfTheMonth') }}

@@ -167,7 +167,7 @@ const RAID_LEVELS = computed(() => (Object.keys(LEVEL_MIN_DEVICES).map(Number) a
   return {
     level, name: `RAID ${level}`, sub: k('Sub'), minDev: LEVEL_MIN_DEVICES[level],
     redundant: level !== 0,
-    redundancy: k('Redundancy'),
+    redundancy: k(t('texts.redundancy')),
     desc: k('Desc'),
     danger: k('Danger'),
     capacityHint: k('Capacity'),

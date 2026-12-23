@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { trpc } from './trpc'
+import { tr } from './tr'
 
 // Volume holds (#3): what HSI blocked because a data volume is missing, wrong
 // or read-only. Shared by the Apps and Sharing views.
@@ -11,7 +12,7 @@ export function pathUnder(path: string, mountPoint: string): boolean {
 }
 
 export function holdLabel(h: VolumeHold): string {
-  return h.status === 'back' ? `volume ${h.mountPoint} waiting for Resume` : `volume ${h.mountPoint} ${h.reason}`
+  return h.status === 'back' ? tr('texts.volumeWaiting', `volume ${h.mountPoint} waiting for Resume`, { p0: h.mountPoint }) : tr('texts.volumeReason', `volume ${h.mountPoint} ${h.reason}`, { p0: h.mountPoint, p1: h.reason })
 }
 
 const holds = ref<VolumeHold[]>([])

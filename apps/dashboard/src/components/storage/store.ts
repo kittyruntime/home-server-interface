@@ -2,6 +2,7 @@
 import { reactive, toRefs, onMounted } from 'vue'
 import { trpc } from '../../lib/trpc'
 import { deviceRole, type DeviceRole } from './device-state'
+import { tr } from '../../lib/tr'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -122,7 +123,7 @@ export function fmtTiB(v: number): string {
 export function raidLevelLabel(level: string): string {
   const m: Record<string, string> = {
     raid0: 'RAID 0', raid1: 'RAID 1', raid5: 'RAID 5',
-    raid6: 'RAID 6', raid10: 'RAID 10', linear: 'Linear',
+    raid6: 'RAID 6', raid10: 'RAID 10', linear: tr('texts.linear', 'Linear'),
   }
   return m[level] ?? level.toUpperCase()
 }
@@ -136,7 +137,7 @@ export function raidDescription(level: string): string {
     raid10: 'Mirror + stripe: high performance & redundancy',
     linear: 'Linear concatenation',
   }
-  return m[level] ?? ''
+  return m[level] ? tr(`raidDescription.${level}`, m[level]) : ''
 }
 
 export function isRaidHealthy(r: RaidArray): boolean {
@@ -201,7 +202,7 @@ async function fetchAll(): Promise<void> {
     const [blk, lvm] = await Promise.all([
       trpc.storage.blockDevices.query() as Promise<{ devices: BlockDev[]; raids: RaidArray[] }>,
       trpc.storage.lvmInfo.query().then(r => { state.lvmError = ''; return r }).catch((e: unknown) => {
-        state.lvmError = (e as { message?: string })?.message ?? 'Could not read LVM'
+        state.lvmError = (e as { message?: string })?.message ?? tr('texts.couldNotReadLvm', 'Could not read LVM')
         return { pvs: [], vgs: [], lvs: [] }
       }),
     ])
@@ -212,7 +213,7 @@ async function fetchAll(): Promise<void> {
     state.lvmLVs  = lvm.lvs ?? []
     state.loaded  = true
   } catch (e: unknown) {
-    state.error = (e as { message?: string })?.message ?? 'Failed to load storage info'
+    state.error = (e as { message?: string })?.message ?? tr('texts.failedToLoadStorage', 'Failed to load storage info')
   } finally {
     state.loading = false
     inflight = null

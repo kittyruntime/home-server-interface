@@ -124,8 +124,8 @@ async function apply(i: Iface) {
       title: t('uis.settings.NetworkSection.changeTheNetworkOf', { p0: i.device }),
       actionLabel: t('uis.settings.NetworkSection.apply'),
       notice: moving
-        ? `The dashboard moves to ${moving}. Open ${newUrl(moving)} and keep the change there within ${status.value?.confirmSeconds ?? 120} seconds, or the previous settings come back by themselves.`
-        : `Keep the change within ${status.value?.confirmSeconds ?? 120} seconds once it is applied, or the previous settings come back by themselves.`,
+        ? t('texts.theDashboardMovesToOpenAndKeep', { p0: moving, p1: newUrl(moving), p2: status.value?.confirmSeconds ?? 120 })
+        : t('texts.keepTheChangeWithinSecondsOnceIt', { p0: status.value?.confirmSeconds ?? 120 }),
     })
     editing.value = null
     if (typeof reply.checkpoint === 'string') {

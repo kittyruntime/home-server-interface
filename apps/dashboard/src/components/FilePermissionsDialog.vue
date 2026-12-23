@@ -163,7 +163,7 @@ async function save() {
         :disabled="saving"
         class="disabled:opacity-40 disabled:cursor-not-allowed"
       >
-        {{ saving ? 'Applying…' : 'Apply' }}
+        {{ saving ? t('texts.applying') : t('texts.apply') }}
       </Button>
     </template>
   </Modal>

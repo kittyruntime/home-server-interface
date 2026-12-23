@@ -172,7 +172,7 @@ async function checkPorts() {
     try {
       const r = await trpc.container.app.checkPort.query({ port: p.host, protocol: p.protocol })
       if (!r.inUse) return
-      next[key] = `Port ${p.host} is already used by ${r.by}.`
+      next[key] = t('texts.portIsAlreadyUsedBy', { p0: p.host, p1: r.by })
       // The next free port up, never one another row of this form uses.
       const taken = new Set(ports.value.filter(o => o !== p).map(o => o.host))
       for (const candidate of portCandidates(p.host, taken, 20)) {
@@ -327,7 +327,7 @@ async function install() {
               autocomplete="off"
               class="flex-1 min-w-0 font-mono"
             />
-            <Button variant="outline" size="sm" type="button" class="shrink-0" @click="e.shown = !e.shown">{{ e.shown ? 'Hide' : 'Show' }}</Button>
+            <Button variant="outline" size="sm" type="button" class="shrink-0" @click="e.shown = !e.shown">{{ e.shown ? t('texts.hide') : t('texts.show') }}</Button>
             <Button variant="outline" size="sm" type="button" class="shrink-0" @click="generate(e)">{{ t('ui.store.AppInstallWizard.generate') }}</Button>
           </div>
           <Input

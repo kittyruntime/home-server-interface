@@ -32,7 +32,7 @@ const emit = defineEmits<{
 const { isAdmin } = useAuth()
 const { devices, lvmVGs, loaded } = useStorageData()
 
-const STEPS = ['Disks', 'Redundancy', 'Layout', 'Filesystem', 'Mount', 'Access', 'Review'] as const
+const STEPS = [t('texts.disks'), t('texts.redundancy'), t('texts.layout'), t('texts.filesystem'), t('texts.mountPoint'), t('texts.access'), t('texts.review')] as const
 const step = ref(0)
 
 const freeDisks = computed(() => devices.value.filter(d => isFreeDisk(d)))
@@ -115,15 +115,15 @@ const LEVEL_TEXT: Record<Level, { title: string; text: string }> = {
 }
 watch(levels, ls => {
   if (levelPicked.value && !ls.includes(s.level)) {
-    notice.value = `${LEVEL_TEXT[s.level].title} needs more disks: the redundancy is now ${LEVEL_TEXT[ls[0] ?? 'none'].title}.`
+    notice.value = t('texts.needsMoreDisksTheRedundancyIsNow', { p0: LEVEL_TEXT[s.level].title, p1: LEVEL_TEXT[ls[0] ?? 'none'].title })
     levelPicked.value = false
   }
   if (!levelPicked.value) s.level = ls[0] ?? 'none'
 }, { immediate: true })
 function levelLine(l: Level): string {
-  const t = tolerance(l, chosen.value.length)
-  const use = fmtBytes(usableBytes(l, chosen.value.map(d => d.size)))
-  return t ? `Survives ${t} failed ${t === 1 ? 'disk' : 'disks'}. Usable: ${use}.` : `Usable: ${use}.`
+  const failures = tolerance(l, chosen.value.length)
+  const usable = t('texts.usableAmount', { p0: fmtBytes(usableBytes(l, chosen.value.map(d => d.size))) })
+  return failures ? `${t('texts.survives', { n: failures }, failures)} ${usable}` : usable
 }
 
 const SYSTEM = ['/', '/boot', '/boot/efi', '/usr', '/var', '/home', '/tmp', '/etc', '/proc', '/sys', '/dev', '/efi']
@@ -220,7 +220,7 @@ function diskLabel(d: BlockDev): string {
                 <Checkbox :model-value="s.disks.has(d.name)" @update:model-value="toggleDisk(d.name)" />
                 <span class="font-mono text-sm text-base-content w-20 shrink-0">/dev/{{ d.name }}</span>
                 <span class="flex-1 min-w-0 text-xs text-base-content/80 truncate">
-                  {{ d.model || 'Unknown model' }}<span v-if="d.serial"> · {{ d.serial }}</span><span v-if="diskLabel(d)"> · {{ diskLabel(d) }}</span>
+                  {{ d.model || t('texts.unknownModel') }}<span v-if="d.serial"> · {{ d.serial }}</span><span v-if="diskLabel(d)"> · {{ diskLabel(d) }}</span>
                 </span>
                 <span class="tabular-nums text-xs text-base-content/80 shrink-0">{{ fmtBytes(d.size) }}</span>
               </label>
@@ -259,7 +259,7 @@ function diskLabel(d: BlockDev): string {
           </div>
           <p v-if="lvmVGs.some(v => v.name === s.vg)" class="mt-2 status-text text-error"><span class="status-tag">[ERR]</span> {{ t('uip.storage.CreateVolumeWizard.aVolumeGroupNamedAlready', { p0: s.vg }) }}</p>
           <Button variant="link" class="h-auto p-0 mt-4 text-base-content/70 hover:text-base-content" :aria-expanded="s.advanced" @click="s.advanced = !s.advanced">
-            {{ s.advanced ? 'Hide advanced' : 'Advanced' }}
+            {{ s.advanced ? t('texts.hideAdvanced') : t('texts.advanced') }}
           </Button>
           <div v-if="s.advanced" class="mt-2 block max-w-xs text-xs text-base-content/70">
             <span id="lv-percent-label">{{ t('uip.storage.CreateVolumeWizard.useOfTheVolumeGroup', { p0: s.lvPercent }) }}</span>
@@ -360,11 +360,11 @@ function diskLabel(d: BlockDev): string {
       <!-- The volume as it will be -->
       <aside class="hidden @3xl/content:block self-start rounded-xl border border-base-300 bg-base-100 p-4 space-y-2">
         <p class="eyebrow">{{ t('ui.storage.CreateVolumeWizard.yourVolume') }}</p>
-        <p><span class="font-figure font-bold text-2xl tabular-nums text-base-content">{{ fmtBytes(usable) }}</span> <span class="text-xs text-base-content/70">usable</span></p>
+        <p><span class="font-figure font-bold text-2xl tabular-nums text-base-content">{{ fmtBytes(usable) }}</span> <span class="text-xs text-base-content/70">{{ t('texts.usable2') }}</span></p>
         <p class="text-xs" :class="s.level === 'none' ? 'text-error' : 'text-base-content/80'">
-          {{ LEVEL_TEXT[s.level].title }}<template v-if="tolerates"> {{ t('uip.storage.CreateVolumeWizard.survivesFailed', { p0: tolerates, p1: tolerates === 1 ? 'disk' : 'disks' }) }}</template>
+          {{ LEVEL_TEXT[s.level].title }}<template v-if="tolerates"> {{ t('uip.storage.CreateVolumeWizard.survivesFailed', { p0: tolerates, p1: tolerates === 1 ? t('texts.disk') : t('texts.disks2') }) }}</template>
         </p>
-        <p class="text-xs text-base-content/70">{{ chosen.length ? chosen.map(d => d.name).join(', ') : 'No disk chosen' }}</p>
+        <p class="text-xs text-base-content/70">{{ chosen.length ? chosen.map(d => d.name).join(', ') : t('texts.noDiskChosen') }}</p>
         <p class="font-mono text-xs text-base-content/80">{{ s.mountpoint }}</p>
         <p v-if="isAdmin && s.createPlace" class="text-xs text-base-content/70">{{ t('uip.storage.CreateVolumeWizard.place', { p0: s.placeName }) }}<template v-if="s.share"> {{ t('ui.storage.CreateVolumeWizard.smbShare') }}</template></p>
       </aside>

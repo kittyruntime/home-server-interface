@@ -155,7 +155,7 @@ export default {
   },
   AppFormModal: {
     iconOptional: 'Icône (facultatif)',
-    iconHint: 'Affichée dans la liste des apps et dans Monitor.',
+    iconHint: 'Affichée dans la liste des apps et dans Supervision.',
     newTitle: 'Nouvelle application',
     editTitle: 'Modifier {p0}',
     createSummary: 'Configurez votre application. HSI enregistre la configuration avant de démarrer ses conteneurs.',

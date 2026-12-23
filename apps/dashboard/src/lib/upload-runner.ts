@@ -1,3 +1,4 @@
+import { tr } from './tr'
 // Resilient chunked-upload runner.
 //
 // Replaces the old inline chunk loop that used to live in FileBrowserPanel.vue:
@@ -109,7 +110,7 @@ async function cancelUploadOnServer(uploadId: string): Promise<void> {
     headers: { 'Authorization': `Bearer ${token.value}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ uploadId }),
   })
-  if (!resp.ok) throw new Error(`Could not cancel upload (HTTP ${resp.status})`)
+  if (!resp.ok) throw new Error(tr('texts.uploadCancelFailed', `Could not cancel upload (HTTP ${resp.status})`, { p0: resp.status }))
 }
 
 // Up to MAX_ATTEMPTS per chunk, backing off between them. Retries on network
@@ -162,16 +163,16 @@ async function sendChunkWithRetry(
     if (resp.status < 500) {
       // Client error: won't be fixed by retrying (401 unauthenticated, 413
       // too large, 403 forbidden, ...). Fail fast with the server's message.
-      throw new Error(bodyText || `Upload failed (HTTP ${resp.status})`)
+      throw new Error(bodyText || tr('texts.uploadFailed', `Upload failed (HTTP ${resp.status})`, { p0: resp.status }))
     }
     if (attempt === MAX_ATTEMPTS) {
-      throw new Error(bodyText || `Upload failed (HTTP ${resp.status})`)
+      throw new Error(bodyText || tr('texts.uploadFailed', `Upload failed (HTTP ${resp.status})`, { p0: resp.status }))
     }
     await backoff(attempt, ac.signal)
   }
 
   // Unreachable: the loop above always returns or throws before falling out.
-  throw new Error('Upload failed: exhausted retries')
+  throw new Error(tr('texts.uploadGaveUp', 'Upload failed: exhausted retries'))
 }
 
 // Trigger the explicit, retryable finalize of the staged chunks. The server
@@ -189,7 +190,7 @@ async function completeUpload(uploadId: string, sha256: string, ac: AbortControl
   })
   if (!resp.ok) {
     const bodyText = await resp.text().catch(() => '')
-    throw new Error(bodyText || `Could not finalize upload (HTTP ${resp.status})`)
+    throw new Error(bodyText || tr('texts.uploadFinalizeFailed', `Could not finalize upload (HTTP ${resp.status})`, { p0: resp.status }))
   }
   const { jobId } = await resp.json() as { jobId: string }
   return jobId
@@ -201,9 +202,9 @@ async function completeUpload(uploadId: string, sha256: string, ac: AbortControl
 // re-sends the missing chunks and re-verifies, so it's worth surfacing plainly.
 function finalizeErrorMessage(error: string | null): string {
   if (error && /checksum/i.test(error)) {
-    return 'File corrupted during transfer, please retry'
+    return tr('texts.uploadCorrupted', 'File corrupted during transfer, please retry')
   }
-  return error || 'Failed to finalize the file on the server'
+  return error || tr('texts.uploadNotFinalized', 'Failed to finalize the file on the server')
 }
 
 async function runUpload(t: Transfer, file: File, opts: UploadOpts): Promise<void> {
@@ -366,8 +367,8 @@ async function monitorHydratedFinalization(id: string, jobId: string, totalBytes
   }
   task.interrupted = true
   const message = res.status === 'timeout'
-    ? 'Verification is still in progress: re-select the file to continue'
-    : `${finalizeErrorMessage(res.error)}: re-select the file to retry`
+    ? tr('texts.uploadVerifying', 'Verification is still in progress: re-select the file to continue')
+    : tr('texts.reselectRetry', `${finalizeErrorMessage(res.error)}: re-select the file to retry`, { p0: finalizeErrorMessage(res.error) })
   uploads.setStatus(id, 'error', message)
 }
 
@@ -439,10 +440,10 @@ export async function hydrateInterruptedUploads(): Promise<void> {
     }
 
     const error = phase === 'staged' || phase === 'finalizing'
-      ? 'Upload staged: re-select the file to verify and finish'
+      ? tr('texts.uploadStaged', 'Upload staged: re-select the file to verify and finish')
       : phase === 'failed'
-        ? `${finalizeErrorMessage(status.jobError ?? null)}: re-select the file to retry`
-        : 'Interrupted: re-select the file to resume'
+        ? tr('texts.reselectRetry', `${finalizeErrorMessage(status.jobError ?? null)}: re-select the file to retry`, { p0: finalizeErrorMessage(status.jobError ?? null) })
+        : tr('texts.uploadInterrupted', 'Interrupted: re-select the file to resume')
 
     uploads.register({
       id: p.id,
@@ -480,8 +481,8 @@ export function resumeByReselect(id: string, file: File): void {
   if (!t) return
 
   if (file.name !== t.name || file.size !== t.totalBytes) {
-    toast.error('Different file, please select the same file')
-    uploads.setStatus(id, 'error', 'Different file, please select the same file')
+    toast.error(tr('texts.uploadOtherFile', 'Different file, please select the same file'))
+    uploads.setStatus(id, 'error', tr('texts.uploadOtherFile', 'Different file, please select the same file'))
     return
   }
 

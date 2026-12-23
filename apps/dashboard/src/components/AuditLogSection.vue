@@ -106,8 +106,8 @@ function parseMeta(raw: string | null | undefined): Record<string, unknown> | nu
     <template v-else>
       <div class="space-y-2 sm:hidden">
         <article v-for="entry in entries" :key="entry.id" class="rounded-xl border border-base-300 bg-base-100 p-3" @click="selectedEntry = selectedEntry?.id === entry.id ? null : entry">
-          <div class="flex items-start justify-between gap-3"><div class="min-w-0"><span :class="['inline-flex text-2xs font-semibold px-2 py-0.5 rounded-sm border', categoryClass[actionCategory(entry.action)]]">{{ actionLabel(entry.action) }}</span><p v-if="entry.target" class="mt-1.5 truncate font-mono text-xs text-base-content/80" :title="entry.target">{{ entry.target }}</p></div><span :class="entry.success ? 'text-success' : 'text-error'" class="shrink-0 text-xs font-semibold">{{ entry.success ? 'OK' : 'Fail' }}</span></div>
-          <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-2xs text-base-content/70"><span>{{ formatDateTime(entry.createdAt, { seconds: true }) }}</span><span>{{ entry.user?.displayName || entry.user?.username || 'System' }}<template v-if="entry.via === 'mcp'"> · {{ t('aiAccess.auditAssistant') }}</template><template v-else-if="entry.via === 'assistant'"> · {{ t('aiAccess.auditBuiltIn') }}</template></span><span>{{ entry.ip ?? '-' }}</span></div>
+          <div class="flex items-start justify-between gap-3"><div class="min-w-0"><span :class="['inline-flex text-2xs font-semibold px-2 py-0.5 rounded-sm border', categoryClass[actionCategory(entry.action)]]">{{ actionLabel(entry.action) }}</span><p v-if="entry.target" class="mt-1.5 truncate font-mono text-xs text-base-content/80" :title="entry.target">{{ entry.target }}</p></div><span :class="entry.success ? 'text-success' : 'text-error'" class="shrink-0 text-xs font-semibold">{{ entry.success ? 'OK' : t('texts.fail') }}</span></div>
+          <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-2xs text-base-content/70"><span>{{ formatDateTime(entry.createdAt, { seconds: true }) }}</span><span>{{ entry.user?.displayName || entry.user?.username || t('texts.system') }}<template v-if="entry.via === 'mcp'"> · {{ t('aiAccess.auditAssistant') }}</template><template v-else-if="entry.via === 'assistant'"> · {{ t('aiAccess.auditBuiltIn') }}</template></span><span>{{ entry.ip ?? '-' }}</span></div>
           <div v-if="selectedEntry?.id === entry.id" class="mt-3 border-t border-base-300 pt-3"><p class="break-all font-mono text-2xs text-base-content/70">{{ entry.action }}</p><pre v-if="parseMeta(entry.meta)" class="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-base-200 p-2 text-2xs text-base-content/80">{{ JSON.stringify(parseMeta(entry.meta), null, 2) }}</pre></div>
         </article>
       </div>
@@ -159,7 +159,7 @@ function parseMeta(raw: string | null | undefined): Record<string, unknown> | nu
                 <TableCell class="px-4 py-2.5 text-center">
                   <span v-if="entry.success"
                     class="inline-flex items-center gap-1 text-2xs font-semibold px-1.5 py-0.5 rounded-sm bg-success/10 text-success">
-                    <span class="w-1.5 h-1.5 rounded-full bg-success" />OK
+                    <span class="w-1.5 h-1.5 rounded-full bg-success" />{{ t('texts.ok') }}
                   </span>
                   <span v-else
                     class="inline-flex items-center gap-1 text-2xs font-semibold px-1.5 py-0.5 rounded-sm bg-error/10 text-error">
@@ -195,7 +195,7 @@ function parseMeta(raw: string | null | undefined): Record<string, unknown> | nu
 
       <!-- Pagination -->
       <div class="flex items-center justify-between mt-4 text-sm text-base-content/70">
-        <span>{{ total.toLocaleString() }} entr{{ total === 1 ? 'y' : 'ies' }}</span>
+        <span>{{ t('texts.entries', { n: total.toLocaleString() }, total) }}</span>
         <div class="flex items-center gap-1">
           <Button variant="outline" size="xs" @click="page--" :disabled="page === 0 || loading"
           >

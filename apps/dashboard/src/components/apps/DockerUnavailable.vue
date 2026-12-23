@@ -43,7 +43,7 @@ const command = computed(() => {
         <a href="https://docs.docker.com/engine/install/ubuntu/" target="_blank" rel="noopener" class="underline decoration-dotted underline-offset-2 hover:text-base-content">{{ t('ui.apps.DockerUnavailable.dockerSInstructionsForUbuntu') }}</a>
       </p>
       <Button size="sm" type="button" class="mt-4" :disabled="checking" @click="check">
-        {{ checking ? 'Checking…' : 'Check again' }}
+        {{ checking ? t('texts.checking') : t('texts.checkAgain') }}
       </Button>
     </div>
   </div>

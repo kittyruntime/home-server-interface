@@ -53,7 +53,7 @@ const health = computed(() => {
   if (st === 'failed')  return { cls: 'text-error', dot: 'bg-error', text: t('uis.storage.DiskPage.smartFailed') }
   if (st === 'warning') return { cls: 'text-warning', dot: 'bg-warning', text: t('uis.storage.DiskPage.smartWarning') }
   if (st === 'passed')  return { cls: 'text-base-content/80', dot: 'bg-success', text: t('uis.storage.DiskPage.healthy') }
-  return { cls: 'text-base-content/70', dot: 'bg-base-content/70', text: st === 'loading' ? 'Reading SMART' : 'Health unknown' }
+  return { cls: 'text-base-content/70', dot: 'bg-base-content/70', text: st === 'loading' ? t('texts.readingSmart') : t('texts.healthUnknown') }
 })
 const criticalAttrs = computed(() => (sm.value?.attributes ?? []).filter(a => a.isCritical && a.raw > 0))
 
@@ -69,8 +69,8 @@ const row = computed(() => disk.value
 const roleText = computed(() => {
   const r = row.value
   if (!r) return ''
-  if (r.role === 'raid') return r.raidOwners.length ? `RAID ${r.raidOwners.join(', ')}` : 'RAID member (inactive)'
-  if (r.role === 'lvm')  return r.vgOwners.length ? `VG ${r.vgOwners.join(', ')}` : 'LVM member (no VG)'
+  if (r.role === 'raid') return r.raidOwners.length ? `RAID ${r.raidOwners.join(', ')}` : t('texts.raidMemberInactive')
+  if (r.role === 'lvm')  return r.vgOwners.length ? `VG ${r.vgOwners.join(', ')}` : t('texts.lvmMemberNoVg')
   return ROLE_LABELS[r.role]
 })
 function openOwner() {
@@ -110,7 +110,7 @@ function manageInDevices() { emit('navigate', 'disks') }
     :subtitle="disk ? [disk.model, disk.serial].filter(Boolean).join(' · ') : ''"
     :loading="!loaded && !error"
     :error="error && !disk ? error : ''"
-    :gone="loaded && !loading && !disk ? { text: 'This disk is no longer connected.', back: 'Back to Disks' } : undefined"
+    :gone="loaded && !loading && !disk ? { text: t('texts.thisDiskIsNoLongerConnected'), back: t('texts.backToDisks') } : undefined"
     @back="emit('navigate', 'disks')"
   >
     <template v-if="disk && row" #chips>

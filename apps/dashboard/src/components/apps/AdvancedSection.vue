@@ -122,7 +122,7 @@ function removeExtraHost(h: string) {
         {{ t('ui.apps.AdvancedSection.editTheFileDirectlyFields') }} <strong>{{ t('ui.apps.AdvancedSection.apply') }}</strong>.
       </p>
       <Textarea
-        v-model="yamlDraft" aria-label="Compose file"
+        v-model="yamlDraft" :aria-label="t('texts.composeFile')"
         @input="yamlDirty = true; yamlSavedAt = false; yamlError = ''"
         spellcheck="false"
         rows="16"
@@ -135,7 +135,7 @@ function removeExtraHost(h: string) {
           @click="saveRawYaml"
           :disabled="yamlSaving || !appName || !yamlDirty"
         >
-          {{ yamlSaving ? 'Saving…' : 'Save file' }}
+          {{ yamlSaving ? t('texts.saving') : t('texts.saveFile') }}
         </Button>
       </div>
     </div>
@@ -166,7 +166,7 @@ function removeExtraHost(h: string) {
       </div>
       <div class="flex gap-2">
         <Input
-          v-model="capAddInput" aria-label="Add capability" placeholder="NET_ADMIN" @keydown.enter.prevent="addCap('capAdd')"
+          v-model="capAddInput" :aria-label="t('texts.addCapability')" placeholder="NET_ADMIN" @keydown.enter.prevent="addCap('capAdd')"
           class="flex-1 px-2 py-1.5 text-sm font-mono"
         />
         <Button variant="secondary" size="sm"
@@ -190,7 +190,7 @@ function removeExtraHost(h: string) {
       </div>
       <div class="flex gap-2">
         <Input
-          v-model="capDropInput" aria-label="Drop capability" placeholder="ALL" @keydown.enter.prevent="addCap('capDrop')"
+          v-model="capDropInput" :aria-label="t('texts.dropCapability')" placeholder="ALL" @keydown.enter.prevent="addCap('capDrop')"
           class="flex-1 px-2 py-1.5 text-sm font-mono"
         />
         <Button variant="secondary" size="sm"
@@ -214,7 +214,7 @@ function removeExtraHost(h: string) {
       </div>
       <div class="flex gap-2">
         <Input
-          v-model="extraHostInput" aria-label="Extra host" :placeholder="t('ui.apps.AdvancedSection.myhost192168110')"
+          v-model="extraHostInput" :aria-label="t('texts.extraHost')" :placeholder="t('ui.apps.AdvancedSection.myhost192168110')"
           @keydown.enter.prevent="addExtraHost"
           class="flex-1 px-2 py-1.5 text-sm font-mono"
         />
@@ -231,7 +231,7 @@ function removeExtraHost(h: string) {
     <div class="space-y-1.5">
       <label class="text-xs font-medium text-base-content/70 uppercase tracking-caps">{{ t('ui.apps.AdvancedSection.restartPolicy') }}</label>
       <NativeSelect wrapper-class="w-full"
-        :model-value="modelValue.restartPolicy" aria-label="Restart policy"
+        :model-value="modelValue.restartPolicy" :aria-label="t('texts.restartPolicy')"
         @change="update('restartPolicy', ($event.target as HTMLSelectElement).value)"
         class="px-2 py-1.5 text-sm"
       >
@@ -247,7 +247,7 @@ function removeExtraHost(h: string) {
       <div class="space-y-1.5">
         <label class="text-xs font-medium text-base-content/70 uppercase tracking-caps">{{ t('ui.apps.AdvancedSection.hostname') }}</label>
         <Input
-          :model-value="modelValue.hostname ?? ''" aria-label="Hostname" :placeholder="t('ui.apps.AdvancedSection.myContainer')"
+          :model-value="modelValue.hostname ?? ''" :aria-label="t('texts.hostname')" :placeholder="t('ui.apps.AdvancedSection.myContainer')"
           @input="update('hostname', ($event.target as HTMLInputElement).value || null)"
           class="w-full px-2 py-1.5 text-sm"
         />
@@ -255,7 +255,7 @@ function removeExtraHost(h: string) {
       <div class="space-y-1.5">
         <label class="text-xs font-medium text-base-content/70 uppercase tracking-caps">{{ t('ui.apps.AdvancedSection.user') }}</label>
         <Input
-          :model-value="modelValue.user ?? ''" aria-label="User" placeholder="1000:1000"
+          :model-value="modelValue.user ?? ''" :aria-label="t('texts.user')" placeholder="1000:1000"
           @input="update('user', ($event.target as HTMLInputElement).value || null)"
           class="w-full px-2 py-1.5 text-sm"
         />
@@ -264,7 +264,7 @@ function removeExtraHost(h: string) {
     <div class="space-y-1.5">
       <label class="text-xs font-medium text-base-content/70 uppercase tracking-caps">{{ t('ui.apps.AdvancedSection.commandOverride') }}</label>
       <Input
-        :model-value="modelValue.command ?? ''" aria-label="Command override" placeholder="/bin/sh -c 'echo hello'"
+        :model-value="modelValue.command ?? ''" :aria-label="t('texts.commandOverride')" placeholder="/bin/sh -c 'echo hello'"
         @input="update('command', ($event.target as HTMLInputElement).value || null)"
         class="w-full px-2 py-1.5 text-sm font-mono"
       />
@@ -276,7 +276,7 @@ function removeExtraHost(h: string) {
         <label class="text-xs font-medium text-base-content/70 uppercase tracking-caps">{{ t('ui.apps.AdvancedSection.cpuLimit') }}</label>
         <Input
           type="number" min="0" max="64" step="0.1"
-          :model-value="modelValue.cpuLimit ?? ''" aria-label="CPU limit" placeholder="e.g. 0.5"
+          :model-value="modelValue.cpuLimit ?? ''" :aria-label="t('texts.cpuLimit')" placeholder="e.g. 0.5"
           @input="update('cpuLimit', ($event.target as HTMLInputElement).value ? +($event.target as HTMLInputElement).value : null)"
           class="w-full px-2 py-1.5 text-sm"
         />
@@ -284,7 +284,7 @@ function removeExtraHost(h: string) {
       <div class="space-y-1.5">
         <label class="text-xs font-medium text-base-content/70 uppercase tracking-caps">{{ t('ui.apps.AdvancedSection.memoryLimit') }}</label>
         <Input
-          :model-value="modelValue.memoryLimit ?? ''" aria-label="Memory limit" placeholder="e.g. 512m, 2g"
+          :model-value="modelValue.memoryLimit ?? ''" :aria-label="t('texts.memoryLimit')" placeholder="e.g. 512m, 2g"
           @input="update('memoryLimit', ($event.target as HTMLInputElement).value || null)"
           class="w-full px-2 py-1.5 text-sm"
         />

@@ -5,6 +5,7 @@ import { ArrowRightIcon, CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAle
 import { useSource } from '../../lib/widget-data'
 import { trpc } from '../../lib/trpc'
 import { requestApp } from '../../lib/app-focus'
+import { alertText } from '../../lib/alert-text'
 
 // One line above the widgets: whether anything needs attention on the server,
 // from the alerts HSI raises (disks, arrays, space, backups, certificate) and
@@ -21,8 +22,8 @@ const state = computed(() => {
   const critical = list.filter(a => a.severity === 'critical')
   const warning = list.filter(a => a.severity !== 'critical')
   const first = critical[0] ?? warning[0]
-  if (critical.length) return { tone: 'bad' as const, icon: CircleAlertIcon, text: t('widgets.band.critical', { n: critical.length }, critical.length), detail: first?.message, go: { app: 'monitor', section: undefined as string | undefined } }
-  if (warning.length) return { tone: 'warn' as const, icon: TriangleAlertIcon, text: t('widgets.band.warning', { n: warning.length }, warning.length), detail: first?.message, go: { app: 'monitor', section: undefined as string | undefined } }
+  if (critical.length) return { tone: 'bad' as const, icon: CircleAlertIcon, text: t('widgets.band.critical', { n: critical.length }, critical.length), detail: first && alertText(first.message), go: { app: 'monitor', section: undefined as string | undefined } }
+  if (warning.length) return { tone: 'warn' as const, icon: TriangleAlertIcon, text: t('widgets.band.warning', { n: warning.length }, warning.length), detail: first && alertText(first.message), go: { app: 'monitor', section: undefined as string | undefined } }
   const u = update?.data.value
   if (u?.hasUpdate && u.latest) return { tone: 'info' as const, icon: InfoIcon, text: t('widgets.band.update', { v: u.latest }), detail: undefined, go: { app: 'settings', section: 'updates' } }
   return { tone: 'ok' as const, icon: CircleCheckIcon, text: t('widgets.band.ok'), detail: undefined, go: null }

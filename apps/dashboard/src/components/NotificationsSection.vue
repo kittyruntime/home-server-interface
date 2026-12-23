@@ -167,8 +167,8 @@ function deliveryDot(d: Delivery): string {
 
 function deliveryText(d: Delivery): string {
   if (d.status === 'sent') return t('uis.settings.NotificationsSection.delivered')
-  if (d.status === 'failed') return d.error || 'Failed'
-  return d.attempts > 0 ? `Retrying (attempt ${d.attempts + 1} of 3): ${d.error}` : 'Queued'
+  if (d.status === 'failed') return d.error || t('texts.failed')
+  return d.attempts > 0 ? t('texts.retryingAttemptOf3', { p0: d.attempts + 1, p1: d.error }) : t('texts.queued')
 }
 
 function formatTime(at: string | Date): string {
@@ -205,7 +205,7 @@ function formatTime(at: string | Date): string {
               <div class="flex-1 min-w-0 basis-48">
                 <div class="flex items-center gap-2">
                   <span class="text-sm font-medium text-base-content truncate">{{ c.name }}</span>
-                  <Badge variant="secondary">{{ c.type === 'smtp' ? 'email' : 'webhook' }}</Badge>
+                  <Badge variant="secondary">{{ c.type === 'smtp' ? $t('texts.email') : 'webhook' }}</Badge>
                   <Badge variant="outline" v-if="c.secretsUnreadable" class="bg-error/10 text-error">{{ $t('ui.settings.NotificationsSection.secretsUnreadable') }}</Badge>
                 </div>
                 <p class="text-xs text-base-content/70 font-mono truncate mt-0.5">{{ connectorTarget(c) }}</p>

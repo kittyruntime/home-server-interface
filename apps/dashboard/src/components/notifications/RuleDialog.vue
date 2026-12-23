@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ref, computed } from 'vue'
 import { trpc } from '../../lib/trpc'
@@ -6,6 +7,8 @@ import Modal from '../ui/Modal.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   rule: null | { id: string; name: string; sourcePrefix: string; minSeverity: string; connectorIds: string; enabled: boolean }
@@ -34,7 +37,7 @@ try {
   selectedIds.value = []
 }
 
-const options = computed(() => [{ id: 'inapp', name: 'In-app (bell)' }, ...props.connectors])
+const options = computed(() => [{ id: 'inapp', name: t('uis.settings.NotificationsSection.inAppBell') }, ...props.connectors])
 
 async function save() {
   if (saving.value) return
@@ -55,7 +58,7 @@ async function save() {
     }
     emit('saved')
   } catch (e: any) {
-    saveError.value = e?.message ?? 'Failed to save rule'
+    saveError.value = e?.message ?? t('texts.failedToSaveRule')
   } finally {
     saving.value = false
   }
@@ -66,33 +69,33 @@ async function save() {
   <Modal panel-class="w-full max-w-sm" @close="emit('close')">
     <template #header>
       <h3 class="text-sm font-semibold text-base-content">
-        {{ rule ? 'Edit rule' : 'Add rule' }}
+        {{ rule ? t('texts.editRule') : t('texts.addRule') }}
       </h3>
     </template>
 
     <div class="p-5 space-y-4">
       <div class="space-y-1.5">
-        <label class="block text-xs text-base-content/70">Name</label>
-        <Input v-model="name" placeholder="All alerts" />
+        <label class="block text-xs text-base-content/70">{{ t('texts.name') }}</label>
+        <Input v-model="name" :placeholder="t('texts.allAlerts')" />
       </div>
 
       <div class="space-y-1.5">
-        <label class="block text-xs text-base-content/70">Source prefix</label>
-        <Input v-model="sourcePrefix" placeholder="empty = all sources, e.g. storage." class="font-mono" />
+        <label class="block text-xs text-base-content/70">{{ t('texts.sourcePrefix') }}</label>
+        <Input v-model="sourcePrefix" :placeholder="t('texts.emptyAllSourcesEGStorage')" class="font-mono" />
       </div>
 
       <div class="space-y-1.5">
-        <label class="block text-xs text-base-content/70">Min severity</label>
+        <label class="block text-xs text-base-content/70">{{ t('texts.minSeverity') }}</label>
         <NativeSelect v-model="minSeverity">
-          <NativeSelectOption value="info">Info</NativeSelectOption>
-          <NativeSelectOption value="warning">Warning</NativeSelectOption>
-          <NativeSelectOption value="critical">Critical</NativeSelectOption>
+          <NativeSelectOption value="info">{{ t('texts.info') }}</NativeSelectOption>
+          <NativeSelectOption value="warning">{{ t('texts.warning') }}</NativeSelectOption>
+          <NativeSelectOption value="critical">{{ t('texts.critical') }}</NativeSelectOption>
         </NativeSelect>
-        <p class="text-xs text-base-content/70">Events below this severity are ignored.</p>
+        <p class="text-xs text-base-content/70">{{ t('texts.eventsBelowThisSeverityAreIgnored') }}</p>
       </div>
 
       <div class="space-y-1.5">
-        <label class="block text-xs text-base-content/70">Targets</label>
+        <label class="block text-xs text-base-content/70">{{ t('texts.targets') }}</label>
         <label
           v-for="opt in options" :key="opt.id"
           class="flex items-center gap-2 text-sm text-base-content/80 cursor-pointer"
@@ -100,12 +103,12 @@ async function save() {
           <Checkbox :model-value="selectedIds.includes(opt.id)" @update:model-value="checked => selectedIds = checked === true ? [...selectedIds, opt.id] : selectedIds.filter(id => id !== opt.id)" />
           {{ opt.name }}
         </label>
-        <p v-if="selectedIds.length === 0" class="text-xs text-error">Pick at least one target.</p>
+        <p v-if="selectedIds.length === 0" class="text-xs text-error">{{ t('texts.pickAtLeastOneTarget') }}</p>
       </div>
 
       <label class="flex items-center gap-2 text-sm text-base-content/80 cursor-pointer">
         <Checkbox v-model="enabled" />
-        Enabled
+        {{ t('texts.enabled') }}
       </label>
 
       <p v-if="saveError" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ saveError }}</p>
@@ -113,13 +116,13 @@ async function save() {
 
     <template #footer>
       <div class="flex-1" />
-      <Button variant="ghost" size="sm" type="button" @click="emit('close')">Cancel</Button>
+      <Button variant="ghost" size="sm" type="button" @click="emit('close')">{{ t('texts.cancel') }}</Button>
       <Button size="sm"
         type="button"
         :disabled="saving || !name.trim() || selectedIds.length === 0"
         @click="save"
       >
-        {{ saving ? 'Saving…' : 'Save' }}
+        {{ saving ? t('texts.saving') : t('texts.save') }}
       </Button>
     </template>
   </Modal>

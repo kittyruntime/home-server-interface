@@ -1,5 +1,6 @@
 import { formatBytes } from './file-details'
 import { numberFormat, relativeFormat } from './intl-cache'
+import { tr } from './tr.ts'
 
 // What a custom widget shows: an expression over its sources' data, then a
 // format. `$1.data.count` is the value at that path in the first source;
@@ -172,7 +173,7 @@ export function formatValue(v: unknown, o: FormatOptions): string {
   if (o.format === 'text') return wrap(typeof v === 'object' ? JSON.stringify(v) : String(v))
   if (o.format === 'bool') {
     const yes = v === true || v === 1 || v === '1' || (typeof v === 'string' && /^(true|yes|on|ok|up)$/i.test(v))
-    return yes ? (o.yes || 'Yes') : (o.no || 'No')
+    return yes ? (o.yes || tr('texts.yes', 'Yes')) : (o.no || tr('texts.no', 'No'))
   }
   if (o.format === 'date') {
     const n = toNumber(v)

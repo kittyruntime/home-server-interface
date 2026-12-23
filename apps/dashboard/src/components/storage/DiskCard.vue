@@ -106,20 +106,20 @@ function lvMountpoint(lv: { vgName: string; name: string; path: string }): strin
             <span class="text-2xs text-base-content/70 tabular-nums">{{ fmtBytes(disk.size) }}</span>
             <span v-if="disk.isSystem" class="inline-flex items-center gap-1 text-2xs font-semibold px-1.5 py-0.5 rounded-sm bg-warning/10 text-warning border border-warning/20">
               <CircleAlertIcon class="w-2.5 h-2.5" aria-hidden="true" />
-              SYSTEM
+              {{ t('texts.system3') }}
             </span>
             <span v-if="disk.isRemovable" class="text-2xs px-1.5 py-0.5 rounded-sm bg-info/10 text-info border border-info/20">USB</span>
             <!-- Whole-disk RAID/LVM member: read-only, SMART only -->
             <Button variant="outline" size="xs" v-if="roleOf(disk)" @click="openRole(roleOf(disk)!)"
-              :tooltip="'This disk is used by ' + roleLabel(roleOf(disk)!) + '. Only the SMART check is available.'"
+              :tooltip="t('texts.diskUsedBy', { p0: roleLabel(roleOf(disk)!) })"
               class="text-2xs bg-info/10 text-info border-info/20 hover:bg-info/20">{{ roleLabel(roleOf(disk)!) }} →</Button>
           </div>
-          <div v-if="disk.byId" class="text-2xs font-mono text-base-content/70 mt-0.5 truncate" :title="`/dev/disk/by-id/${disk.byId}: stable name, unlike /dev/${disk.name}`">/dev/disk/by-id/{{ disk.byId }}</div>
+          <div v-if="disk.byId" class="text-2xs font-mono text-base-content/70 mt-0.5 truncate" :title="t('texts.devDiskByIdStableNameUnlike', { p0: disk.byId, p1: disk.name })">/dev/disk/by-id/{{ disk.byId }}</div>
           <div v-if="disk.isSystem" class="text-2xs text-warning mt-0.5">{{ t('ui.storage.DiskCard.operatingSystemDiskNoModifications') }}</div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <!-- Health badge -->
-          <Tip text="S.M.A.R.T. health">
+          <Tip :text="t('texts.sMARTHealth')">
             <Badge as="button" variant="outline" @click="emit('toggleSmart')" :aria-expanded="smartOpen"
               :class="['gap-1.5 text-2xs font-semibold px-2 py-1 rounded-lg transition-colors',
                        status === 'passed' ? 'bg-success/10 border-success/25 text-success hover:bg-success/20' :
@@ -177,7 +177,7 @@ function lvMountpoint(lv: { vgName: string; name: string; path: string }): strin
                   :class="status === 'passed' ? 'bg-success' : status === 'warning' ? 'bg-warning' : status === 'failed' ? 'bg-error' : 'bg-base-content/30'" />
                 <span class="text-xs font-semibold"
                   :class="status === 'passed' ? 'text-success' : status === 'warning' ? 'text-warning' : status === 'failed' ? 'text-error' : 'text-base-content/70'">
-                  {{ smartHealth(sc) === 'passed' ? 'PASSED' : smartHealth(sc) === 'failed' ? 'FAILED' : 'NO HEALTH STATUS' }}
+                  {{ smartHealth(sc) === 'passed' ? t('texts.passed') : smartHealth(sc) === 'failed' ? t('texts.failed2') : t('texts.noHealthStatus') }}
                 </span>
                 <span v-for="w in sc.warnings ?? []" :key="w" class="text-2xs text-warning">· {{ w }}</span>
               </div>
@@ -293,7 +293,7 @@ function lvMountpoint(lv: { vgName: string; name: string; path: string }): strin
                 <span class="font-mono text-xs text-base-content/80">/dev/{{ part.name }}</span>
                 <span class="text-2xs text-base-content/70 tabular-nums">{{ fmtBytes(part.size) }}</span>
                 <span v-if="part.fstype" class="text-2xs font-mono px-1.5 py-0.5 rounded-sm bg-base-200 text-base-content/70 uppercase border border-base-300">{{ part.fstype }}</span>
-                <span v-else-if="!roleOf(part)" class="text-2xs text-base-content/40">unformatted</span>
+                <span v-else-if="!roleOf(part)" class="text-2xs text-base-content/40">{{ t('texts.unformatted') }}</span>
                 <!-- Role: RAID member -->
                 <Button variant="outline" size="xs" v-if="memberOwner(part, 'raid')" @click="emit('navigate', { kind: 'array', name: memberOwner(part, 'raid')! })"
                   class="text-2xs bg-info/10 text-info border-info/20 hover:bg-info/20">
@@ -311,7 +311,7 @@ function lvMountpoint(lv: { vgName: string; name: string; path: string }): strin
               <div v-if="part.mountpoint" class="text-2xs font-mono text-base-content/70 mt-0.5">↳ {{ part.mountpoint }}</div>
               <div v-if="part.usageTotal > 0" class="mt-1.5 flex items-center gap-2">
                 <Progress class="w-24 h-0.5 bg-base-200 rounded-full" :model-value="usagePct(part)" :indicator-class="['rounded-full', usageBarClass(usagePct(part))]" />
-                <span class="text-2xs text-base-content/70 tabular-nums">{{ fmtBytes(part.usageFree) }} free</span>
+                <span class="text-2xs text-base-content/70 tabular-nums">{{ fmtBytes(part.usageFree) }} {{ t('texts.free') }}</span>
               </div>
               <!-- Nested: LVs of the VG this partition is a PV of -->
               <div v-if="memberOwner(part, 'lvm') && lvsOfVg(memberOwner(part, 'lvm')!).length" class="mt-1.5 space-y-1">

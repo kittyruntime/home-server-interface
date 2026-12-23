@@ -10,6 +10,9 @@ import mobileNav from './en/mobileNav'
 import loginPage from './en/loginPage'
 import limits from './en/limits'
 import networkList from './en/networkList'
+import texts from './en/texts'
+import alertText from './en/alertText'
+import * as sets from './en/sets'
 import usage from './en/usage'
 import appIssue from './en/appIssue'
 import vmEdit from './en/vmEdit'
@@ -970,6 +973,9 @@ export default {
   loginPage,
   limits,
   networkList,
+  texts,
+  alertText,
+  ...sets,
   usage,
   appIssue,
   vmEdit,

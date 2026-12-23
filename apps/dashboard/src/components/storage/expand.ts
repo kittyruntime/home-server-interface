@@ -1,5 +1,6 @@
 // Expand a volume (#7): labels for the options and for an expansion under
 // way. No Vue imports, so it is tested directly.
+import { tr } from '../../lib/tr.ts'
 
 export type ExpandMode = 'vgFree' | 'addDisk' | 'raidAddDisk' | 'mirrorGrow'
 
@@ -18,16 +19,16 @@ function size(n: number): string {
 }
 
 export function optionLabel(mode: ExpandMode, gain: number): string {
-  return `${LABEL[mode]} (+${size(gain)})`
+  return `${tr(`expandOption.${mode}`, LABEL[mode])} (+${size(gain)})`
 }
 
 /** The line a volume page shows while an expansion is pending. */
 export function expansionLine(e: { phase: string; error?: string }, reshapePercent: number | null): string {
-  if (e.phase === 'failed') return `Expansion failed: ${e.error ?? 'unknown error'}`
+  if (e.phase === 'failed') return tr('texts.expansionFailed', `Expansion failed: ${e.error ?? 'unknown error'}`, { p0: e.error ?? '?' })
   if (e.phase !== 'reshape') return ''
   return reshapePercent != null
-    ? `Expanding: reshape ${Math.round(reshapePercent)}%, then the filesystem`
-    : 'Expanding: the filesystem grows once the array is ready'
+    ? tr('texts.expandingReshape', `Expanding: reshape ${Math.round(reshapePercent)}%, then the filesystem`, { p0: Math.round(reshapePercent) })
+    : tr('texts.expandingWait', 'Expanding: the filesystem grows once the array is ready')
 }
 
 /** Erasing a disk, or rewriting a whole array: these need a backup. */

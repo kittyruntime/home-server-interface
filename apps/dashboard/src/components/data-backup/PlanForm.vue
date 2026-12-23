@@ -7,7 +7,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { trpc } from '../../lib/trpc'
 import { applyPlanned, previewErrorOf } from '../../lib/plan'
 import { randomId } from '../../lib/uuid'
-import { defaultRepository, emptyPlanForm, planFormOf, planPayload, WEEKDAYS, type PlanStatusLike } from '../../lib/backup'
+import { defaultRepository, emptyPlanForm, planFormOf, planPayload, WEEKDAYS, weekday, type PlanStatusLike } from '../../lib/backup'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -49,7 +49,7 @@ async function save() {
   error.value = ''
   try {
     await applyPlanned('backup.plan.save', { plan: planPayload(form.value) }, {
-      title: props.plan ? `Edit the plan ${form.value.name.trim()}` : `Create the plan ${form.value.name.trim()}`,
+      title: props.plan ? t('texts.editThePlan', { p0: form.value.name.trim() }) : t('texts.createThePlan', { p0: form.value.name.trim() }),
       actionLabel: t('uis.backups.PlanForm.savePlan'),
     })
     emit('saved')
@@ -65,8 +65,8 @@ async function save() {
 <template>
   <form class="frost rounded-xl text-base-content overflow-hidden p-5 space-y-4" @submit.prevent="save">
     <div class="flex items-center justify-between gap-3">
-      <h3 class="text-sm font-semibold text-base-content">{{ plan ? 'Edit plan' : 'New plan' }}</h3>
-      <Badge variant="secondary" v-if="plan">{{ plan.type === 'sync' ? 'Sync' : 'Versions' }}</Badge>
+      <h3 class="text-sm font-semibold text-base-content">{{ plan ? $t('texts.editPlan') : $t('texts.newPlan') }}</h3>
+      <Badge variant="secondary" v-if="plan">{{ plan.type === 'sync' ? $t('texts.sync') : $t('texts.versions') }}</Badge>
     </div>
 
     <fieldset v-if="!plan">
@@ -87,7 +87,7 @@ async function save() {
     </fieldset>
 
     <label class="block text-xs text-base-content/80">{{ $t('ui.backups.PlanForm.planName') }}
-      <Input v-model="form.name" required maxlength="80" class="mt-1" :placeholder="form.type === 'sync' ? 'Nightly media mirror' : 'Photos'" />
+      <Input v-model="form.name" required maxlength="80" class="mt-1" :placeholder="form.type === 'sync' ? $t('texts.nightlyMediaMirror') : $t('texts.photos')" />
     </label>
 
     <!-- Versions -->
@@ -133,10 +133,10 @@ async function save() {
       </label>
       <label class="flex items-center gap-2 text-xs text-base-content/80"><Checkbox v-model="form.sync.remote" /> {{ $t('ui.backups.PlanForm.useARemoteSshTarget') }}</label>
       <div class="grid gap-3 sm:grid-cols-2">
-        <label class="text-xs text-base-content/80">{{ form.sync.direction === 'push' ? 'NAS source' : 'Target source' }}
+        <label class="text-xs text-base-content/80">{{ form.sync.direction === 'push' ? $t('texts.nasSource') : $t('texts.targetSource') }}
           <Input v-model="form.sync.source" required class="mt-1 font-mono" laceholder="/mnt/data" />
         </label>
-        <label class="text-xs text-base-content/80">{{ form.sync.direction === 'push' ? 'Destination' : 'NAS destination' }}
+        <label class="text-xs text-base-content/80">{{ form.sync.direction === 'push' ? $t('texts.destination') : $t('texts.nasDestination') }}
           <Input v-model="form.sync.destination" required class="mt-1 font-mono" laceholder="/mnt/backup" />
         </label>
       </div>
@@ -179,7 +179,7 @@ async function save() {
       </label>
       <label v-if="form.schedule.every === 'weekly'" class="text-xs text-base-content/80">{{ $t('ui.backups.PlanForm.day') }}
         <NativeSelect wrapper-class="mt-1" v-model.number="form.schedule.weekday">
-          <NativeSelectOption v-for="(d, i) in WEEKDAYS" :key="d" :value="i">{{ d }}</NativeSelectOption>
+          <NativeSelectOption v-for="(d, i) in WEEKDAYS" :key="d" :value="i">{{ weekday(i) }}</NativeSelectOption>
         </NativeSelect>
       </label>
       <label v-if="form.schedule.every === 'daily' || form.schedule.every === 'weekly'" class="text-xs text-base-content/80">{{ $t('ui.backups.PlanForm.hour') }}
@@ -192,7 +192,7 @@ async function save() {
 
     <div class="flex items-center justify-between gap-4">
       <span class="text-sm text-base-content/80">{{ $t('ui.backups.PlanForm.enabled') }}</span>
-      <Tip text="Run on the schedule"><Switch v-model="form.enabled" /></Tip>
+      <Tip :text="$t('texts.runOnTheSchedule')"><Switch v-model="form.enabled" /></Tip>
     </div>
 
     <p v-if="error" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ error }}</p>

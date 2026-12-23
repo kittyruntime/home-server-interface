@@ -82,17 +82,17 @@ const targets = computed(() => vgTargets({
     :title="name"
     :loading="!loaded && !error"
     :error="(error || lvmError) && !vg ? (error || lvmError) : ''"
-    :gone="loaded && !loading && !lvmError && !vg ? { text: 'This volume group is no longer there.', back: 'Back to Volume groups' } : undefined"
+    :gone="loaded && !loading && !lvmError && !vg ? { text: t('texts.thisVolumeGroupIsNoLongerThere'), back: t('texts.backToVolumeGroups') } : undefined"
     @back="emit('navigate', 'pools')"
   >
     <template v-if="vg" #chips>
-      <span class="text-2xs px-1.5 py-0.5 rounded-sm border border-base-300 bg-base-200 text-base-content/80">{{ vg.pvCount }} {{ vg.pvCount === 1 ? 'physical volume' : 'physical volumes' }}</span>
-      <span class="text-2xs px-1.5 py-0.5 rounded-sm border border-base-300 bg-base-200 text-base-content/80">{{ vg.lvCount }} {{ vg.lvCount === 1 ? 'logical volume' : 'logical volumes' }}</span>
+      <span class="text-2xs px-1.5 py-0.5 rounded-sm border border-base-300 bg-base-200 text-base-content/80">{{ t('texts.pvCount', { n: vg.pvCount }, vg.pvCount) }}</span>
+      <span class="text-2xs px-1.5 py-0.5 rounded-sm border border-base-300 bg-base-200 text-base-content/80">{{ t('texts.lvCount', { n: vg.lvCount }, vg.lvCount) }}</span>
     </template>
     <template v-if="vg" #figure>
       <div class="flex items-baseline gap-2">
         <span class="font-figure font-bold text-2xl tabular-nums text-base-content">{{ fmtBytes(vg.size) }}</span>
-        <span class="text-xs text-base-content/70">{{ vg.free > 0 ? `${fmtBytes(vg.free)} free` : "no free space" }}</span>
+        <span class="text-xs text-base-content/70">{{ vg.free > 0 ? t('texts.free2', { p0: fmtBytes(vg.free) }) : t('texts.noFreeSpace') }}</span>
       </div>
     </template>
 
@@ -115,7 +115,7 @@ const targets = computed(() => vgTargets({
                 :class="['w-full flex items-center justify-between gap-3 rounded-lg border border-base-300 bg-base-100 px-3 py-2 text-sm text-left', volumeOf[lv.name] && 'hover:border-base-300 transition-colors']"
                 @click="volumeOf[lv.name] && emit('navigate', { kind: 'volume', id: volumeOf[lv.name]!.id })">
                 <span class="font-mono text-xs w-28 shrink-0 truncate">{{ lv.name }}</span>
-                <span class="flex-1 min-w-0 truncate text-base-content/80">{{ volumeOf[lv.name] ? volumeOf[lv.name]!.name : 'No filesystem' }} <span v-if="volumeOf[lv.name]?.mountPoint" class="font-mono text-xs text-base-content/70">{{ volumeOf[lv.name]!.mountPoint }}</span></span>
+                <span class="flex-1 min-w-0 truncate text-base-content/80">{{ volumeOf[lv.name] ? volumeOf[lv.name]!.name : t('texts.noFilesystem') }} <span v-if="volumeOf[lv.name]?.mountPoint" class="font-mono text-xs text-base-content/70">{{ volumeOf[lv.name]!.mountPoint }}</span></span>
                 <span class="tabular-nums text-xs text-base-content/70 shrink-0">{{ fmtBytes(lv.size) }}</span>
                 <span v-if="volumeOf[lv.name]" aria-hidden="true" class="text-base-content/70">→</span>
               </component>

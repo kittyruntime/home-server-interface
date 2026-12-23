@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 /* Compact block-distribution diagram for a RAID level, used in the "choose a
    level" step of the create wizard. Purely illustrative, not proportional
    to a real stripe/parity layout, just enough to make striping vs mirroring
@@ -31,7 +34,7 @@ const BLOCK_CLASS: Record<Block['kind'], string> = {
 </script>
 
 <template>
-  <div class="flex items-end justify-center gap-1.5" role="img" :aria-label="`${props.level === 10 ? 'mirrored pairs, striped' : props.level === 1 ? 'identical copies on every drive' : props.level === 5 ? 'data and parity spread across drives' : 'data striped across drives'}`">
+  <div class="flex items-end justify-center gap-1.5" role="img" :aria-label="props.level === 10 ? t('texts.mirroredPairsStriped') : props.level === 1 ? t('texts.identicalCopiesOnEveryDrive') : props.level === 5 ? t('texts.dataAndParitySpreadAcrossDrives') : t('texts.dataStripedAcrossDrives')">
     <div v-for="(drive, i) in LAYOUTS[props.level]" :key="i" class="flex flex-col items-center gap-1">
       <div class="flex flex-col-reverse gap-0.5">
         <div

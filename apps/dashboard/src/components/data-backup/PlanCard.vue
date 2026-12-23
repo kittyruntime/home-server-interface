@@ -47,7 +47,7 @@ async function runNow() {
     await trpc.backup.runNow.mutate({ id: props.plan.id })
     emit('changed')
   } catch (e) {
-    error.value = e instanceof Error && e.message ? e.message : 'Failed to start the backup'
+    error.value = e instanceof Error && e.message ? e.message : t('texts.failedToStartTheBackup')
   } finally {
     starting.value = false
   }
@@ -60,7 +60,7 @@ async function remove() {
       title: t('uis.backups.PlanCard.removeThePlan', { p0: props.plan.name }),
       actionLabel: t('uis.backups.PlanCard.removePlan'),
       danger: true,
-      notice: props.plan.type === 'versions' ? 'The versions already in the repository are kept.' : 'The files already copied are kept.',
+      notice: props.plan.type === 'versions' ? t('texts.theVersionsAlreadyInTheRepositoryAre') : t('texts.theFilesAlreadyCopiedAreKept'),
     })
     emit('changed')
   } catch (e) {
@@ -75,7 +75,7 @@ async function remove() {
     <div class="min-w-0">
       <div class="flex flex-wrap items-center gap-2">
         <h3 class="min-w-0 break-words text-sm font-medium text-base-content">{{ plan.name }}</h3>
-        <Badge variant="secondary">{{ plan.type === 'sync' ? 'Sync' : 'Versions' }}</Badge>
+        <Badge variant="secondary">{{ plan.type === 'sync' ? t('texts.sync') : t('texts.versions') }}</Badge>
         <Badge variant="secondary" v-if="!plan.enabled">{{ t('ui.backups.PlanCard.paused') }}</Badge>
       </div>
       <p class="mt-1 font-mono text-2xs text-base-content/70 [overflow-wrap:anywhere]" :title="route">{{ route }}</p>
@@ -88,20 +88,20 @@ async function remove() {
 
     <div class="mt-3 grid gap-2 text-2xs text-base-content/70 sm:grid-cols-3">
       <span>{{ scheduleLabel(plan.schedule as Schedule) }}</span>
-      <span>{{ t('uip.backups.PlanCard.nextRun', { p0: plan.enabled ? untilLabel(plan.nextRun) : 'Paused' }) }}</span>
+      <span>{{ t('uip.backups.PlanCard.nextRun', { p0: plan.enabled ? untilLabel(plan.nextRun) : t('texts.paused') }) }}</span>
       <span :class="TONE_CLASS[last.tone]" class="break-words">{{ last.text }}</span>
     </div>
     <p v-if="error" role="alert" class="mt-2 status-text text-error"><span class="status-tag">[ERR]</span> {{ error }}</p>
 
     <div class="mt-4 flex flex-wrap gap-1">
       <Button size="xs" :disabled="running || starting" @click="runNow">
-        <BusyLabel :busy="starting || running" :busy-label="running ? 'Running' : 'Starting'">{{ t('ui.backups.PlanCard.runNow') }}</BusyLabel>
+        <BusyLabel :busy="starting || running" :busy-label="running ? t('texts.running') : t('texts.starting')">{{ t('ui.backups.PlanCard.runNow') }}</BusyLabel>
       </Button>
       <Button variant="ghost" size="xs" @click="emit('edit')">{{ t('ui.backups.PlanCard.edit') }}</Button>
       <Button variant="ghost" size="xs" @click="history = true">{{ t('ui.backups.PlanCard.history') }}</Button>
       <Button variant="ghost" size="xs" class="text-error" @click="remove">{{ t('ui.backups.PlanCard.remove') }}</Button>
     </div>
 
-    <RunHistory v-if="history" kind="runs" :id="plan.id" :title="`History of ${plan.name}`" @close="history = false" />
+    <RunHistory v-if="history" kind="runs" :id="plan.id" :title="t('texts.historyOf', { p0: plan.name })" @close="history = false" />
   </article>
 </template>

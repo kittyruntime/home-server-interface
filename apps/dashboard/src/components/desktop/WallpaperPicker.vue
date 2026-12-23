@@ -89,7 +89,7 @@ async function reset() {
             v-for="c in SWATCHES" :key="c"
             variant="outline"
             size="icon"
-            :aria-label="`Color ${c}`"
+            :aria-label="t('texts.color', { p0: c })"
             :style="{ backgroundColor: c }"
             class="size-8 rounded-lg hover:opacity-80"
             @click="pickColor(c)"

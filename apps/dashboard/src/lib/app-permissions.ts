@@ -20,7 +20,7 @@ export interface PermissionSource {
 export function appPermissions(app: PermissionSource): Permission[] {
   const permissions: Permission[] = app.volumes.map(volume => ({
     kind: 'Storage',
-    title: `${volume.readOnlyDefault ? tr('lib.app_permissions.read', 'Read') : 'Read and write'} ${volume.label}`,
+    title: `${volume.readOnlyDefault ? tr('lib.app_permissions.read', 'Read') : tr('texts.readAndWrite', 'Read and write')} ${volume.label}`,
     detail: volume.target,
     ...(volume.readOnlyDefault ? { note: tr('lib.app_permissions.readOnly', 'Read-only') } : {}),
   }))

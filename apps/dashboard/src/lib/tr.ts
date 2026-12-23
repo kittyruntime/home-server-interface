@@ -3,12 +3,14 @@
 // app connects them to vue-i18n (i18n/labels.ts).
 export type Params = Record<string, unknown>
 
-let translate: (key: string, english: string, params?: Params) => string = (_key, english) => english
+type Translate = (key: string, english: string, params?: Params, plural?: number) => string
+let translate: Translate = (_key, english) => english
 
-export function tr(key: string, english: string, params?: Params): string {
-  return translate(key, english, params)
+/** `plural`: the count that picks the form, when the message has several. */
+export function tr(key: string, english: string, params?: Params, plural?: number): string {
+  return translate(key, english, params, plural)
 }
 
-export function setTranslator(fn: (key: string, english: string, params?: Params) => string) {
+export function setTranslator(fn: Translate) {
   translate = fn
 }

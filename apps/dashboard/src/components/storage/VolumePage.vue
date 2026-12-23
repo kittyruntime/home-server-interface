@@ -95,7 +95,7 @@ async function load() {
     gone.value = !volume.value
     if (volume.value) emit('named', volume.value.name)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Could not read the volume'
+    error.value = e instanceof Error ? e.message : t('texts.couldNotReadTheVolume')
   } finally {
     loading.value = false
   }
@@ -103,12 +103,12 @@ async function load() {
 watch(() => props.id, () => { loading.value = true; tab.value = 'overview'; void load() }, { immediate: true })
 
 const REDUNDANCY: Record<string, string> = {
-  none: 'No redundancy', raid0: 'Striped, no redundancy', raid1: 'Mirror',
+  none: t('texts.noRedundancy'), raid0: t('texts.stripedNoRedundancy'), raid1: t('texts.mirror'),
   raid4: 'RAID 4', raid5: 'RAID 5', raid6: 'RAID 6', raid10: 'RAID 10',
   raidz1: 'RAID-Z1', raidz2: 'RAID-Z2', raidz3: 'RAID-Z3',
 }
 const LAYER: Record<string, string> = {
-  filesystem: 'Folder', lv: 'Logical volume', vg: 'Volume group', array: 'RAID array', partition: 'Partition', disk: 'Disk',
+  filesystem: t('texts.folder'), lv: t('texts.logicalVolume2'), vg: t('texts.volumeGroup'), array: t('texts.raidArray'), partition: t('texts.partition'), disk: t('texts.disk2'),
 }
 
 const health = computed(() => {
@@ -186,7 +186,7 @@ const luks = computed(() => {
     :subtitle="volume ? (volume.mountPoint ?? `/dev/${volume.device}`) : ''"
     :loading="loading"
     :error="error"
-    :gone="gone ? { text: 'This volume is no longer there.', back: 'Back to Volumes' } : undefined"
+    :gone="gone ? { text: t('texts.thisVolumeIsNoLongerThere'), back: t('texts.backToVolumes') } : undefined"
     @back="emit('navigate', 'volumes')"
   >
     <template v-if="volume" #chips>
@@ -247,7 +247,7 @@ const luks = computed(() => {
 
         <p class="text-xs text-base-content/70">
           <span v-if="volume.fstype" class="font-mono">{{ volume.fstype }}</span>
-          <template v-if="volume.tolerates"> {{ t('uip.storage.VolumePage.survivesFailed', { p0: volume.tolerates, p1: volume.tolerates === 1 ? 'disk' : 'disks' }) }}</template>
+          <template v-if="volume.tolerates"> {{ t('uip.storage.VolumePage.survivesFailed', { p0: volume.tolerates, p1: volume.tolerates === 1 ? t('texts.disk') : t('texts.disks2') }) }}</template>
           <template v-else-if="volume.state !== 'missing'"> {{ t('ui.storage.VolumePage.aFailedDiskLosesThis') }}</template>
         </p>
 
@@ -258,7 +258,7 @@ const luks = computed(() => {
             <template v-if="volume.usedBy.places.length">{{ t('ui.storage.VolumePage.itsPlacesAndTheirShares') }}</template>
           </p>
           <p v-if="volume.usedBy.apps.length" class="mt-2 status-text text-warning">
-            <span class="status-tag">[WARN]</span> {{ t('uip.storage.VolumePage.dataHereRemoveFirst', { p0: volume.usedBy.apps.join(', '), p1: volume.usedBy.apps.length === 1 ? 'stores' : 'store', p2: volume.usedBy.apps.length === 1 ? 'it' : 'them' }) }}
+            <span class="status-tag">[WARN]</span> {{ t('texts.appsKeepData', { p0: volume.usedBy.apps.join(', ') }, volume.usedBy.apps.length) }}
           </p>
           <p v-if="removeError" role="alert" class="mt-2 status-text text-error"><span class="status-tag">[ERR]</span> {{ removeError }}</p>
           <Button variant="destructive" size="sm" class="mt-3" :disabled="volume.usedBy.apps.length > 0" @click="removeVolume">{{ t('ui.storage.VolumePage.removeVolume') }}</Button>

@@ -28,4 +28,5 @@ watchEffect(() => {
 
 // Plain modules ask through lib/tr: the message when this language has it,
 // else their English text.
-setTranslator((key, english, params) => i18n.global.te(key) ? i18n.global.t(key, params ?? {}) : english)
+setTranslator((key, english, params, plural) => !i18n.global.te(key) ? english
+  : plural === undefined ? i18n.global.t(key, params ?? {}) : i18n.global.t(key, params ?? {}, plural))

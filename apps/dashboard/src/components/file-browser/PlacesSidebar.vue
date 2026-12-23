@@ -90,7 +90,7 @@ function onBookmarkZoneDrop(e: DragEvent) {
                   <PlaceIcon :icon="place.icon" :root="place.id === '__root__'" class="size-4 text-sm opacity-70" />
                   <span>{{ place.name }}</span>
                 </SidebarMenuButton>
-                <SidebarMenuAction show-on-hover :aria-label="`Properties of ${place.name}`" @click.stop="emit('openProperties', place)">
+                <SidebarMenuAction show-on-hover :aria-label="t('texts.propertiesOf', { p0: place.name })" @click.stop="emit('openProperties', place)">
                   <InfoIcon aria-hidden="true" />
                 </SidebarMenuAction>
               </SidebarMenuItem>

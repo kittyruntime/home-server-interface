@@ -19,7 +19,7 @@ type Repository = Status['repositories'][number]
 const props = defineProps<{ repository: Repository; plans: Status['plans'] }>()
 const emit = defineEmits<{ edit: []; changed: [] }>()
 
-const TYPE_LABEL: Record<Repository['type'], string> = { local: 'Local', sftp: 'SFTP', s3: 'S3', rest: 'REST', rclone: 'Cloud' }
+const TYPE_LABEL: Record<Repository['type'], string> = { local: t('texts.local'), sftp: 'SFTP', s3: 'S3', rest: 'REST', rclone: t('texts.cloud') }
 
 const error = ref('')
 const starting = ref<'' | 'quick' | 'full'>('')
@@ -40,7 +40,7 @@ async function check(full: boolean) {
     await trpc.backup.checkNow.mutate({ id: props.repository.id, full })
     emit('changed')
   } catch (e) {
-    error.value = e instanceof Error && e.message ? e.message : 'Failed to start the check'
+    error.value = e instanceof Error && e.message ? e.message : t('texts.failedToStartTheCheck')
   } finally {
     starting.value = ''
   }
@@ -76,7 +76,7 @@ async function remove() {
 
     <div class="mt-3 grid gap-2 text-2xs text-base-content/70 sm:grid-cols-2">
       <span :class="TONE_CLASS[last.tone]" class="break-words">{{ last.text }}</span>
-      <span>{{ t('uip.backups.RepositoryCard.nextCheck', { p0: repository.check.every === 'off' ? 'Off' : untilLabel(repository.nextCheck) }) }}</span>
+      <span>{{ t('uip.backups.RepositoryCard.nextCheck', { p0: repository.check.every === 'off' ? t('texts.off') : untilLabel(repository.nextCheck) }) }}</span>
     </div>
     <p v-if="error" role="alert" class="mt-2 status-text text-error"><span class="status-tag">[ERR]</span> {{ error }}</p>
 
@@ -84,7 +84,7 @@ async function remove() {
     <div class="mt-4 flex flex-wrap gap-1">
       <Button size="xs" @click="restoring = true">{{ t('ui.backups.RepositoryCard.browseAndRestore') }}</Button>
       <Button variant="outline" size="xs" :disabled="checking || !!starting" @click="check(false)">
-        <BusyLabel :busy="starting === 'quick' || checking" :busy-label="checking ? 'Checking' : 'Starting'">{{ t('ui.backups.RepositoryCard.check') }}</BusyLabel>
+        <BusyLabel :busy="starting === 'quick' || checking" :busy-label="checking ? t('texts.checking2') : t('texts.starting')">{{ t('ui.backups.RepositoryCard.check') }}</BusyLabel>
       </Button>
     </div>
     <div class="mt-1 flex flex-wrap gap-1">
@@ -99,6 +99,6 @@ async function remove() {
 
     <PasswordReveal v-if="revealing" mode="ask" :repository="repository" @close="revealing = false" />
     <RestoreDialog v-if="restoring" :repository="repository" :plans="plans" @close="restoring = false" />
-    <RunHistory v-if="history" kind="checks" :id="repository.id" :title="`Checks of ${repository.name}`" @close="history = false" />
+    <RunHistory v-if="history" kind="checks" :id="repository.id" :title="t('texts.checksOf', { p0: repository.name })" @close="history = false" />
   </article>
 </template>

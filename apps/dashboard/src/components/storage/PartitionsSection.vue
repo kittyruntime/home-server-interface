@@ -193,7 +193,7 @@ function openUmount(dev: BlockDev) { umountDlg.value?.open(dev) }
     <ConfirmDestroyDialog
       v-if="partInitDlg"
       :title="t('ui.storage.PhysicalDisksSection.createPartitionTable')"
-      subtitle="Writes a new GPT partition table: all existing data on the disk will be lost."
+      :subtitle="t('texts.writesANewGptPartitionTableAll')"
       :confirm-word="partInitDlg.disk.name"
       action-label="Create partition table"
       busy-label="Creating…"
