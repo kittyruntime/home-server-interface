@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageDetail } from '../../lib/page-title'
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
 import type { Component } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -32,6 +33,7 @@ function openProcesses(key: string | null) {
 // A pause is for the reading at hand: the next opening is live again.
 onUnmounted(() => { livePaused.value = false })
 const navItems = computed(() => (Object.keys(icons) as SectionId[]).map(id => ({ id, label: t(`monitor.nav.${id}`), icon: icons[id] })))
+usePageDetail('monitor', () => navItems.value.find(n => n.id === active.value)?.label)
 </script>
 
 <template>

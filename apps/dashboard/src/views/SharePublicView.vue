@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageTitle } from '../lib/page-title'
 import { useI18n } from 'vue-i18n'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import { Card } from '@/components/ui/card'
@@ -23,6 +24,7 @@ const unlockError = ref('')
 const loadError = ref('')
 const subPath = ref('')
 const entries = ref<{ name: string; type: 'dir' | 'file'; size: number | null }[]>([])
+usePageTitle(() => [info.value?.state === 'ok' && 'name' in info.value ? info.value.name : t('pageTitle.shared')])
 
 function fmtBytes(n: number | null | undefined) {
   if (n == null) return ''

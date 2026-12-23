@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageTitle } from '../lib/page-title'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MonitorOffIcon } from '@lucide/vue'
@@ -20,6 +21,7 @@ const token = decodeURIComponent(location.hash.replace(/^#/, ''))
 useWallToken(token.startsWith('hsi_wall_') ? token : null)
 
 const board = ref<{ name: string; widgets: BoardWidget[] } | null>(null)
+usePageTitle(() => [board.value?.name])
 const viewer = ref<Viewer>({ isAdmin: false, storage: false })
 provideViewer(viewer)
 const failure = ref<'missing' | 'revoked' | 'offline' | null>(token.startsWith('hsi_wall_') ? null : 'missing')

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageDetail } from '../../lib/page-title'
 import { useI18n } from 'vue-i18n'
 import FileTypeIcon from './FileTypeIcon.vue'
 import FolderGlyph from './FolderGlyph.vue'
@@ -103,6 +104,7 @@ const versionsAvailable = ref(false)
 const folderFsType = ref<string | undefined>(undefined)
 const permissionsApply = computed(() => fsHasPermissions(folderFsType.value))
 let versionsSeq = 0
+usePageDetail('files', () => currentPath.value?.split('/').filter(Boolean).at(-1))
 watch(currentPath, async path => {
   const mine = ++versionsSeq
   versionsAvailable.value = false

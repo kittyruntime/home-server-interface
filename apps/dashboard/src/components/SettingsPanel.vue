@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageDetail } from '../lib/page-title'
 import { useI18n } from 'vue-i18n'
 import AppPage from '@/components/ui/AppPage.vue'
 import { pageTitleShown } from '@/components/ui/page'
@@ -124,6 +125,7 @@ const ICONS: Record<SectionId, Component> = {
 const navItems = computed(() => visibleNav.value.map(n => ({
   id: n.id, label: t(`settings.nav.${n.label}`), icon: ICONS[n.id], group: n.group && t(`settings.groups.${n.group}`),
 })))
+usePageDetail('settings', () => (listing.value ? undefined : navItems.value.find(n => n.id === active.value)?.label))
 </script>
 
 <template>

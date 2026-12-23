@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageDetail } from '../../lib/page-title'
 import { useI18n } from 'vue-i18n'
 import { defineAsyncComponent, nextTick, onMounted, ref } from 'vue'
 import { useAuth } from '../../lib/auth'
@@ -34,6 +35,8 @@ async function openNew() {
   await nextTick()
   appListRef.value?.openNew()
 }
+
+usePageDetail('apps', () => (appsView.value === 'store' ? t('ui.store.AppStorePanel.appStore') : undefined))
 
 defineExpose({ openNew })
 </script>

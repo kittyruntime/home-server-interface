@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { pageDetail, usePageTitle } from '../lib/page-title'
 import { useI18n } from 'vue-i18n'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { ref, computed, defineAsyncComponent, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../lib/auth'
 import { useAlerts } from '../composables/useAlerts'
-import { useDesktop, type AppId, type SettingsSection } from '../lib/desktop'
+import { APP_LABEL, useDesktop, type AppId, type SettingsSection } from '../lib/desktop'
 import { pendingApp, pendingAppFocus, pendingFolder, pendingPlaceAccess, pendingSettings } from '../lib/app-focus'
 import { useSystemNotifications } from '../lib/systemNotifications'
 import { useNotifications } from '../lib/notifications'
@@ -55,7 +56,7 @@ const router = useRouter()
 const route = useRoute()
 const { isAdmin, mustChangePassword, logout } = useAuth()
 const { appHasAlerts } = useAlerts()
-const { desktopMode, openApp } = useDesktop()
+const { desktopMode, openApp, windows } = useDesktop()
 const { unread } = useSystemNotifications()
 const { notifications: operations } = useNotifications()
 
@@ -154,6 +155,14 @@ const activeAppLabel = computed(() => {
   if (activeApp.value === 'assistant') return t('apps.assistant')
   if (activeApp.value === 'activity') return t('apps.activity')
   return t('uis.views.DashboardLayout.overview')
+})
+
+// The tab says which app is open; over the desktop, the window in front.
+usePageTitle(() => {
+  if (!onDesktop.value) return [activeAppLabel.value, pageDetail(activeApp.value)]
+  const front = [...windows.value].filter(w => !w.minimized).sort((a, b) => b.zIndex - a.zIndex)[0]
+  if (!front) return [t('uis.views.DashboardLayout.overview')]
+  return front.appId === 'file-preview' ? [front.filePreview?.name] : [APP_LABEL[front.appId], pageDetail(front.appId)]
 })
 
 // Settings on one of its sections. On a phone the section is a page of its own,

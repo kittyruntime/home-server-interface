@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageTitle } from '../lib/page-title'
 import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted, watch } from 'vue'
 import { TRPCClientError } from '@trpc/client'
@@ -21,6 +22,7 @@ import HsiMark from '../components/ui/HsiMark.vue'
 import { ArchiveRestoreIcon, BellRingIcon, CheckIcon, ChevronRightIcon, FolderOpenIcon, HardDriveIcon, LockIcon, LockOpenIcon } from '@lucide/vue'
 
 const { t } = useI18n()
+usePageTitle(() => [t('pageTitle.setup')])
 
 /* First-run setup assistant (#12): the one-time link from the installer
    creates the administrator, then the server's identity, then next steps. */

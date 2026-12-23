@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageTitle } from '../lib/page-title'
 import { useI18n } from 'vue-i18n'
 import { ArrowBigUpIcon, CheckIcon, CircleAlertIcon, EyeIcon, EyeOffIcon } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -15,6 +16,7 @@ import { Spinner } from '@/components/ui/spinner'
 import LoginScene from '../components/login/LoginScene.vue'
 
 const { t } = useI18n()
+usePageTitle(() => [t('login.signIn')])
 
 const router = useRouter()
 const { login, loginCode } = useAuth()

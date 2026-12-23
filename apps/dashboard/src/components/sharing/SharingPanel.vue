@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageDetail } from '../../lib/page-title'
 import { computed, ref, watch } from 'vue'
 import type { Component } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -31,6 +32,7 @@ function openJournal(share: string) {
 // The journal opens unfiltered from the menu; "See all" filters it once.
 watch(active, v => { if (v !== 'journal') journalShare.value = undefined })
 const navItems = computed(() => (Object.keys(icons) as SectionId[]).map(id => ({ id, label: t(`sharing.nav.${id}`), icon: icons[id] })))
+usePageDetail('sharing', () => (isAdmin.value ? navItems.value.find(n => n.id === active.value)?.label : undefined))
 
 const service = ref<SharingService | null>(null)
 const serviceLoading = ref(true)

@@ -51,7 +51,7 @@ function when(r: Run): string {
   if (!props.byDay) return relativeTime(r.latest, Date.now(), locale.value)
   const end = clock.value.format(r.latest)
   const start = clock.value.format(r.earliest)
-  return start === end ? end : `${start} – ${end}`
+  return start === end ? end : `${start} - ${end}`
 }
 </script>
 

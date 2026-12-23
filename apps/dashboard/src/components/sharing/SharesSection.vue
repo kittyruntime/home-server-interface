@@ -232,7 +232,7 @@ const protocols = (s: ShareListRow) => [s.smb && 'SMB', s.nfs && 'NFS', s.sftp &
                   <span v-if="s.connected > 0" class="inline-flex items-center gap-1.5 font-medium text-base-content">
                     <span class="size-1.5 rounded-full bg-success" aria-hidden="true" />{{ s.connected }}
                   </span>
-                  <span v-else class="text-base-content/50"><span aria-hidden="true">–</span><span class="sr-only">{{ t('sharing.list.nobodyConnected') }}</span></span>
+                  <span v-else class="text-base-content/50"><span aria-hidden="true">-</span><span class="sr-only">{{ t('sharing.list.nobodyConnected') }}</span></span>
                 </td>
               </tr>
             </tbody>

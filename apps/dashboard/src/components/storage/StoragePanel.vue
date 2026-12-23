@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePageDetail } from '../../lib/page-title'
 import { loadZfs, zfs } from './zfs-data'
 import SnapshotsSection from './SnapshotsSection.vue'
 import PoolsSection from './PoolsSection.vue'
@@ -87,6 +88,7 @@ const ICONS: Record<StorageSection, Component> = {
 const { lvmVGs } = useStorageData()
 const navItems = computed(() => visibleSections({ snapshots: !!zfs.value?.available || lvmVGs.value.length > 0 })
   .map(id => ({ id, label: SECTION_LABELS[id], icon: ICONS[id] })))
+usePageDetail('storage', () => crumbs.value.at(-1)?.label ?? navItems.value.find(n => n.id === active.value)?.label)
 </script>
 
 <template>
