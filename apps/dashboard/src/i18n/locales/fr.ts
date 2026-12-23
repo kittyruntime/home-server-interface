@@ -10,6 +10,7 @@ import unmanaged from './fr/unmanaged'
 import mobileNav from './fr/mobileNav'
 import loginPage from './fr/loginPage'
 import limits from './fr/limits'
+import networkList from './fr/networkList'
 import usage from './fr/usage'
 import appIssue from './fr/appIssue'
 import vmEdit from './fr/vmEdit'
@@ -639,6 +640,7 @@ export default {
     },
     network: {
       label: 'Votre ordinateur est sur',
+      add: 'Autoriser un autre réseau de ce serveur…',
       yours: 'celui-ci',
       others: 'Ce serveur est aussi sur',
       allow: 'Autoriser {network}',
@@ -968,6 +970,7 @@ export default {
   mobileNav,
   loginPage,
   limits,
+  networkList,
   usage,
   appIssue,
   vmEdit,

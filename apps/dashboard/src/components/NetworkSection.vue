@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import PageHeader from './ui/PageHeader.vue'
+import SearchInput from './ui/SearchInput.vue'
+import { ChevronRightIcon } from '@lucide/vue'
+import { FIRST_ROWS, interfaceUp, matchInterface, splitInterfaces } from '../lib/network-list'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -47,8 +50,29 @@ async function load() {
   }
 }
 
-// ── Editing one interface ────────────────────────────────────────────────────
+// ── The list ─────────────────────────────────────────────────────────────────
 const editing = ref<string | null>(null)
+const query = ref('')
+const showIdle = ref(false)
+const groups = computed(() => {
+  const { used, idle } = splitInterfaces((status.value?.interfaces ?? []).filter(i => matchInterface(i, query.value)))
+  return [{ id: 'used', list: used }, { id: 'idle', list: idle }].filter(g => g.list.length)
+})
+// With one or two in use, everything is said at once.
+const inUse = computed(() => (status.value?.interfaces ?? []).filter(interfaceUp).length)
+const toggled = ref<Record<string, boolean>>({})
+const isOpen = (i: Iface) => editing.value === i.device || (toggled.value[i.device] ?? (interfaceUp(i) && inUse.value <= 2))
+function toggle(i: Iface) {
+  toggled.value = { ...toggled.value, [i.device]: !isOpen(i) }
+  if (editing.value === i.device) editing.value = null
+}
+const STATES = ['connected', 'connecting', 'disconnected', 'unavailable', 'unmanaged']
+const stateText = (state: string) => {
+  const known = STATES.find(x => state.startsWith(x))
+  return known ? t(`networkList.state.${known}`) : state
+}
+
+// ── Editing one interface ────────────────────────────────────────────────────
 const form = ref({ method: 'auto' as 'auto' | 'manual', address: '', gateway: '', dns: '' })
 const formError = ref('')
 
@@ -183,61 +207,75 @@ onUnmounted(() => clearInterval(timer))
         </div>
       </Alert>
 
-      <Card v-for="i in status.interfaces" :key="i.device" class="block gap-0 py-0 p-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="font-mono text-sm font-semibold text-base-content">{{ i.device }}</span>
-              <Badge variant="secondary">{{ i.type }}</Badge>
-              <Badge v-if="i.method" variant="outline">{{ i.method === 'manual' ? 'Manual' : 'DHCP' }}</Badge>
-              <span class="text-xs text-base-content/70">{{ i.state }}</span>
-            </div>
-            <p v-if="i.connection" class="text-xs text-base-content/70 mt-0.5">{{ i.connection }}</p>
-          </div>
-          <Button v-if="i.managed && editing !== i.device && !status.unavailable" variant="outline" size="sm" @click="edit(i)">{{ t('ui.settings.NetworkSection.change') }}</Button>
-        </div>
+      <SearchInput v-if="status.interfaces.length > FIRST_ROWS" v-model="query" :placeholder="t('networkList.search')" :aria-label="t('networkList.search')" />
 
-        <dl class="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
-          <dt class="text-base-content/70">{{ t('ui.settings.NetworkSection.address') }}</dt>
-          <dd class="font-mono text-base-content/80">{{ i.addresses.join(', ') || 'none' }}</dd>
-          <dt class="text-base-content/70">{{ t('ui.settings.NetworkSection.gateway') }}</dt>
-          <dd class="font-mono text-base-content/80">{{ i.gateway || 'none' }}</dd>
-          <dt class="text-base-content/70">DNS</dt>
-          <dd class="font-mono text-base-content/80">{{ i.dns.join(', ') || 'none' }}</dd>
-        </dl>
-        <p v-if="!i.managed" class="mt-2 text-xs text-base-content/70">{{ t('ui.settings.NetworkSection.networkmanagerDoesNotManageThis') }}</p>
-
-        <form v-if="editing === i.device" class="mt-4 space-y-3 border-t pt-4" @submit.prevent="apply(i)">
-          <ToggleGroup type="single" variant="tabs" size="sm" :model-value="form.method" :aria-label="t('ui.settings.NetworkSection.addressing')"
-            @update:model-value="v => { if (v === 'auto' || v === 'manual') form.method = v }">
-            <ToggleGroupItem value="auto">DHCP</ToggleGroupItem>
-            <ToggleGroupItem value="manual">{{ t('ui.settings.NetworkSection.manual') }}</ToggleGroupItem>
-          </ToggleGroup>
-          <div v-if="form.method === 'manual'" class="grid gap-3 sm:grid-cols-2">
-            <div class="space-y-1">
-              <Label :for="`addr-${i.device}`" class="text-xs">{{ t('ui.settings.NetworkSection.addressWithPrefix') }}</Label>
-              <Input :id="`addr-${i.device}`" v-model="form.address" placeholder="192.168.1.20/24" class="font-mono" required />
+      <template v-for="g in groups" :key="g.id">
+        <Button v-if="g.id === 'idle' && !query" variant="ghost" size="sm" class="-ml-2" :aria-expanded="showIdle" @click="showIdle = !showIdle">
+          <ChevronRightIcon class="size-4 transition-transform" :class="showIdle && 'rotate-90'" aria-hidden="true" />{{ t('networkList.idle', { n: g.list.length }, g.list.length) }}
+        </Button>
+        <!-- One line an interface; the rest opens under it. -->
+        <Card v-if="g.id === 'used' || showIdle || query" class="block gap-0 divide-y divide-base-300 overflow-hidden py-0">
+          <div v-for="i in g.list" :key="i.device">
+            <button type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left outline-none hover:bg-base-200/50 focus-visible:bg-base-200/60" :aria-expanded="isOpen(i)" @click="toggle(i)">
+              <span class="size-2 shrink-0 rounded-full" :class="interfaceUp(i) ? 'bg-success' : 'bg-base-content/30'" aria-hidden="true" />
+              <span class="min-w-0 flex-1">
+                <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span class="truncate font-mono text-sm font-medium text-base-content">{{ i.device }}</span>
+                  <Badge v-if="servedFrom(i)" variant="secondary">{{ t('networkList.inUse') }}</Badge>
+                </span>
+                <span class="block truncate font-mono text-xs text-base-content/70">{{ i.addresses.join(', ') || stateText(i.state) }}</span>
+              </span>
+              <span v-if="i.method" class="shrink-0 text-xs text-base-content/60">{{ i.method === 'manual' ? t('ui.settings.NetworkSection.manual') : 'DHCP' }}</span>
+              <ChevronRightIcon class="size-4 shrink-0 text-base-content/50 transition-transform" :class="isOpen(i) && 'rotate-90'" aria-hidden="true" />
+            </button>
+            <div v-if="isOpen(i)" class="px-4 pb-4 pl-9">
+              <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
+                <dt class="text-base-content/70">{{ t('ui.settings.NetworkSection.gateway') }}</dt>
+                <dd class="font-mono text-base-content/80">{{ i.gateway || '-' }}</dd>
+                <dt class="text-base-content/70">DNS</dt>
+                <dd class="font-mono text-base-content/80">{{ i.dns.join(', ') || '-' }}</dd>
+                <template v-if="i.connection">
+                  <dt class="text-base-content/70">{{ t('networkList.connection') }}</dt>
+                  <dd class="text-base-content/80">{{ i.connection }} · {{ i.type }}</dd>
+                </template>
+              </dl>
+              <p v-if="!i.managed" class="mt-2 text-xs text-base-content/70">{{ t('ui.settings.NetworkSection.networkmanagerDoesNotManageThis') }}</p>
+              <Button v-else-if="editing !== i.device && !status.unavailable" variant="outline" size="sm" class="mt-3" @click="edit(i)">{{ t('ui.settings.NetworkSection.change') }}</Button>
+              <form v-if="editing === i.device" class="mt-4 space-y-3 border-t border-base-300 pt-4" @submit.prevent="apply(i)">
+                <ToggleGroup type="single" variant="tabs" size="sm" :model-value="form.method" :aria-label="t('ui.settings.NetworkSection.addressing')"
+                  @update:model-value="v => { if (v === 'auto' || v === 'manual') form.method = v }">
+                  <ToggleGroupItem value="auto">DHCP</ToggleGroupItem>
+                  <ToggleGroupItem value="manual">{{ t('ui.settings.NetworkSection.manual') }}</ToggleGroupItem>
+                </ToggleGroup>
+                <div v-if="form.method === 'manual'" class="grid gap-3 sm:grid-cols-2">
+                  <div class="space-y-1">
+                    <Label :for="`addr-${i.device}`" class="text-xs">{{ t('ui.settings.NetworkSection.addressWithPrefix') }}</Label>
+                    <Input :id="`addr-${i.device}`" v-model="form.address" placeholder="192.168.1.20/24" class="font-mono" required />
+                  </div>
+                  <div class="space-y-1">
+                    <Label :for="`gw-${i.device}`" class="text-xs">{{ t('ui.settings.NetworkSection.gateway') }}</Label>
+                    <Input :id="`gw-${i.device}`" v-model="form.gateway" placeholder="192.168.1.1" class="font-mono" />
+                  </div>
+                </div>
+                <div class="space-y-1">
+                  <Label :for="`dns-${i.device}`" class="text-xs">{{ t('uip.settings.NetworkSection.dnsServers', { p0: form.method === 'auto' ? ` ${t('networkList.fromDhcp')}` : '' }) }}</Label>
+                  <Input :id="`dns-${i.device}`" v-model="form.dns" placeholder="1.1.1.1, 9.9.9.9" class="font-mono" />
+                </div>
+                <Alert v-if="newAddress(i)" variant="warning" role="note" class="block text-xs">
+                  {{ t('ui.settings.NetworkSection.theDashboardWillMoveTo') }} <span>{{ newAddress(i) }}</span>{{ t('ui.settings.NetworkSection.open') }}
+                  <span>{{ newUrl(newAddress(i)!) }}</span> {{ t('ui.settings.NetworkSection.andKeepTheChangeThere') }}
+                </Alert>
+                <p v-if="formError" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ formError }}</p>
+                <div class="flex gap-2">
+                  <Button type="submit" size="sm">{{ t('ui.settings.NetworkSection.review') }}</Button>
+                  <Button type="button" variant="ghost" size="sm" @click="editing = null">{{ t('ui.settings.NetworkSection.cancel') }}</Button>
+                </div>
+              </form>
             </div>
-            <div class="space-y-1">
-              <Label :for="`gw-${i.device}`" class="text-xs">{{ t('ui.settings.NetworkSection.gateway') }}</Label>
-              <Input :id="`gw-${i.device}`" v-model="form.gateway" placeholder="192.168.1.1" class="font-mono" />
-            </div>
           </div>
-          <div class="space-y-1">
-            <Label :for="`dns-${i.device}`" class="text-xs">{{ t('uip.settings.NetworkSection.dnsServers', { p0: form.method === 'auto' ? ' (empty: from DHCP)' : '' }) }}</Label>
-            <Input :id="`dns-${i.device}`" v-model="form.dns" placeholder="1.1.1.1, 9.9.9.9" class="font-mono" />
-          </div>
-          <Alert v-if="newAddress(i)" variant="warning" role="note" class="block text-xs">
-            {{ t('ui.settings.NetworkSection.theDashboardWillMoveTo') }} <span>{{ newAddress(i) }}</span>{{ t('ui.settings.NetworkSection.open') }}
-            <span>{{ newUrl(newAddress(i)!) }}</span> {{ t('ui.settings.NetworkSection.andKeepTheChangeThere') }}
-          </Alert>
-          <p v-if="formError" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ formError }}</p>
-          <div class="flex gap-2">
-            <Button type="submit" size="sm">{{ t('ui.settings.NetworkSection.review') }}</Button>
-            <Button type="button" variant="ghost" size="sm" @click="editing = null">{{ t('ui.settings.NetworkSection.cancel') }}</Button>
-          </div>
-        </form>
-      </Card>
+        </Card>
+      </template>
+      <p v-if="query && !groups.length" class="py-6 text-center text-sm text-base-content/70">{{ t('networkList.noMatch', { q: query }) }}</p>
 
       <p v-if="!status.unavailable && !status.interfaces.length" class="text-sm text-base-content/70">{{ t('ui.settings.NetworkSection.noNetworkInterfaceFound') }}</p>
     </div>

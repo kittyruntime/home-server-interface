@@ -1,12 +1,19 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Button } from '@/components/ui/button'
+import { FIRST_ROWS, sortPorts } from '../../../lib/network-list'
 import LiveChart from '../LiveChart.vue'
 import PerfStat from './PerfStat.vue'
 import { curve, tick, RESOURCE_COLOR, type Perf } from '../../../lib/perf-live'
 import { fmtRate, niceBytes } from '../../../lib/perf-math'
 
-// Every network port at once, one line each, like the disks.
-defineProps<{ nets: Perf['nets'] }>()
+// The network ports, one line each, like the disks. A server with many shows
+// the first ones: each line draws its own curves.
+const props = defineProps<{ nets: Perf['nets'] }>()
+const all = ref(false)
+const ordered = computed(() => sortPorts(props.nets))
+const shown = computed(() => (all.value ? ordered.value : ordered.value.slice(0, FIRST_ROWS)))
 const { t } = useI18n()
 const color = RESOURCE_COLOR.net
 const series = (name: string) => [
@@ -22,7 +29,7 @@ const addrs = (n: Perf['nets'][number], family: string) => n.addrs.filter(a => a
 <template>
   <div>
     <ul class="divide-y divide-base-300/70">
-      <li v-for="n in nets" :key="n.name"
+      <li v-for="n in shown" :key="n.name"
         class="grid items-center gap-x-6 gap-y-2 py-3 first:pt-0 @2xl:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,20rem)]">
         <div class="min-w-0">
           <p class="flex items-center gap-2">
@@ -43,6 +50,9 @@ const addrs = (n: Perf['nets'][number], family: string) => n.addrs.filter(a => a
         </dl>
       </li>
     </ul>
+    <Button v-if="ordered.length > FIRST_ROWS" variant="ghost" size="sm" class="-ml-2 mt-1" :aria-expanded="all" @click="all = !all">
+      {{ all ? t('networkList.less') : t('networkList.more', { n: ordered.length - shown.length }, ordered.length - shown.length) }}
+    </Button>
     <p class="mt-3 flex flex-wrap gap-x-4 text-2xs text-base-content/70">
       <span class="flex items-center gap-1.5"><span class="h-0.5 w-4" :style="{ backgroundColor: color }" aria-hidden="true" />{{ t('monitor.perf.receive') }}</span>
       <span class="flex items-center gap-1.5"><span class="w-4 border-t-2 border-dashed" :style="{ borderColor: color }" aria-hidden="true" />{{ t('monitor.perf.send') }}</span>

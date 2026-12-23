@@ -9,6 +9,7 @@ import unmanaged from './en/unmanaged'
 import mobileNav from './en/mobileNav'
 import loginPage from './en/loginPage'
 import limits from './en/limits'
+import networkList from './en/networkList'
 import usage from './en/usage'
 import appIssue from './en/appIssue'
 import vmEdit from './en/vmEdit'
@@ -638,6 +639,7 @@ export default {
     },
     network: {
       label: 'Your computer is on',
+      add: 'Allow another network of this server…',
       yours: 'this one',
       others: 'This server is also on',
       allow: 'Allow {network}',
@@ -967,6 +969,7 @@ export default {
   mobileNav,
   loginPage,
   limits,
+  networkList,
   usage,
   appIssue,
   vmEdit,

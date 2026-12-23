@@ -91,7 +91,8 @@ Ubuntu, `nfs-utils` elsewhere). From Linux: `sudo mount -t nfs <nas>:<path> /mnt
 from macOS, `nfs://<nas><path>` in the Finder's Connect to Server.
 
 A server with several network cards has an address on each network. **Connect**
-starts on the network you are on and lets you pick another; for NFS it always gives
+starts on the network you are on and lets you pick another (from a list when there
+are more than three); for NFS it always gives
 the address of a network that may mount the share, and says so when yours may not.
 The share editor offers the server's other networks to allow in one click.
 

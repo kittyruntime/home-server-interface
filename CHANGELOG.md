@@ -46,6 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every app has the same page: the same width, margins, title and place for its
   actions, whether it has sections (Storage, Monitor, Sharing, Settings) or not
   (Apps, App Store, Virtual machines).
+- Settings > Network is a list, one line an interface, with the rest a click away:
+  the one with the way out first, spare ports apart, and a search when there are
+  many. Monitor shows the first network ports and the others on demand.
 - Sharing > Shared folders: how to connect is shorter, with the copy button beside
   each address.
 - Settings > Alert thresholds is a table, with what each reading is now. Nothing is

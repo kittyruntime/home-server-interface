@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { PlusIcon } from '@lucide/vue'
+import { SIDE_BY_SIDE } from '../../lib/network-list'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -75,6 +76,12 @@ const otherNetworks = computed(() => {
   return [...new Set((props.service?.addresses ?? []).map(a => a.network))].filter(n => !listed.includes(n))
 })
 const addNetwork = (n: string) => { e.value.nfsClients = `${e.value.nfsClients.trim()} ${n}`.trim() }
+// The list goes back to its first line: it adds, it does not hold a value.
+function onNetworkPicked(event: Event) {
+  const list = event.target as HTMLSelectElement
+  if (list.value) addNetwork(list.value)
+  list.value = ''
+}
 const noProtocol = computed(() => !e.value.smb && !e.value.nfs && !e.value.sftp)
 const nfsIncomplete = computed(() => e.value.nfs && !e.value.nfsClients.trim())
 const canSave = computed(() => !noProtocol.value && !nfsIncomplete.value && (!!s || !!e.value.placeId))
@@ -227,7 +234,12 @@ async function save() {
                   :aria-invalid="nfsIncomplete || undefined" />
                 <span class="block text-xs" :class="nfsIncomplete ? 'text-error' : 'text-base-content/70'">{{ nfsIncomplete ? t('sharing.editor.nfsClientsNeeded') : t('sharing.nfs.clientsHelp') }}</span>
               </label>
-              <div v-if="otherNetworks.length" class="flex flex-wrap items-center gap-2">
+              <NativeSelect v-if="otherNetworks.length > SIDE_BY_SIDE" model-value="" wrapper-class="w-full" class="text-sm" :aria-label="t('sharing.network.add')"
+                @change="onNetworkPicked">
+                <NativeSelectOption value="" disabled>{{ t('sharing.network.add') }}</NativeSelectOption>
+                <NativeSelectOption v-for="n in otherNetworks" :key="n" :value="n">{{ n }}</NativeSelectOption>
+              </NativeSelect>
+              <div v-else-if="otherNetworks.length" class="flex flex-wrap items-center gap-2">
                 <span class="text-xs text-base-content/70">{{ t('sharing.network.others') }}</span>
                 <Button v-for="n in otherNetworks" :key="n" type="button" variant="outline" size="xs" class="font-mono" :aria-label="t('sharing.network.allow', { network: n })" @click="addNetwork(n)"><PlusIcon class="size-3" aria-hidden="true" />{{ n }}</Button>
               </div>
