@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Install from source: the installer asks for the Go version the root worker really
+  needs (1.26.12) instead of 1.25.
+
 ## [1.105.0] - 2026-12-23
 
 ### Added

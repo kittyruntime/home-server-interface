@@ -1436,7 +1436,10 @@ if [[ "$FROM_SOURCE" -eq 1 ]]; then
   check_cmd() { command -v "$1" &>/dev/null || die "'$1' not found. $2"; success "$1 found"; }
   check_cmd node    "Install Node.js 22.12+ from https://nodejs.org/"
   check_cmd pnpm    "Install pnpm: npm install -g pnpm"
-  check_cmd go      "Install Go ≥ 1.25 from https://go.dev/dl/"
+  # go.mod is the only place that says which Go the worker needs.
+  GO_REQUIRED=$(awk '$1 == "go" { print $2; exit }' "$APP_DIR/apps/root-worker/go.mod")
+  [[ -n "$GO_REQUIRED" ]] || die "No Go version in apps/root-worker/go.mod"
+  check_cmd go      "Install Go ≥ $GO_REQUIRED from https://go.dev/dl/"
 
   NODE_VERSION_RAW=$(node --version)
   NODE_VERSION_RAW="${NODE_VERSION_RAW#v}"
@@ -1444,11 +1447,13 @@ if [[ "$FROM_SOURCE" -eq 1 ]]; then
   if ! (( (NODE_MAJOR == 22 && NODE_MINOR >= 12) || NODE_MAJOR > 22 )); then
     die "Node.js 22.12+ required, found $(node --version)"
   fi
-  GO_VERSION_RAW=$(cd "$APP_DIR/apps/root-worker" && go env GOVERSION)
+  # Asked in the worker's directory: Go 1.21+ fetches the version go.mod asks
+  # for, unless GOTOOLCHAIN=local forbids it (go then fails here).
+  GO_VERSION_RAW=$(cd "$APP_DIR/apps/root-worker" && go env GOVERSION) \
+    || die "Go $GO_REQUIRED+ required, found $(cd / && go env GOVERSION)"
   GO_VERSION_RAW="${GO_VERSION_RAW#go}"
-  IFS=. read -r GO_MAJOR GO_MINOR _ <<< "$GO_VERSION_RAW"
-  if ! (( GO_MAJOR > 1 || (GO_MAJOR == 1 && GO_MINOR >= 25) )); then
-    die "Go 1.25+ required, found go$GO_VERSION_RAW"
+  if [[ "$(printf '%s\n' "$GO_REQUIRED" "$GO_VERSION_RAW" | sort -V | head -n1)" != "$GO_REQUIRED" ]]; then
+    die "Go $GO_REQUIRED+ required, found go$GO_VERSION_RAW"
   fi
   NODE_BIN="$(command -v node)"
 

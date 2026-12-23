@@ -6,7 +6,7 @@ description: Local setup, dev servers, build and verify, monorepo layout and the
 ## Prerequisites
 
 - **Node.js 22.12+** and **pnpm**
-- **Go ≥ 1.25** (for the root-worker)
+- **Go ≥ 1.26.12** (for the root-worker)
 - **Docker**, to run the local NATS server (or a `nats-server` binary with JetStream)
 - `curl`, `openssl`
 
