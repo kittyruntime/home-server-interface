@@ -1,0 +1,38 @@
+// Réglages > Seuils d'alerte.
+export default {
+  title: 'Seuils d’alerte',
+  intro: 'Choisissez ce qui mérite une alerte sur ce serveur. Les disques en panne, grappes, sauvegardes et apps sont déjà surveillés, sans rien régler.',
+  notifications: 'Choisir où vont les alertes',
+  metric: 'Mesure',
+  now: 'Maintenant',
+  warning: 'Avertissement',
+  critical: 'Critique',
+  during: 'Pendant au moins',
+  minutes: '{n} min',
+  none: 'Aucun',
+  name: {
+    cpu: 'Processeur',
+    memory: 'Mémoire',
+    cpuTemp: 'Température du processeur',
+    network: 'Réseau',
+    diskUsage: 'Occupation des disques',
+    diskTemp: 'Température des disques',
+  },
+  hint: {
+    cpu: 'Tous les cœurs ensemble',
+    memory: 'Sans compter le cache',
+    cpuTemp: 'Le capteur le plus chaud',
+    network: 'Chaque port, en entrée ou en sortie',
+    diskUsage: 'Chaque emplacement',
+    diskTemp: 'Chaque disque, sans réveiller ceux en veille',
+  },
+  problem: {
+    empty: 'Indiquez un avertissement, un seuil critique ou les deux, ou désactivez la ligne.',
+    range: 'Un seuil est au-dessus de 0 et de {max} au plus.',
+    order: 'Le seuil critique doit être plus haut que l’avertissement.',
+  },
+  saved: 'Seuils d’alerte enregistrés',
+  discard: 'Annuler',
+  loadFailed: 'Impossible de charger les seuils',
+  saveFailed: 'Impossible d’enregistrer les seuils',
+}

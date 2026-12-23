@@ -134,7 +134,7 @@ const navItems = computed(() => visibleNav.value.map(n => ({
     <SectionList v-if="listing" class="settings-back flex-1 overflow-y-auto" :items="navItems" @select="openFromList" />
 
     <div v-else :key="phone ? active : ''" :class="['flex-1 overflow-y-auto', phone && 'settings-forward']">
-      <div :class="['p-4 sm:p-8', active === 'permissions' ? 'max-w-6xl' : active === 'login' ? 'max-w-5xl' : ['users', 'groups', 'places'].includes(active) ? 'max-w-3xl' : 'max-w-2xl']">
+      <div :class="['p-4 sm:p-8', active === 'permissions' ? 'max-w-6xl' : active === 'login' ? 'max-w-5xl' : active === 'alerting' ? 'max-w-4xl' : ['users', 'groups', 'places'].includes(active) ? 'max-w-3xl' : 'max-w-2xl']">
 
         <ProfileSection v-if="active === 'profile'" />
         <AiAccessSection v-else-if="active === 'ai'" />

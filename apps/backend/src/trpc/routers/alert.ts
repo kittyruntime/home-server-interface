@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import { router, storageProcedure } from '../index'
+import { adminProcedure, router, storageProcedure } from '../index'
 import { dispatchEvent, type Severity } from '../../services/notifications'
-
-const DEFAULT_THRESHOLDS = { diskUsageWarningPercent: 80, diskUsageCriticalPercent: 90 }
+import { readRules, saveRules, zRules } from '../../services/metric-rules'
+import { currentReadings, limitsChanged } from '../../services/metric-watch'
 
 type AlertRow = { source: string; target: string; message: string; severity: string }
 
@@ -36,23 +36,15 @@ export const alertRouter = router({
     return clearAlerts(rows, () => ctx.prisma.alert.deleteMany({ where: { id: { in: rows.map(r => r.id) } } }))
   }),
 
-  thresholds: storageProcedure.query(async ({ ctx }) => {
-    const row = await ctx.prisma.alertThreshold.findUnique({ where: { id: 'default' } })
-    return row ?? { id: 'default', ...DEFAULT_THRESHOLDS }
-  }),
+  // The limits set on the server's readings; a metric without one is not listed.
+  limits: adminProcedure.query(() => readRules()),
 
-  updateThresholds: storageProcedure
-    .input(z.object({
-      diskUsageWarningPercent: z.number().int().min(1).max(99),
-      diskUsageCriticalPercent: z.number().int().min(1).max(99),
-    }).refine(v => v.diskUsageCriticalPercent > v.diskUsageWarningPercent, {
-      message: 'Critical threshold must be higher than the warning threshold',
-    }))
-    .mutation(({ ctx, input }) =>
-      ctx.prisma.alertThreshold.upsert({
-        where:  { id: 'default' },
-        update: input,
-        create: { id: 'default', ...input },
-      }),
-    ),
+  // What each metric reads now, to choose a limit knowing it.
+  readings: adminProcedure.query(() => currentReadings()),
+
+  setLimits: adminProcedure.input(zRules).mutation(async ({ input }) => {
+    await saveRules(input)
+    void limitsChanged()
+    return readRules()
+  }),
 })

@@ -2,7 +2,7 @@
 export default {
   AlertsSection: {
     alerts: 'Alerts',
-    backgroundHealthChecksSampledEvery: 'Background health checks, sampled every 5 minutes. Thresholds live in',
+    backgroundHealthChecksSampledEvery: 'What HSI found while watching the server. Choose the limits in',
     settingsAlertThresholds: 'Settings > Alert thresholds',
     retry: 'Retry',
     filterBySource: 'Filter by source',

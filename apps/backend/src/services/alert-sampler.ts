@@ -167,42 +167,6 @@ async function checkSmart(): Promise<CheckOutcome> {
   return { found, checked }
 }
 
-async function getThresholds(): Promise<{ warning: number; critical: number }> {
-  const row = await prisma.alertThreshold.findUnique({ where: { id: 'default' } })
-  return {
-    warning: row?.diskUsageWarningPercent ?? 80,
-    critical: row?.diskUsageCriticalPercent ?? 90,
-  }
-}
-
-// One Place can share a filesystem with another (two Places under the same
-// mount): check each distinct path once, not once per Place, so a full
-// filesystem doesn't produce N identical alerts for N Places on it.
-async function checkDiskUsage(): Promise<CheckOutcome> {
-  const places = await prisma.place.findMany({ select: { path: true } })
-  const paths = [...new Set(places.map(p => p.path))]
-  const { warning, critical } = await getThresholds()
-  const found: CheckResult[] = []
-  const checked: string[] = []
-  for (const path of paths) {
-    let usage: { total: number; free: number }
-    try {
-      usage = await requestSync<{ total: number; free: number }>('root.fs.diskusage', { path, allowedRoot: '' }, 15_000)
-    } catch {
-      continue // unreadable this tick (e.g. Place path temporarily gone): leave any existing alert alone
-    }
-    if (usage.total <= 0) continue
-    checked.push(path)
-    const usedPercent = ((usage.total - usage.free) / usage.total) * 100
-    if (usedPercent >= critical) {
-      found.push({ target: path, message: `Disk usage: ${usedPercent.toFixed(1)}% (critical, threshold ${critical}%)`, severity: 'critical' })
-    } else if (usedPercent >= warning) {
-      found.push({ target: path, message: `Disk usage: ${usedPercent.toFixed(1)}% (warning, threshold ${warning}%)`, severity: 'warning' })
-    }
-  }
-  return { found, checked }
-}
-
 async function checkBackups(): Promise<CheckOutcome> {
   const status = await requestSync<BackupStatus>('root.backup.status', {}, 15_000)
   return { found: backupFindings(status), checked: backupTargets(status), authoritative: true }
@@ -287,7 +251,6 @@ const checkers: Checker[] = [
   { source: 'storage.smart', check: checkSmart },
   { source: 'storage.raid-check', check: checkRaidConsistency },
   { source: 'storage.zfs', check: checkZfs },
-  { source: 'storage.disk-usage', check: checkDiskUsage },
   { source: 'storage.expand', check: checkExpansions },
   { source: 'storage.description', check: checkDescriptions },
   { source: 'storage.lvm-snapshot', check: checkLvmSnapshots },

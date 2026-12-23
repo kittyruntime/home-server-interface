@@ -1,7 +1,7 @@
 export default {
   AlertsSection: {
     alerts: 'Alertes',
-    backgroundHealthChecksSampledEvery: 'Vérifications de santé en arrière-plan, toutes les 5 minutes. Les seuils se règlent dans',
+    backgroundHealthChecksSampledEvery: 'Ce que HSI a relevé en surveillant le serveur. Les seuils se règlent dans',
     settingsAlertThresholds: 'Réglages > Seuils d’alerte',
     retry: 'Réessayer',
     filterBySource: 'Filtrer par source',

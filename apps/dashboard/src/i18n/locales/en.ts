@@ -8,6 +8,7 @@ import media from './en/media'
 import unmanaged from './en/unmanaged'
 import mobileNav from './en/mobileNav'
 import loginPage from './en/loginPage'
+import limits from './en/limits'
 import usage from './en/usage'
 import appIssue from './en/appIssue'
 import vmEdit from './en/vmEdit'
@@ -957,6 +958,7 @@ export default {
   unmanaged,
   mobileNav,
   loginPage,
+  limits,
   usage,
   appIssue,
   vmEdit,

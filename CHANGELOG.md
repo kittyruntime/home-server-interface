@@ -34,12 +34,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Edit a VM: its CPUs, its memory, a larger disk, and the ISO in its CD drive, to
   change or take out. The disk and the ISO change while the VM runs; CPUs and
   memory wait for its next start, and the list says so.
+- Alert thresholds for the CPU, the memory, the processor's temperature, the
+  network and the disks' temperature, next to disk usage: a warning level, a
+  critical one, and how long it must last.
 - An alert when an app needs a look: a container that keeps restarting, fails its
   health check, ran out of memory, stopped with an error or could not start. Apps
   and the Apps widget show it too, with the reason and a link to the logs.
 
 ### Changed
 
+- Settings > Alert thresholds is a table, with what each reading is now. Nothing is
+  set by default: disk usage no longer alerts at 80 and 90 % unless these levels
+  were saved, in which case they are kept. Turn it on there to have it back.
 - Settings > Users, Places and Groups: each opens a page where everything is
   set, access included. Only those who have an access are listed, and an access
   that comes from a group says which one. Groups are set from a user's page too.

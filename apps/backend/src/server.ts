@@ -2,6 +2,7 @@ import { buildApp, connectNats, startEventSubscriber } from './app'
 import { scheduleProxySync } from './services/proxy-routes'
 import { startJobReconcile } from './services/job-reconcile'
 import { startMetricsSampler } from './services/metrics-sampler'
+import { onSample, startMetricWatch } from './services/metric-watch'
 import { startAuditRetention } from './services/audit-retention'
 import { startAlertSampler } from './services/alert-sampler'
 import { startVolumeUsageSampler } from './services/volume-usage'
@@ -72,7 +73,8 @@ const start = async () => {
     }
     const app = buildApp({ https: ctx ?? undefined, trustProxy: trustProxyFn(tlsCfg) })
 
-    startMetricsSampler()
+    startMetricsSampler(s => { void onSample(s) })
+    startMetricWatch()
     startAuditRetention()
     startAlertSampler()
     startVolumeUsageSampler()

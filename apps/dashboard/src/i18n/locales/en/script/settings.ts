@@ -1,10 +1,5 @@
 // Messages from the scripts (notices, errors, labels), generated, then kept by hand.
 export default {
-  AlertingSection: {
-    criticalMustBeHigherThan: 'Critical must be higher than warning',
-    failedToLoadThresholds: 'Failed to load thresholds',
-    failedToSaveThresholds: 'Failed to save thresholds',
-  },
   AuditLogSection: {
     failedToLoadTheAudit: 'Failed to load the audit log',
   },

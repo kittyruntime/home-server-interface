@@ -43,6 +43,30 @@ function parseNetDev(): Record<string, { rx: number; tx: number }> {
   }
 }
 
+/** One reading of the server, as the alert limits see it. */
+export type LiveSample = { at: number; cpu: number; memory: number; ports: Array<{ name: string; bps: number }> }
+
+// Virtual ports (bridges, containers, VPNs) carry again what a real one
+// already counted; only a server without any real port (a container) keeps them.
+function realPorts(names: string[]): string[] {
+  const real = names.filter(n => fs.existsSync(`/sys/class/net/${n}/device`))
+  return real.length ? real : names
+}
+
+let prevPorts: { data: Record<string, { rx: number; tx: number }>; ts: number } | null = null
+function samplePorts(): LiveSample['ports'] {
+  const now = Date.now(), data = parseNetDev()
+  const was = prevPorts
+  prevPorts = { data, ts: now }
+  const dt = was ? (now - was.ts) / 1000 : 0
+  if (!was || dt <= 0) return []
+  return realPorts(Object.keys(data).filter(n => n !== 'lo')).flatMap(name => {
+    const a = was.data[name], b = data[name]!
+    // The busier direction: a link is full when either is.
+    return a ? [{ name, bps: Math.max(0, b.rx - a.rx, b.tx - a.tx) / dt }] : []
+  })
+}
+
 let prevNet: { data: Record<string, { rx: number; tx: number }>; ts: number } | null = null
 
 function sampleNet(): { rx: number; tx: number } {
@@ -73,10 +97,11 @@ function sampleNet(): { rx: number; tx: number } {
   }
 }
 
-export function startMetricsSampler(): void {
+export function startMetricsSampler(onSample: (s: LiveSample) => void = () => {}): void {
   // warm up CPU and net counters
   sampleCpu()
   sampleNet()
+  samplePorts()
 
   setInterval(async () => {
     try {
@@ -84,6 +109,7 @@ export function startMetricsSampler(): void {
       const mem  = os.totalmem()
       const free = os.freemem()
       const net  = sampleNet()
+      onSample({ at: Date.now(), cpu, memory: ((mem - free) / mem) * 100, ports: samplePorts() })
       await prisma.metricSnapshot.create({
         data: {
           cpuPct:   cpu,

@@ -1,14 +1,4 @@
 export default {
-  AlertingSection: {
-    alertThresholds: 'Seuils d’alerte',
-    backgroundHealthChecksSampledEvery: 'Vérifications de santé en arrière-plan, toutes les 5 minutes. Les alertes actives sont dans Supervision > Alertes.',
-    retry: 'Réessayer',
-    diskUsage: 'Occupation des disques',
-    eachPlaceSFilesystemIs: 'Le système de fichiers de chaque emplacement est comparé à ces pourcentages. Cela ne s’applique pas aux contrôles RAID et S.M.A.R.T., qui alertent selon leur propre état.',
-    warningAt: 'Avertissement à',
-    criticalAt: 'Critique à',
-    saved: 'Enregistré.',
-  },
   BackupSection: {
     backupRestore: 'Sauvegarde et restauration',
     exportOrRestoreAnEncrypted: 'Exportez ou restaurez une copie chiffrée de la configuration de HSI.',

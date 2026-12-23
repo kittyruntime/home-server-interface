@@ -111,7 +111,7 @@ administrators.
 | Users | User managers | Accounts, their roles (admin, user manager, storage admin) and their Linux and Samba identities, see [Users and shares](/home-server-interface/guide/features/users-shares/) |
 | Places | Admins | Shared folders, their icon and their trash, see [Files](/home-server-interface/guide/features/files/#places) |
 | Permissions, Groups | Admins | Who can read, write, delete and share in each Place |
-| Alert thresholds | Admins | Disk usage percentages for warning and critical alerts |
+| Alert thresholds | Admins | Limits on CPU, memory, temperatures, network and disk usage, see [Monitoring](/home-server-interface/guide/features/monitoring/#alert-thresholds) |
 | Notifications | Admins | Connectors and rules that send alerts out, see [Monitoring](/home-server-interface/guide/features/monitoring/#notifications) |
 | Secure access | Admins | HTTPS, certificates and reverse proxies, see [Secure access](/home-server-interface/guide/secure-access/) |
 | Network | Admins | The server's IPv4 address and DNS, see [Network](/home-server-interface/guide/network/) |

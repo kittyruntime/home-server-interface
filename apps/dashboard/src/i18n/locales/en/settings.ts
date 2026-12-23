@@ -1,15 +1,5 @@
 // Generated from the templates, then kept by hand.
 export default {
-  AlertingSection: {
-    alertThresholds: 'Alert thresholds',
-    backgroundHealthChecksSampledEvery: 'Background health checks, sampled every 5 minutes. Active alerts are listed in Monitor > Alerts.',
-    retry: 'Retry',
-    diskUsage: 'Disk usage',
-    eachPlaceSFilesystemIs: 'Each Place\'s filesystem is checked against these percentages. Doesn\'t apply to the RAID or S.M.A.R.T. checks, which alert on their own pass/fail state.',
-    warningAt: 'Warning at',
-    criticalAt: 'Critical at',
-    saved: 'Saved.',
-  },
   BackupSection: {
     backupRestore: 'Backup & restore',
     exportOrRestoreAnEncrypted: 'Export or restore an encrypted copy of the HSI configuration.',

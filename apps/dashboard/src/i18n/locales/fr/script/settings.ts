@@ -1,9 +1,4 @@
 export default {
-  AlertingSection: {
-    criticalMustBeHigherThan: 'Le seuil critique doit être plus haut que l’avertissement',
-    failedToLoadThresholds: 'Impossible de charger les seuils',
-    failedToSaveThresholds: 'Impossible d’enregistrer les seuils',
-  },
   AuditLogSection: { failedToLoadTheAudit: 'Impossible de charger le journal d’audit' },
   BackupSection: {
     exportFailed: 'L’export a échoué ({p0})',

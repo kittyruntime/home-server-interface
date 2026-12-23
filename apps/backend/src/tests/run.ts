@@ -49,6 +49,7 @@ const FILES = {
   'dashboard-files': () => import('./dashboard-files'),
   'proxy-routes': () => import('./proxy-routes'),
   'login-page': () => import('./login-page'),
+  'alert-limits': () => import('./alert-limits'),
 }
 
 const wanted = process.argv.slice(2).filter(a => a !== '--')

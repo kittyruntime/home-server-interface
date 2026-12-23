@@ -9,6 +9,7 @@ model Alert {
   @@unique([source, target])
 }
 
+// Read by releases before MetricThreshold only: kept for a rollback.
 // Single settings row (id fixed to "default"), not a per-user preference, so it
 // doesn't belong in User.preferences; not observed system state, so it doesn't
 // belong in Alert. Threshold percentages the storage.disk-usage checker compares
@@ -17,4 +18,15 @@ model AlertThreshold {
   id                       String @id @default("default")
   diskUsageWarningPercent  Int    @default(80)
   diskUsageCriticalPercent Int    @default(90)
+}
+
+// A limit an administrator set on a reading of the server (services/
+// metric-rules.ts). No row: no alert on it. Text and numbers only, so a
+// release that does not know a metric leaves its row alone.
+model MetricThreshold {
+  metric    String   @id // cpu | memory | network | cpuTemp | diskTemp | diskUsage
+  warning   Float? // either level can be left out
+  critical  Float?
+  minutes   Int      @default(5) // how long it must last, where that applies
+  updatedAt DateTime @updatedAt
 }

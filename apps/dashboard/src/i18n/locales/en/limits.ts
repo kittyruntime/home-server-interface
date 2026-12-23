@@ -1,0 +1,38 @@
+// Settings > Alert thresholds.
+export default {
+  title: 'Alert thresholds',
+  intro: 'Choose what deserves an alert on this server. Failing disks, arrays, backups and apps are watched already, with nothing to set.',
+  notifications: 'Choose where alerts go',
+  metric: 'Reading',
+  now: 'Now',
+  warning: 'Warning',
+  critical: 'Critical',
+  during: 'For at least',
+  minutes: '{n} min',
+  none: 'None',
+  name: {
+    cpu: 'CPU',
+    memory: 'Memory',
+    cpuTemp: 'Processor temperature',
+    network: 'Network',
+    diskUsage: 'Disk usage',
+    diskTemp: 'Disk temperature',
+  },
+  hint: {
+    cpu: 'All cores together',
+    memory: 'Without the cache',
+    cpuTemp: 'The hottest sensor',
+    network: 'Each port, in or out',
+    diskUsage: 'Each place',
+    diskTemp: 'Each disk, awake ones only',
+  },
+  problem: {
+    empty: 'Set a warning level, a critical level or both, or turn it off.',
+    range: 'A level is above 0 and at most {max}.',
+    order: 'The critical level must be higher than the warning level.',
+  },
+  saved: 'Alert thresholds saved',
+  discard: 'Discard',
+  loadFailed: 'Could not load the thresholds',
+  saveFailed: 'Could not save the thresholds',
+}

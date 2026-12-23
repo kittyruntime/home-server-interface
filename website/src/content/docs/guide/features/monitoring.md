@@ -46,6 +46,24 @@ Audit log.
   default: set `retention_days` under `[audit]` in `/etc/hsi/hsi.toml` to
   change it, or to `0` to keep every entry. The change applies within a day.
 
+## Alert thresholds
+
+Settings > Alert thresholds adds alerts on the server's own readings. None is set
+by default. Turn a line on, then choose a warning level, a critical level or both,
+with the current reading beside them:
+
+| Reading | What is compared | Checked |
+|---|---|---|
+| CPU | All cores together | Every minute |
+| Memory | Used memory, without the cache | Every minute |
+| Processor temperature | Its hottest sensor | Every minute |
+| Network | Each physical port, the busier of in and out | Every minute |
+| Disk usage | The file system of each Place | Every 5 minutes |
+| Disk temperature | Each disk, from S.M.A.R.T., without waking one that sleeps | Every 5 minutes |
+
+**For at least** keeps a short peak from raising an alert: the level must be passed
+the whole time. The alert closes once the reading has stayed under it for as long.
+
 ## Notifications
 
 Settings > Notifications routes alerts to connectors through rules. Each rule
