@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AppPage from '../ui/AppPage.vue'
+import PageHeader from '../ui/PageHeader.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MonitorPlayIcon, PlusIcon } from '@lucide/vue'
@@ -79,61 +81,58 @@ watch(newVmRequest, () => { if (available.value) creating.value = true })
 
 <template>
   <div class="flex h-full w-full flex-col">
-    <div class="min-w-0 flex-1 overflow-y-auto">
-      <div class="mx-auto w-full max-w-5xl px-4 py-5 sm:px-8 sm:py-8">
-        <LoadingState v-if="!data && !error" variant="block" />
+    <AppPage>
+      <LoadingState v-if="!data && !error" variant="block" />
 
-        <!-- The server cannot run VMs, or the list cannot be read: only that. -->
-        <div v-else-if="(error && !data) || (data && !available)" class="flex min-h-[60vh] items-center justify-center">
-          <EmptyState :message="error && !data ? t('vms.loadFailed') : t('vms.unavailableTitle')"
-            :description="error && !data ? error : t(`vms.unavailable.${data!.availability.missing || 'virsh'}`)">
-            <template #icon>
-              <span class="grid size-16 place-items-center rounded-[23%] bg-base-200 text-base-content/60">
-                <MonitorPlayIcon class="size-8" aria-hidden="true" />
-              </span>
-            </template>
-          </EmptyState>
-        </div>
+      <!-- The server cannot run VMs, or the list cannot be read: only that. -->
+      <div v-else-if="(error && !data) || (data && !available)" class="flex min-h-[60vh] items-center justify-center">
+        <EmptyState :message="error && !data ? t('vms.loadFailed') : t('vms.unavailableTitle')"
+          :description="error && !data ? error : t(`vms.unavailable.${data!.availability.missing || 'virsh'}`)">
+          <template #icon>
+            <span class="grid size-16 place-items-center rounded-[23%] bg-base-200 text-base-content/60">
+              <MonitorPlayIcon class="size-8" aria-hidden="true" />
+            </span>
+          </template>
+        </EmptyState>
+      </div>
 
-        <div v-else-if="data && !vms.length" class="flex min-h-[60vh] flex-col items-center justify-center gap-4">
-          <BridgePending class="w-full" @changed="() => { refresh(); loadCaps() }" />
-          <EmptyState :message="t('vms.empty')" :description="t('vms.emptyHint')">
-            <template #icon>
-              <span class="grid size-16 place-items-center rounded-[23%] bg-base-200 text-base-content/60">
-                <MonitorPlayIcon class="size-8" aria-hidden="true" />
-              </span>
-            </template>
-            <template #action>
-              <Button @click="openNew"><PlusIcon class="size-4" aria-hidden="true" />{{ t('vms.newVm') }}</Button>
-            </template>
-          </EmptyState>
-        </div>
+      <div v-else-if="data && !vms.length" class="flex min-h-[60vh] flex-col items-center justify-center gap-4">
+        <BridgePending class="w-full" @changed="() => { refresh(); loadCaps() }" />
+        <EmptyState :message="t('vms.empty')" :description="t('vms.emptyHint')">
+          <template #icon>
+            <span class="grid size-16 place-items-center rounded-[23%] bg-base-200 text-base-content/60">
+              <MonitorPlayIcon class="size-8" aria-hidden="true" />
+            </span>
+          </template>
+          <template #action>
+            <Button @click="openNew"><PlusIcon class="size-4" aria-hidden="true" />{{ t('vms.newVm') }}</Button>
+          </template>
+        </EmptyState>
+      </div>
 
-        <div v-else-if="data" class="content-in">
-          <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div class="min-w-0">
-              <h1 class="text-2xl font-semibold tracking-tight text-base-content">{{ t('vms.title') }}</h1>
-              <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70 tabular-nums">
-                <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-success" />{{ t('vms.runningSummary', { n: counts.running }, counts.running) }}</span>
-                <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-base-content/50" />{{ t('vms.stoppedSummary', { n: counts.stopped }, counts.stopped) }}</span>
-              </p>
-            </div>
-            <SearchInput v-model="search" :placeholder="t('vms.search')" :aria-label="t('vms.search')" class="sm:w-72" />
-          </header>
+      <div v-else-if="data" class="content-in">
+        <PageHeader :title="t('vms.title')">
+          <template #hint>
+            <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70 tabular-nums">
+              <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-success" />{{ t('vms.runningSummary', { n: counts.running }, counts.running) }}</span>
+              <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-base-content/50" />{{ t('vms.stoppedSummary', { n: counts.stopped }, counts.stopped) }}</span>
+            </p>
+          </template>
+          <template #actions><SearchInput v-model="search" :placeholder="t('vms.search')" :aria-label="t('vms.search')" class="w-full sm:w-72" /></template>
+        </PageHeader>
 
-          <BridgePending class="mt-5" @changed="() => { refresh(); loadCaps() }" />
+        <BridgePending class="mb-5" @changed="() => { refresh(); loadCaps() }" />
 
-          <div v-if="!shown.length" class="py-16 text-center text-sm text-base-content/70">{{ t('vms.noResult', { q: search }) }}</div>
-          <div v-else class="@container mt-7">
-            <ul class="frost overflow-hidden rounded-box">
-              <VmRow v-for="v in shown" :key="v.name" :vm="v" :use="uses[v.name]" :busy="busy"
-                @action="a => onAction(v, a)" @screen="screenOf = v" @autostart="on => onAutostart(v, on)"
-                @internal="on => onInternal(v, on)" @edit="editing = v" @remove="removing = v" />
-            </ul>
-          </div>
+        <div v-if="!shown.length" class="py-16 text-center text-sm text-base-content/70">{{ t('vms.noResult', { q: search }) }}</div>
+        <div v-else class="@container">
+          <ul class="frost overflow-hidden rounded-box">
+            <VmRow v-for="v in shown" :key="v.name" :vm="v" :use="uses[v.name]" :busy="busy"
+              @action="a => onAction(v, a)" @screen="screenOf = v" @autostart="on => onAutostart(v, on)"
+              @internal="on => onInternal(v, on)" @edit="editing = v" @remove="removing = v" />
+          </ul>
         </div>
       </div>
-    </div>
+    </AppPage>
     <CreateVmDialog v-if="creating && data" :caps="caps" :host="data.host" :network="data.network" :taken="vms.map(v => v.name)"
       @close="creating = false" @created="refresh" />
     <EditVmDialog v-if="editing && data" :vm="editing" :use="uses[editing.name]" :host="data.host" @close="editing = null" @changed="() => { refresh(); loadUses() }" />

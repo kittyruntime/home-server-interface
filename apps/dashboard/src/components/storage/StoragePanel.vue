@@ -9,7 +9,7 @@ import DisksSection from './DisksSection.vue'
 import { useI18n } from 'vue-i18n'
 import { Alert } from '@/components/ui/alert'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
-import SectionNav from '@/components/ui/SectionNav.vue'
+import AppSections from '@/components/ui/AppSections.vue'
 import { CalendarCheckIcon, CylinderIcon, FolderTreeIcon, GaugeIcon, HardDriveIcon, HistoryIcon, Layers3Icon } from '@lucide/vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import type { Component } from 'vue'
@@ -90,56 +90,41 @@ const navItems = computed(() => visibleSections({ snapshots: !!zfs.value?.availa
 </script>
 
 <template>
-  <!-- Size container: layouts follow the width of this panel (a desktop
-       window or the classic view), not the screen (#40). -->
-  <div class="@container flex h-full flex-col">
-    <div class="flex min-h-0 flex-1 flex-col @2xl:flex-row">
-
-      <SectionNav v-if="navItems.length > 1" v-model="active" :items="navItems" container />
-
-      <!-- Content -->
-      <div class="flex-1 overflow-y-auto @container/content">
-        <div class="p-4 @2xl:p-8 max-w-5xl">
-          <template v-if="location">
-            <Alert variant="warning" v-if="missingTools.length" role="status"
-              class="block mb-5">
-              <p class="text-base-content">
-                {{ t('uip.storage.StoragePanel.someStorageToolsAreNot', { p0: missingTools.map(t => `${t.feature} (${t.command})`).join(', ') }) }}
-              </p>
-              <p class="mt-1 text-base-content/70">{{ t('ui.storage.StoragePanel.installThemWith') }} <code class="font-mono text-base-content/80">{{ installCommand }}</code></p>
-            </Alert>
-            <Breadcrumb v-if="crumbs.length > 1" class="mb-4">
-              <BreadcrumbList class="text-xs sm:gap-1.5">
-                <template v-for="(c, i) in crumbs" :key="c.index">
-                  <BreadcrumbSeparator v-if="i > 0" />
-                  <BreadcrumbItem>
-                    <BreadcrumbLink v-if="i < crumbs.length - 1" as="button" type="button" @click="go(navTo(location, c.index))">{{ c.label }}</BreadcrumbLink>
-                    <BreadcrumbPage v-else class="font-mono">{{ c.label }}</BreadcrumbPage>
-                  </BreadcrumbItem>
-                </template>
-              </BreadcrumbList>
-            </Breadcrumb>
-            <VolumePage v-if="location.current.kind === 'volume'" :id="location.current.id"
-              @navigate="focusOn" @named="n => { if (location.current.kind === 'volume') names = { ...names, [`volume:${location.current.id}`]: n } }" />
-            <CreateVolumeWizard v-else-if="location.current.kind === 'create-volume'" :disks="location.current.disks"
-              @navigate="focusOn" @dirty="d => wizardDirty = d" />
-            <ArrayPage v-else-if="location.current.kind === 'array'" :name="location.current.name" @navigate="focusOn" />
-            <VgPage v-else-if="location.current.kind === 'vg'" :name="location.current.name" @navigate="focusOn" />
-            <PoolPage v-else-if="location.current.kind === 'pool'" :name="location.current.name" @navigate="focusOn" />
-            <DiskPage v-else-if="location.current.kind === 'disk'" :name="location.current.name" @navigate="focusOn"
-              @named="n => { if (location.current.kind === 'disk') names = { ...names, [`disk:${location.current.name}`]: n } }" />
-            <PoolsImport v-else-if="location.current.kind === 'import'" @navigate="focusOn" />
-            <OverviewSection v-else-if="active === 'overview'" @navigate="focusOn" />
-            <DisksSection v-else-if="active === 'disks'" @navigate="focusOn" @open="n => open({ kind: 'disk', name: n })" @create="startCreate" />
-            <PoolsSection v-else-if="active === 'pools'" @navigate="focusOn" />
-            <VolumesSection v-else-if="active === 'volumes'" @navigate="focusOn" />
-            <MountsSection v-else-if="active === 'mounts'" @navigate="focusOn" />
-            <SnapshotsSection v-else-if="active === 'snapshots'" />
-            <MaintenanceSection v-else-if="active === 'maintenance'" @navigate="focusOn" />
-          </template>
-        </div>
-      </div>
-
-    </div>
-  </div>
+  <AppSections v-model="active" :items="navItems">
+    <Alert variant="warning" v-if="missingTools.length" role="status"
+      class="block mb-5">
+      <p class="text-base-content">
+        {{ t('uip.storage.StoragePanel.someStorageToolsAreNot', { p0: missingTools.map(t => `${t.feature} (${t.command})`).join(', ') }) }}
+      </p>
+      <p class="mt-1 text-base-content/70">{{ t('ui.storage.StoragePanel.installThemWith') }} <code class="font-mono text-base-content/80">{{ installCommand }}</code></p>
+    </Alert>
+    <Breadcrumb v-if="crumbs.length > 1" class="mb-4">
+      <BreadcrumbList class="text-xs sm:gap-1.5">
+        <template v-for="(c, i) in crumbs" :key="c.index">
+          <BreadcrumbSeparator v-if="i > 0" />
+          <BreadcrumbItem>
+            <BreadcrumbLink v-if="i < crumbs.length - 1" as="button" type="button" @click="go(navTo(location, c.index))">{{ c.label }}</BreadcrumbLink>
+            <BreadcrumbPage v-else class="font-mono">{{ c.label }}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </template>
+      </BreadcrumbList>
+    </Breadcrumb>
+    <VolumePage v-if="location.current.kind === 'volume'" :id="location.current.id"
+      @navigate="focusOn" @named="n => { if (location.current.kind === 'volume') names = { ...names, [`volume:${location.current.id}`]: n } }" />
+    <CreateVolumeWizard v-else-if="location.current.kind === 'create-volume'" :disks="location.current.disks"
+      @navigate="focusOn" @dirty="d => wizardDirty = d" />
+    <ArrayPage v-else-if="location.current.kind === 'array'" :name="location.current.name" @navigate="focusOn" />
+    <VgPage v-else-if="location.current.kind === 'vg'" :name="location.current.name" @navigate="focusOn" />
+    <PoolPage v-else-if="location.current.kind === 'pool'" :name="location.current.name" @navigate="focusOn" />
+    <DiskPage v-else-if="location.current.kind === 'disk'" :name="location.current.name" @navigate="focusOn"
+      @named="n => { if (location.current.kind === 'disk') names = { ...names, [`disk:${location.current.name}`]: n } }" />
+    <PoolsImport v-else-if="location.current.kind === 'import'" @navigate="focusOn" />
+    <OverviewSection v-else-if="active === 'overview'" @navigate="focusOn" />
+    <DisksSection v-else-if="active === 'disks'" @navigate="focusOn" @open="n => open({ kind: 'disk', name: n })" @create="startCreate" />
+    <PoolsSection v-else-if="active === 'pools'" @navigate="focusOn" />
+    <VolumesSection v-else-if="active === 'volumes'" @navigate="focusOn" />
+    <MountsSection v-else-if="active === 'mounts'" @navigate="focusOn" />
+    <SnapshotsSection v-else-if="active === 'snapshots'" />
+    <MaintenanceSection v-else-if="active === 'maintenance'" @navigate="focusOn" />
+  </AppSections>
 </template>

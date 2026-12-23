@@ -14,7 +14,7 @@ import AccessLead from './access/AccessLead.vue'
 import ListRow from './access/ListRow.vue'
 import NewUserDialog from './access/NewUserDialog.vue'
 import RoleBadges from './access/RoleBadges.vue'
-import SectionHeader from './access/SectionHeader.vue'
+import PageHeader from './ui/PageHeader.vue'
 import { useAuth } from '../lib/auth'
 import { takeAccessTarget, useAccess } from '../lib/access-store'
 import { matchesQuery } from '../lib/search-match'
@@ -45,9 +45,9 @@ async function created(id: string | null) {
   <UserDetailPanel v-if="open" :key="open.id" :user="open" @back="openId = null" @reload="refresh" />
 
   <section v-else class="space-y-5">
-    <SectionHeader :title="t('settings.nav.users')" :hint="t('access.users.hint')">
+    <PageHeader :title="t('settings.nav.users')" :hint="t('access.users.hint')"><template #actions>
       <Button size="sm" @click="adding = true"><PlusIcon aria-hidden="true" />{{ t('access.users.add') }}</Button>
-    </SectionHeader>
+    </template></PageHeader>
 
     <LoadingState v-if="!loaded && !loadError" variant="block" />
     <ErrorState v-else-if="!loaded" :message="loadError" :retry-label="t('common.retry')" @retry="refresh" />

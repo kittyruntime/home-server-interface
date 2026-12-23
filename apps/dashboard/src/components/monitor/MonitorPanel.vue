@@ -3,7 +3,7 @@ import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue
 import type { Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ActivityIcon, ClipboardListIcon, HistoryIcon, ListTreeIcon, TriangleAlertIcon } from '@lucide/vue'
-import SectionNav from '@/components/ui/SectionNav.vue'
+import AppSections from '@/components/ui/AppSections.vue'
 import PerformanceSection from './PerformanceSection.vue'
 import ProcessesSection from './ProcessesSection.vue'
 import AlertsSection from './AlertsSection.vue'
@@ -35,22 +35,11 @@ const navItems = computed(() => (Object.keys(icons) as SectionId[]).map(id => ({
 </script>
 
 <template>
-  <!-- The layout follows this panel's width (a desktop window or the classic
-       view), not the screen's. -->
-  <div class="@container h-full">
-    <div class="flex h-full flex-col @2xl:flex-row">
-      <SectionNav v-model="active" @update:model-value="focus = null" :items="navItems" container />
-      <div v-if="active === 'processes'" class="flex min-h-0 flex-1 flex-col p-4 @2xl:p-6">
-        <ProcessesSection :focus="focus" />
-      </div>
-      <div v-else class="flex-1 overflow-y-auto">
-        <div class="p-4 @2xl:p-6" :class="active === 'performance' ? 'max-w-6xl' : 'max-w-5xl'">
-          <PerformanceSection v-if="active === 'performance'" @open-processes="openProcesses" />
-          <HistorySection v-else-if="active === 'history'" />
-          <AlertsSection v-else-if="active === 'alerts'" />
-          <AuditLogSection v-else-if="active === 'audit'" />
-        </div>
-      </div>
-    </div>
-  </div>
+  <AppSections v-model="active" :items="navItems" :fill="active === 'processes'" @update:model-value="focus = null">
+    <PerformanceSection v-if="active === 'performance'" @open-processes="openProcesses" />
+    <ProcessesSection v-else-if="active === 'processes'" :focus="focus" />
+    <HistorySection v-else-if="active === 'history'" />
+    <AlertsSection v-else-if="active === 'alerts'" />
+    <AuditLogSection v-else-if="active === 'audit'" />
+  </AppSections>
 </template>

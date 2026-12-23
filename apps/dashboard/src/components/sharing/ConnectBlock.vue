@@ -8,8 +8,6 @@ import { shareHost } from '../../lib/sharing-types'
 const props = defineProps<{
   share: string
   guestOk: boolean
-  /** The viewer's own username; absent in the admin view. */
-  username?: string
   netbiosName?: string
   wsd?: boolean
   mdns?: boolean
@@ -31,9 +29,7 @@ const items = computed(() => shareAddresses({
   <section class="space-y-2">
     <h4 class="text-sm font-semibold text-base-content">{{ title ?? t('sharing.detail.connect') }}</h4>
     <AddressList :items="items" />
-    <p class="text-xs text-base-content/80">
-      <template v-if="guestOk">{{ t('sharing.detail.guestCredentials') }} </template>
-      {{ username ? t('sharing.detail.credentials', { user: username }) : t('sharing.detail.credentialsAny') }}
-    </p>
+    <p v-if="guestOk" class="text-xs text-base-content/70">{{ t('sharing.detail.guestCredentials') }}</p>
+    <slot />
   </section>
 </template>

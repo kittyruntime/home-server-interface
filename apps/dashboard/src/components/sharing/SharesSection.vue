@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useElementSize } from '@vueuse/core'
@@ -140,10 +141,7 @@ const protocols = (s: ShareListRow) => [s.smb && 'SMB', s.nfs && 'NFS', s.sftp &
 
 <template>
   <section ref="root" class="@container space-y-4">
-    <div>
-      <h2 class="text-lg font-semibold text-base-content">{{ t('sharing.list.title') }}</h2>
-      <p class="text-sm text-base-content/70">{{ t('sharing.list.subtitle') }}</p>
-    </div>
+    <PageHeader :title="t('sharing.list.title')" :hint="t('sharing.list.subtitle')" />
 
     <Alert v-if="smbState === 'missing' || smbState === 'stopped'" class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <CircleAlertIcon class="size-4 text-warning" aria-hidden="true" />
@@ -245,7 +243,7 @@ const protocols = (s: ShareListRow) => [s.smb && 'SMB', s.nfs && 'NFS', s.sftp &
         <ShareList v-else-if="!selectedId" :shares="shares" :selected-id="selectedId" :unavailable="unavailable" @select="select" />
 
         <div v-if="selectedId && shares.length" :class="!narrow && 'border-t border-base-300'">
-          <ShareDetail ref="detailRef" :id="selectedId" :connect="connect" @loaded="s => detail = s" @see-all="name => emit('seeAll', name)" />
+          <ShareDetail ref="detailRef" :id="selectedId" :connect="connect" :addresses="service?.addresses ?? []" :bare="!narrow" @loaded="s => detail = s" @see-all="name => emit('seeAll', name)" />
         </div>
       </Card>
     </template>

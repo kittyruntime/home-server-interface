@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
 import { PlusIcon, DownloadIcon, ChevronRightIcon } from '@lucide/vue'
@@ -94,16 +95,13 @@ const HEALTH_CLASS: Record<PoolRow['health'], string> = {
 
 <template>
   <div>
-    <div class="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-      <div class="min-w-0 flex-1 basis-56">
-        <h2 class="flex items-center gap-1.5 text-lg font-semibold text-base-content">{{ t('ui.storage.Pools.heading') }}<TermHelp term="array" /></h2>
-        <p class="mt-0.5 text-sm text-base-content/70">{{ t('ui.storage.Pools.subtitle') }}</p>
-      </div>
-      <div class="flex items-center gap-2">
+    <PageHeader :title="t('ui.storage.Pools.heading')" :hint="t('ui.storage.Pools.subtitle')">
+      <template #badge><TermHelp term="array" /></template>
+      <template #actions>
         <Button variant="ghost" size="sm" @click="emit('navigate', { kind: 'import' })"><DownloadIcon class="size-4" aria-hidden="true" />{{ t('ui.storage.Pools.import') }}</Button>
         <Button size="sm" @click="openChooser"><PlusIcon class="size-4" aria-hidden="true" />{{ t('ui.storage.Pools.create') }}</Button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
     <StorageIntro tab="pools" />
     <Alert v-if="bootOff" variant="warning" class="mb-4 block" role="note">{{ t('ui.storage.Zfs.bootUnitsOff') }} <code class="font-mono">systemctl enable zfs-import-cache.service zfs-mount.service</code></Alert>
     <Card v-for="w in missing" :key="w.guid" class="mb-4 block gap-0 py-0 border-error/40 p-4">

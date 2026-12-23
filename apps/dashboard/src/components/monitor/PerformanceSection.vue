@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import { computed, onMounted, onUnmounted, ref, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CpuIcon, HardDriveIcon, MemoryStickIcon, NetworkIcon, ThermometerIcon } from '@lucide/vue'
@@ -78,17 +79,15 @@ const current = computed(() => gauges.value.find(g => g.id === selected.value))
 
 <template>
   <section class="space-y-4">
-    <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-      <div>
-        <h2 class="text-lg font-semibold text-base-content">{{ t('monitor.perf.title') }}</h2>
-        <p class="text-sm text-base-content/70">{{ t('monitor.perf.subtitle') }}</p>
-      </div>
-      <p v-if="perf" class="flex flex-wrap gap-x-4 text-xs text-base-content/70">
-        <span v-if="host"><span class="font-mono text-base-content/90">{{ host.hostname }}</span> · Linux {{ host.release }} ({{ host.arch }})</span>
-        <span>{{ t('monitor.perf.uptime') }} <span class="tabular-nums text-base-content/90">{{ fmtUptime(perf.uptime, t('monitor.perf.dayUnit')) }}</span></span>
-      </p>
-      <LivePauseButton v-if="perf" />
-    </div>
+    <PageHeader :title="t('monitor.perf.title')" :hint="t('monitor.perf.subtitle')">
+      <template #actions>
+        <p v-if="perf" class="flex flex-wrap gap-x-4 text-xs text-base-content/70">
+          <span v-if="host"><span class="font-mono text-base-content/90">{{ host.hostname }}</span> · Linux {{ host.release }} ({{ host.arch }})</span>
+          <span>{{ t('monitor.perf.uptime') }} <span class="tabular-nums text-base-content/90">{{ fmtUptime(perf.uptime, t('monitor.perf.dayUnit')) }}</span></span>
+        </p>
+        <LivePauseButton v-if="perf" />
+      </template>
+    </PageHeader>
 
     <LoadingState v-if="!perf && !perfError" variant="block" />
     <ErrorState v-else-if="!perf && perfError" :message="t('monitor.perf.failed')" />

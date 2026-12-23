@@ -195,7 +195,7 @@ function diskLabel(d: BlockDev): string {
 <template>
   <div class="max-w-4xl">
     <div class="flex items-center justify-between gap-3 mb-2">
-      <h2 class="text-lg font-semibold text-base-content">{{ t('ui.storage.CreateVolumeWizard.createVolume') }}</h2>
+      <h2 class="text-xl font-semibold tracking-tight text-base-content">{{ t('ui.storage.CreateVolumeWizard.createVolume') }}</h2>
       <span class="text-xs text-base-content/70">{{ t('uip.storage.CreateVolumeWizard.stepOf', { p0: step + 1, p1: STEPS.length, p2: STEPS[step] }) }}</span>
     </div>
     <Progress class="h-0.5 rounded-full bg-base-200 mb-5" :model-value="((step + 1) / STEPS.length) * 100" indicator-class="rounded-full bg-primary transition-[width]" />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import TypeBadge from './TypeBadge.vue'
 import DatasetsSection from './DatasetsSection.vue'
 import ZvolsSection from './ZvolsSection.vue'
@@ -176,19 +177,18 @@ async function mount(v: Volume) {
 
 <template>
   <div>
-    <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-5">
-      <div class="min-w-0 flex-1 basis-56">
-        <h2 class="text-lg font-semibold text-base-content">{{ t('ui.storage.VolumesSection.volumes') }}</h2>
-        <p v-if="overview" class="text-sm text-base-content/70 mt-0.5">
-          {{ t('ui.storage.VolumesSection.volumesCount', lvmVolumes.length) }}
-          · {{ t('ui.storage.VolumesSection.disksCount', diskCount) }}
-          <span v-if="warnings" class="text-warning"> · {{ t('ui.storage.VolumesSection.needAttention', warnings) }}</span>
-        </p>
-      </div>
-      <Tip :text="overview && !overview.freeDisks.length ? 'No free disk: connect a disk to create a volume' : undefined" wrap>
-        <Button size="sm" class="shrink-0" :disabled="!overview?.freeDisks.length" @click="createVolume">{{ t('ui.storage.VolumesSection.createVolume') }}</Button>
-      </Tip>
-    </div>
+    <PageHeader :title="t('ui.storage.VolumesSection.volumes')">
+      <template v-if="overview" #hint>
+        {{ t('ui.storage.VolumesSection.volumesCount', lvmVolumes.length) }}
+        · {{ t('ui.storage.VolumesSection.disksCount', diskCount) }}
+        <span v-if="warnings" class="text-warning"> · {{ t('ui.storage.VolumesSection.needAttention', warnings) }}</span>
+      </template>
+      <template #actions>
+        <Tip :text="overview && !overview.freeDisks.length ? 'No free disk: connect a disk to create a volume' : undefined" wrap>
+          <Button size="sm" class="shrink-0" :disabled="!overview?.freeDisks.length" @click="createVolume">{{ t('ui.storage.VolumesSection.createVolume') }}</Button>
+        </Tip>
+      </template>
+    </PageHeader>
 
     <div v-if="presentTypes.length > 1" class="mb-3 flex flex-wrap gap-1.5" role="group" :aria-label="t('ui.storage.Volumes.filter')">
       <Button v-for="k in ['all', ...presentTypes]" :key="k" size="xs" :variant="typeFilter === k ? 'secondary' : 'ghost'" :aria-pressed="typeFilter === k" @click="typeFilter = k as VType | 'all'">{{ t(`ui.storage.Volumes.type.${k}`) }}</Button>

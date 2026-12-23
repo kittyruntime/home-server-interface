@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from './ui/PageHeader.vue'
 import { computed, onMounted, onUnmounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useElementSize } from '@vueuse/core'
@@ -102,8 +103,7 @@ const RING = 'ring-2 ring-primary ring-offset-2 ring-offset-base-100'
 
 <template>
   <div>
-    <h2 class="mb-1 text-lg font-semibold text-base-content max-sm:hidden">{{ t('loginPage.title') }}</h2>
-    <p class="mb-6 max-w-xl text-sm text-base-content/70">{{ t('loginPage.intro') }}</p>
+    <PageHeader :title="t('loginPage.title')" :hint="t('loginPage.intro')" />
 
     <LoadingState v-if="loading" />
     <ErrorState v-else-if="loadError" :message="loadError" :retry-label="t('common.retry')" @retry="load" />

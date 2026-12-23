@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
 import { Card } from '@/components/ui/card'
@@ -126,10 +127,9 @@ const KIND_CLASS: Record<string, string> = { manual: 'bg-base-200 text-base-cont
 
 <template>
   <div>
-    <div class="mb-4">
-      <h2 class="flex items-center gap-1.5 text-lg font-semibold text-base-content">{{ t('ui.storage.ZfsSnap.heading') }}<TermHelp term="snapshot" /></h2>
-      <p class="mt-0.5 text-sm text-base-content/70">{{ t('ui.storage.ZfsSnap.subtitle') }}</p>
-    </div>
+    <PageHeader :title="t('ui.storage.ZfsSnap.heading')" :hint="t('ui.storage.ZfsSnap.subtitle')">
+      <template #badge><TermHelp term="snapshot" /></template>
+    </PageHeader>
     <LoadingState v-if="loading" variant="block" />
     <Card v-else-if="!datasets.length" class="block gap-0 py-0 px-4 py-8 text-center text-sm text-base-content/70">{{ t('ui.storage.LvmSnap.noTargets') }}</Card>
     <template v-else>

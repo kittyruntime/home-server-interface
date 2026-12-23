@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import TypeBadge from './TypeBadge.vue'
 import { useI18n } from 'vue-i18n'
 import { onMounted, ref } from 'vue'
@@ -62,11 +63,11 @@ async function importPool(p: Scan['pools'][number]) {
 
 <template>
   <div>
-    <div class="mb-4">
-      <h3 v-if="embedded" class="flex items-center gap-2 text-sm font-semibold text-base-content">{{ t('ui.storage.Zfs.import') }}<TypeBadge type="zfs" /></h3>
-      <h2 v-else class="text-lg font-semibold text-base-content">{{ t('ui.storage.Zfs.import') }}</h2>
+    <div v-if="embedded" class="mb-4">
+      <h3 class="flex items-center gap-2 text-sm font-semibold text-base-content">{{ t('ui.storage.Zfs.import') }}<TypeBadge type="zfs" /></h3>
       <p class="mt-0.5 text-sm text-base-content/70">{{ t('ui.storage.Zfs.importSubtitle') }}</p>
     </div>
+    <PageHeader v-else :title="t('ui.storage.Zfs.import')" :hint="t('ui.storage.Zfs.importSubtitle')" />
     <Alert v-if="lowMemory" variant="warning" class="mb-4 block" role="note">{{ t('ui.storage.Zfs.lowMemory') }}</Alert>
     <LoadingState v-if="!scan && !error" variant="block" />
     <p v-else-if="error" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ error }}</p>

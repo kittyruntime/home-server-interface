@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import PageHeader from './ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
-import { RefreshCwIcon, SearchIcon } from '@lucide/vue'
+import { RefreshCwIcon } from '@lucide/vue'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatDateTime } from '../lib/format-date'
 import LoadingSpinner from './ui/LoadingSpinner.vue'
@@ -11,7 +12,7 @@ import LoadingState from './ui/LoadingState.vue'
 import ErrorState from './ui/ErrorState.vue'
 import EmptyState from './ui/EmptyState.vue'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import SearchInput from './ui/SearchInput.vue'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { BotIcon } from '@lucide/vue'
 
@@ -67,16 +68,11 @@ function parseMeta(raw: string | null | undefined): Record<string, unknown> | nu
 
 <template>
   <div>
-    <h2 class="text-lg font-semibold text-base-content mb-1">{{ t('ui.monitor.AuditLogSection.auditLog') }}</h2>
-    <p class="text-sm text-base-content/70 mb-6">{{ t('ui.monitor.AuditLogSection.allActionsPerformedByAuthenticated') }}</p>
+    <PageHeader :title="t('ui.monitor.AuditLogSection.auditLog')" :hint="t('ui.monitor.AuditLogSection.allActionsPerformedByAuthenticated')" />
 
     <!-- Filter -->
     <div class="flex gap-3 mb-5 min-w-0">
-      <div class="relative flex-1 min-w-0">
-        <SearchIcon class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-base-content/70" aria-hidden="true" />
-        <Input v-model="filterAction" :placeholder="t('ui.monitor.AuditLogSection.filterByAction')"
-          class="w-full pl-8 pr-3 py-2 text-sm" />
-      </div>
+      <SearchInput v-model="filterAction" :placeholder="t('ui.monitor.AuditLogSection.filterByAction')" :aria-label="t('ui.monitor.AuditLogSection.filterByAction')" class="min-w-0 flex-1" />
       <NativeSelect v-model="filterVia" wrapper-class="w-44 shrink-0" :aria-label="t('aiAccess.auditFilter')">
         <NativeSelectOption value="">{{ t('aiAccess.auditAll') }}</NativeSelectOption>
         <NativeSelectOption value="dashboard">{{ t('aiAccess.auditDashboard') }}</NativeSelectOption>
@@ -98,8 +94,8 @@ function parseMeta(raw: string | null | undefined): Record<string, unknown> | nu
     <!-- Empty -->
     <EmptyState
       v-else-if="!entries.length"
-      :message="filterAction || filterVia ? 'No audit entries match this filter.' : 'No audit entries yet.'"
-      :description="filterAction || filterVia ? undefined : 'Actions taken by admins and privileged operations will appear here.'"
+      :message="filterAction || filterVia ? t('ui.monitor.AuditLogSection.noMatch') : t('ui.monitor.AuditLogSection.empty')"
+      :description="filterAction || filterVia ? undefined : t('ui.monitor.AuditLogSection.emptyHint')"
     >
       <template v-if="filterAction || filterVia" #action>
         <Button variant="outline" size="sm" @click="filterAction = ''; filterVia = ''">{{ t('ui.monitor.AuditLogSection.clearFilter') }}</Button>

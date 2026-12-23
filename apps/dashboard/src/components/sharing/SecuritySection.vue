@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import { computed, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ShieldBanIcon } from '@lucide/vue'
@@ -62,10 +63,7 @@ usePoll(() => !unblocking.value && loadBlocks(), 10000)
 
 <template>
   <section class="space-y-4">
-    <div>
-      <h2 class="text-lg font-semibold text-base-content">{{ t('sharing.security.title') }}</h2>
-      <p class="text-sm text-base-content/70">{{ t('sharing.security.subtitle') }}</p>
-    </div>
+    <PageHeader :title="t('sharing.security.title')" :hint="t('sharing.security.subtitle')" />
 
     <form v-if="form" novalidate class="space-y-4" @submit.prevent="submit">
       <Card class="gap-4 p-4 @2xl:p-5">

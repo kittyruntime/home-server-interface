@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from './ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
 import { Alert } from '@/components/ui/alert'
 import { Card } from '@/components/ui/card'
@@ -59,8 +60,7 @@ async function downloadBackup() {
 
 <template>
   <div>
-    <h2 class="mb-1 text-lg font-semibold text-base-content">{{ t('ui.settings.BackupSection.backupRestore') }}</h2>
-    <p class="mb-6 text-sm text-base-content/70">{{ t('ui.settings.BackupSection.exportOrRestoreAnEncrypted') }}</p>
+    <PageHeader :title="t('ui.settings.BackupSection.backupRestore')" :hint="t('ui.settings.BackupSection.exportOrRestoreAnEncrypted')" />
 
     <Card class="block gap-0 py-0 overflow-hidden">
       <div class="border-b border-base-300 p-5">

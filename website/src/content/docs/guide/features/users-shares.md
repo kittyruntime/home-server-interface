@@ -57,7 +57,7 @@ The Sharing app has four sections:
   state, people connected) with a toolbar to create, edit, enable, disable or
   delete the selected one. Below it, the selected share's detail in three tabs:
   **Connect** (addresses for Windows, macOS and Linux, NFS mount commands, the
-  SFTP address), **Access** (who can read and write, and its checks) and
+  SFTP address, on the network you pick when the server is on several), **Access** (who can read and write, and its checks) and
   **Activity** (who is connected over each protocol, and recent SMB activity).
   The share editor has a tab per protocol: General, SMB, NFS and SFTP.
 - **File services**: one card per protocol with its state. SMB's card holds
@@ -89,6 +89,11 @@ HSI writes its exports to `/etc/exports.d/hsi.exports` and never edits
 `/etc/exports`. It needs the NFS server (`nfs-kernel-server` on Debian and
 Ubuntu, `nfs-utils` elsewhere). From Linux: `sudo mount -t nfs <nas>:<path> /mnt/<name>`;
 from macOS, `nfs://<nas><path>` in the Finder's Connect to Server.
+
+A server with several network cards has an address on each network. **Connect**
+starts on the network you are on and lets you pick another; for NFS it always gives
+the address of a network that may mount the share, and says so when yours may not.
+The share editor offers the server's other networks to allow in one click.
 
 ## SFTP
 

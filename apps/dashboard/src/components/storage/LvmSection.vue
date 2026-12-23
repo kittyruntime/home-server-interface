@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import TermHelp from './TermHelp.vue'
 import { useI18n } from 'vue-i18n'
 import { Separator } from '@/components/ui/separator'
@@ -211,12 +212,9 @@ const shown = computed(() => props.only ? lvmVGs.value.filter(x => x.name === pr
 <template>
   <div>
     <template v-if="!wizard">
-      <div v-if="!only" class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-4">
-        <div class="min-w-0 flex-1 basis-56">
-          <h2 class="text-lg font-semibold text-base-content flex items-center gap-1.5">{{ t('ui.storage.LvmSection.volumeGroups') }}<TermHelp term="volumeGroup" /></h2>
-          <p class="text-sm text-base-content/70 mt-0.5">{{ t('ui.storage.LvmSection.physicalVolumesVolumeGroupsAnd') }}</p>
-        </div>
-        <div class="flex items-center gap-2">
+      <PageHeader v-if="!only" :title="t('ui.storage.LvmSection.volumeGroups')" :hint="t('ui.storage.LvmSection.physicalVolumesVolumeGroupsAnd')">
+        <template #badge><TermHelp term="volumeGroup" /></template>
+        <template #actions>
           <Tip :text="isMissing('pvcreate') ? t('ui.storage.LvmSection.toolsNotInstalled') : undefined" wrap>
             <Button variant="outline" size="sm" @click="openLvmWizard()" :disabled="isMissing('pvcreate')">
               <PlusIcon class="w-3.5 h-3.5" aria-hidden="true" />
@@ -227,8 +225,8 @@ const shown = computed(() => props.only ? lvmVGs.value.filter(x => x.name === pr
             <LoadingSpinner v-if="loading" class="text-base" />
             <RefreshCwIcon v-else class="w-4 h-4" aria-hidden="true" />
           </Button>
-        </div>
-      </div>
+        </template>
+      </PageHeader>
 
       <StorageIntro v-if="!only" tab="lvm" />
 

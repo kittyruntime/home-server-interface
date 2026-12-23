@@ -110,6 +110,17 @@ async function testLanAddressIsTheServersOwn() {
   assert.equal(lanAddress(two, '10.42.0.77'), '10.42.0.4', "the address on the viewer's own network")
   assert.equal(lanAddress(two, '::ffff:192.168.1.5'), '192.168.1.48')
   assert.equal(lanAddress(two, '203.0.113.9'), '192.168.1.48', 'from outside: the first one')
+
+  // Several network cards: every address, with its network.
+  const { serverAddresses, defaultDevice } = await import('../services/lan-address')
+  const wide = { ...v4('10.8.3.9'), netmask: '255.255.252.0' }
+  const many = { docker0: [v4('172.17.0.1')], enp10s0: [wide], enp2s0: [v4('192.168.1.48')], wg0: [v4('10.42.0.2')] }
+  const seen = (viewer?: string, main = '') => serverAddresses(viewer, many, main).map(a => `${a.address} ${a.network} ${a.device}${a.viewer ? ' viewer' : ''}`)
+  assert.deepEqual(seen(), ['192.168.1.48 192.168.1.0/24 enp2s0', '10.8.3.9 10.8.0.0/22 enp10s0'], 'no VPN for someone who is not on it')
+  assert.deepEqual(seen('203.0.113.9', 'enp10s0'), ['10.8.3.9 10.8.0.0/22 enp10s0', '192.168.1.48 192.168.1.0/24 enp2s0'], 'the default route first')
+  assert.deepEqual(seen('10.42.0.7', 'enp10s0'), ['10.42.0.2 10.42.0.0/24 wg0 viewer', '10.8.3.9 10.8.0.0/22 enp10s0', '192.168.1.48 192.168.1.0/24 enp2s0'])
+  const route = 'Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\nwlan0\t00000000\t0101A8C0\t0003\t0\t0\t600\t00000000\neth0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\neth0\t0001A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\n'
+  assert.deepEqual([defaultDevice(route), defaultDevice('')], ['eth0', ''])
 }
 await testLanAddressIsTheServersOwn()
 

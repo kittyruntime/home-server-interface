@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from './ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -112,8 +113,7 @@ onUnmounted(() => clearInterval(timer))
 
 <template>
   <div>
-    <h2 class="text-lg font-semibold text-base-content mb-1">{{ t('firewall.heading') }}</h2>
-    <p class="text-sm text-base-content/70 mb-6 max-w-xl">{{ t('firewall.subtitle') }}</p>
+    <PageHeader :title="t('firewall.heading')" :hint="t('firewall.subtitle')" />
 
     <LoadingState v-if="loading && !status" />
     <ErrorState v-else-if="error" :message="error" :retry-label="t('firewall.retry')" @retry="load" />

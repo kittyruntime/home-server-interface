@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
 import { Card } from '@/components/ui/card'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -89,11 +90,12 @@ onMounted(load)
 
 <template>
   <div>
-    <h2 class="text-lg font-semibold text-base-content mb-1">{{ t('ui.monitor.AlertsSection.alerts') }}</h2>
-    <p class="text-sm text-base-content/70 mb-6">
-      {{ t('ui.monitor.AlertsSection.backgroundHealthChecksSampledEvery') }}
-      <Button variant="link" @click="openApp('settings', 'alerting')" class="h-auto p-0 hover:text-base-content">{{ t('ui.monitor.AlertsSection.settingsAlertThresholds') }}</Button>.
-    </p>
+    <PageHeader :title="t('ui.monitor.AlertsSection.alerts')">
+      <template #hint>
+        {{ t('ui.monitor.AlertsSection.backgroundHealthChecksSampledEvery') }}
+        <Button variant="link" @click="openApp('settings', 'alerting')" class="h-auto p-0 hover:text-base-content">{{ t('ui.monitor.AlertsSection.settingsAlertThresholds') }}</Button>.
+      </template>
+    </PageHeader>
 
     <LoadingState v-if="loading" />
     <ErrorState v-else-if="error" :message="error" :retry-label="t('ui.monitor.AlertsSection.retry')" @retry="load" />

@@ -13,7 +13,7 @@ import ListRow from './access/ListRow.vue'
 import NewPlaceDialog from './access/NewPlaceDialog.vue'
 import PlaceEditor from './access/PlaceEditor.vue'
 import PlaceUsage from './access/PlaceUsage.vue'
-import SectionHeader from './access/SectionHeader.vue'
+import PageHeader from './ui/PageHeader.vue'
 import { trpc } from '../lib/trpc'
 import { useAuth } from '../lib/auth'
 import { pendingPlaceAccess } from '../lib/app-focus'
@@ -69,9 +69,9 @@ async function created(id: string) {
   <PlaceEditor v-if="open" :key="open.id" :place="open" :usage="usage[open.id]" @back="openId = null" @reload="load(isAdmin)" />
 
   <section v-else class="space-y-5">
-    <SectionHeader :title="t('settings.nav.places')" :hint="t('access.places.hint')">
+    <PageHeader :title="t('settings.nav.places')" :hint="t('access.places.hint')"><template #actions>
       <Button v-if="places.length" size="sm" @click="adding = true"><PlusIcon aria-hidden="true" />{{ t('access.places.add') }}</Button>
-    </SectionHeader>
+    </template></PageHeader>
 
     <LoadingState v-if="!loaded && !loadError" variant="block" />
     <ErrorState v-else-if="!loaded" :message="loadError" :retry-label="t('common.retry')" @retry="refresh" />

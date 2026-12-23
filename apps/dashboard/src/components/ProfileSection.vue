@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from './ui/PageHeader.vue'
 import UserAvatar from './UserAvatar.vue'
 import { Card } from '@/components/ui/card'
 import AppearanceSection from './AppearanceSection.vue'
@@ -110,188 +111,191 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="space-y-8">
+  <div>
+    <PageHeader :title="t('settings.nav.profile')" />
+    <div class="space-y-8">
 
-    <!-- Loading -->
-    <LoadingState v-if="loading" variant="block" />
+      <!-- Loading -->
+      <LoadingState v-if="loading" variant="block" />
 
-    <template v-else-if="me">
+      <template v-else-if="me">
 
-      <!-- ── Identity card ── -->
-      <div class="flex items-center gap-4">
-        <!-- Avatar -->
-        <UserAvatar :username="me.username" class="size-14 rounded-xl text-lg" />
+        <!-- ── Identity card ── -->
+        <div class="flex items-center gap-4">
+          <!-- Avatar -->
+          <UserAvatar :username="me.username" class="size-14 rounded-xl text-lg" />
 
-        <!-- Name + badges -->
-        <div class="min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-base-content text-lg font-semibold leading-tight">
-              {{ me.displayName || me.username }}
+          <!-- Name + badges -->
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-base-content text-lg font-semibold leading-tight">
+                {{ me.displayName || me.username }}
+              </span>
+              <span v-if="me.displayName" class="text-base-content/70 text-sm">{{ me.username }}</span>
+              <span v-if="meIsAdmin" class="inline-flex items-center px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-primary/10 text-primary">admin</span>
+              <Badge variant="secondary" v-if="!meIsAdmin && meCanManage">manager</Badge>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Display name ── -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('ui.settings.ProfileSection.displayName') }}</h4>
+            <Button variant="link" v-if="!editingName" @click="startEditName"
+              class="h-auto p-0 text-base-content/70 hover:text-base-content/80">
+              {{ t('ui.settings.ProfileSection.edit') }}
+            </Button>
+          </div>
+
+          <Card v-if="!editingName" class="gap-0 py-0 px-4 py-3 flex flex-row items-center justify-between">
+            <span :class="me.displayName ? 'text-base-content text-sm' : 'text-base-content/70 text-sm'">
+              {{ me.displayName || t('ui.settings.ProfileSection.notSet') }}
             </span>
-            <span v-if="me.displayName" class="text-base-content/70 text-sm">{{ me.username }}</span>
-            <span v-if="meIsAdmin" class="inline-flex items-center px-1.5 py-0.5 rounded-sm text-2xs font-medium bg-primary/10 text-primary">admin</span>
-            <Badge variant="secondary" v-if="!meIsAdmin && meCanManage">manager</Badge>
-          </div>
-        </div>
-      </div>
+            <span v-if="nameSuccess" class="text-xs text-success">{{ t('ui.settings.ProfileSection.saved') }}</span>
+          </Card>
 
-      <!-- ── Display name ── -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between">
-          <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('ui.settings.ProfileSection.displayName') }}</h4>
-          <Button variant="link" v-if="!editingName" @click="startEditName"
-            class="h-auto p-0 text-base-content/70 hover:text-base-content/80">
-            {{ t('ui.settings.ProfileSection.edit') }}
-          </Button>
-        </div>
-
-        <Card v-if="!editingName" class="gap-0 py-0 px-4 py-3 flex flex-row items-center justify-between">
-          <span :class="me.displayName ? 'text-base-content text-sm' : 'text-base-content/70 text-sm'">
-            {{ me.displayName || t('ui.settings.ProfileSection.notSet') }}
-          </span>
-          <span v-if="nameSuccess" class="text-xs text-success">{{ t('ui.settings.ProfileSection.saved') }}</span>
-        </Card>
-
-        <div v-else class="bg-base-200 border border-base-300 rounded-xl p-4 space-y-3">
-          <Input
-            v-model="nameValue"
-            :placeholder="t('ui.settings.ProfileSection.yourFullName')"
-            autofocus
-            @keydown.enter="saveName"
-            @keydown.escape="editingName = false"
-            class="w-full px-3 py-1.5 text-sm"
-          />
-          <p v-if="nameError" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ nameError }}</p>
-          <div class="flex gap-2">
-            <Button size="sm" @click="saveName" :disabled="nameLoading">
-              {{ nameLoading ? 'Saving…' : 'Save' }}
-            </Button>
-            <Button variant="ghost" size="sm" @click="editingName = false"
-              class="text-base-content/70 hover:text-base-content">
-              {{ t('ui.settings.ProfileSection.cancel') }}
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      <!-- ── Change password ── -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between">
-          <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('ui.settings.ProfileSection.password') }}</h4>
-          <Button variant="link" v-if="!pwOpen" @click="openPassword"
-            class="h-auto p-0 text-base-content/70 hover:text-base-content/80">
-            {{ t('ui.settings.ProfileSection.change') }}
-          </Button>
-        </div>
-
-        <Card v-if="!pwOpen" class="block gap-0 py-0 px-4 py-3">
-          <span class="text-base-content/70 text-sm tracking-widest select-none">••••••••</span>
-        </Card>
-
-        <div v-else class="bg-base-200 border border-base-300 rounded-xl p-4 space-y-3">
-          <div v-if="pwSuccess" class="flex items-center gap-2 text-success text-sm py-1">
-            <CheckIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
-            {{ t('ui.settings.ProfileSection.passwordUpdatedSuccessfully') }}
-          </div>
-
-          <template v-else>
-            <div>
-              <label class="block text-xs text-base-content/70 mb-1">{{ t('ui.settings.ProfileSection.currentPassword') }}</label>
-              <Input v-model="pwForm.current" type="password" placeholder="••••••••" autofocus
-                class="w-full px-3 py-1.5 text-sm" />
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label class="block text-xs text-base-content/70 mb-1">{{ t('ui.settings.ProfileSection.newPassword') }}</label>
-                <Input v-model="pwForm.next" type="password" :placeholder="t('ui.settings.ProfileSection.min6Chars')"
-                  class="w-full px-3 py-1.5 text-sm" />
-              </div>
-              <div>
-                <label class="block text-xs text-base-content/70 mb-1">{{ t('ui.settings.ProfileSection.confirm') }}</label>
-                <Input v-model="pwForm.confirm" type="password" :placeholder="t('ui.settings.ProfileSection.repeat')"
-                  @keydown.enter="submitPassword"
-                  class="w-full px-3 py-1.5 text-sm" />
-              </div>
-            </div>
-            <p v-if="pwError" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ pwError }}</p>
+          <div v-else class="bg-base-200 border border-base-300 rounded-xl p-4 space-y-3">
+            <Input
+              v-model="nameValue"
+              :placeholder="t('ui.settings.ProfileSection.yourFullName')"
+              autofocus
+              @keydown.enter="saveName"
+              @keydown.escape="editingName = false"
+              class="w-full px-3 py-1.5 text-sm"
+            />
+            <p v-if="nameError" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ nameError }}</p>
             <div class="flex gap-2">
-              <Button size="sm" @click="submitPassword" :disabled="pwLoading || !pwForm.current || !pwForm.next">
-                {{ pwLoading ? 'Saving…' : 'Update password' }}
+              <Button size="sm" @click="saveName" :disabled="nameLoading">
+                {{ nameLoading ? 'Saving…' : 'Save' }}
               </Button>
-              <Button variant="ghost" size="sm" @click="pwOpen = false"
+              <Button variant="ghost" size="sm" @click="editingName = false"
                 class="text-base-content/70 hover:text-base-content">
                 {{ t('ui.settings.ProfileSection.cancel') }}
               </Button>
             </div>
-          </template>
+          </div>
         </div>
-      </div>
 
-      <!-- ── Two-step verification ── -->
-      <TwoFactorCard />
+        <!-- ── Change password ── -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('ui.settings.ProfileSection.password') }}</h4>
+            <Button variant="link" v-if="!pwOpen" @click="openPassword"
+              class="h-auto p-0 text-base-content/70 hover:text-base-content/80">
+              {{ t('ui.settings.ProfileSection.change') }}
+            </Button>
+          </div>
 
-      <!-- ── Push notifications on this device ── -->
-      <PushCard />
-
-      <!-- ── Language ── -->
-      <div class="space-y-2">
-        <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('profile.language') }}</h4>
-        <Card class="gap-0 py-0 px-4 py-3 flex flex-row flex-wrap items-center justify-between gap-3">
-          <NativeSelect
-            :model-value="locale"
-            :aria-label="t('profile.language')"
-            wrapper-class="w-auto"
-            class="select-sm"
-            @update:model-value="v => { if (isLocale(v)) void setLocale(v) }"
-          >
-            <NativeSelectOption v-for="l in LOCALES" :key="l.code" :value="l.code" :lang="l.code">{{ l.label }}</NativeSelectOption>
-          </NativeSelect>
-          <p class="text-xs text-base-content/70">{{ t('profile.languageHint') }}</p>
-        </Card>
-      </div>
-
-      <!-- ── Appearance ── -->
-      <Collapsible class="space-y-2">
-        <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">
-          <CollapsibleTrigger class="group flex w-full items-center justify-between text-left uppercase tracking-caps outline-none pointer-coarse:-my-3.5 pointer-coarse:py-3.5 focus-visible:ring-3 focus-visible:ring-base-content/30 rounded-sm">
-            {{ t('profile.appearance') }}
-            <ChevronDownIcon class="size-3.5 text-base-content/70 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
-          </CollapsibleTrigger>
-        </h4>
-        <CollapsibleContent class="space-y-8 pt-2">
-          <AppearanceSection />
-        </CollapsibleContent>
-      </Collapsible>
-
-      <!-- ── Advanced options ── -->
-      <Collapsible class="space-y-2">
-        <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">
-          <CollapsibleTrigger class="group flex w-full items-center justify-between text-left uppercase tracking-caps outline-none pointer-coarse:-my-3.5 pointer-coarse:py-3.5 focus-visible:ring-3 focus-visible:ring-base-content/30 rounded-sm">
-            {{ t('profile.advancedOptions') }}
-            <ChevronDownIcon class="size-3.5 text-base-content/70 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
-          </CollapsibleTrigger>
-        </h4>
-        <CollapsibleContent class="pt-2">
-          <!-- One row per option: name and hint on the left, the switch on the right; the whole row toggles it. -->
-          <Card class="gap-0 py-0 divide-y divide-base-300">
-            <label class="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
-              <span class="space-y-0.5">
-                <span class="block text-sm font-medium">{{ t('profile.confirmFileDelete') }}</span>
-                <span class="block text-xs text-base-content/70">{{ t('profile.confirmFileDeleteHint') }}</span>
-              </span>
-              <Switch :model-value="confirmFileDelete" @update:model-value="setConfirmFileDelete" />
-            </label>
-            <label class="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
-              <span class="space-y-0.5">
-                <span class="block text-sm font-medium">{{ t('ui.settings.ProfileSection.advancedMode') }}</span>
-                <span class="block text-xs text-base-content/70">{{ t('ui.settings.ProfileSection.showExtraTechnicalDetailWhere') }}</span>
-              </span>
-              <Switch :model-value="advancedMode" @update:model-value="setAdvancedMode" />
-            </label>
+          <Card v-if="!pwOpen" class="block gap-0 py-0 px-4 py-3">
+            <span class="text-base-content/70 text-sm tracking-widest select-none">••••••••</span>
           </Card>
-        </CollapsibleContent>
-      </Collapsible>
 
-    </template>
+          <div v-else class="bg-base-200 border border-base-300 rounded-xl p-4 space-y-3">
+            <div v-if="pwSuccess" class="flex items-center gap-2 text-success text-sm py-1">
+              <CheckIcon class="w-4 h-4 shrink-0" aria-hidden="true" />
+              {{ t('ui.settings.ProfileSection.passwordUpdatedSuccessfully') }}
+            </div>
+
+            <template v-else>
+              <div>
+                <label class="block text-xs text-base-content/70 mb-1">{{ t('ui.settings.ProfileSection.currentPassword') }}</label>
+                <Input v-model="pwForm.current" type="password" placeholder="••••••••" autofocus
+                  class="w-full px-3 py-1.5 text-sm" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs text-base-content/70 mb-1">{{ t('ui.settings.ProfileSection.newPassword') }}</label>
+                  <Input v-model="pwForm.next" type="password" :placeholder="t('ui.settings.ProfileSection.min6Chars')"
+                    class="w-full px-3 py-1.5 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs text-base-content/70 mb-1">{{ t('ui.settings.ProfileSection.confirm') }}</label>
+                  <Input v-model="pwForm.confirm" type="password" :placeholder="t('ui.settings.ProfileSection.repeat')"
+                    @keydown.enter="submitPassword"
+                    class="w-full px-3 py-1.5 text-sm" />
+                </div>
+              </div>
+              <p v-if="pwError" role="alert" class="status-text text-error"><span class="status-tag">[ERR]</span> {{ pwError }}</p>
+              <div class="flex gap-2">
+                <Button size="sm" @click="submitPassword" :disabled="pwLoading || !pwForm.current || !pwForm.next">
+                  {{ pwLoading ? 'Saving…' : 'Update password' }}
+                </Button>
+                <Button variant="ghost" size="sm" @click="pwOpen = false"
+                  class="text-base-content/70 hover:text-base-content">
+                  {{ t('ui.settings.ProfileSection.cancel') }}
+                </Button>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- ── Two-step verification ── -->
+        <TwoFactorCard />
+
+        <!-- ── Push notifications on this device ── -->
+        <PushCard />
+
+        <!-- ── Language ── -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">{{ t('profile.language') }}</h4>
+          <Card class="gap-0 py-0 px-4 py-3 flex flex-row flex-wrap items-center justify-between gap-3">
+            <NativeSelect
+              :model-value="locale"
+              :aria-label="t('profile.language')"
+              wrapper-class="w-auto"
+              class="select-sm"
+              @update:model-value="v => { if (isLocale(v)) void setLocale(v) }"
+            >
+              <NativeSelectOption v-for="l in LOCALES" :key="l.code" :value="l.code" :lang="l.code">{{ l.label }}</NativeSelectOption>
+            </NativeSelect>
+            <p class="text-xs text-base-content/70">{{ t('profile.languageHint') }}</p>
+          </Card>
+        </div>
+
+        <!-- ── Appearance ── -->
+        <Collapsible class="space-y-2">
+          <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">
+            <CollapsibleTrigger class="group flex w-full items-center justify-between text-left uppercase tracking-caps outline-none pointer-coarse:-my-3.5 pointer-coarse:py-3.5 focus-visible:ring-3 focus-visible:ring-base-content/30 rounded-sm">
+              {{ t('profile.appearance') }}
+              <ChevronDownIcon class="size-3.5 text-base-content/70 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+            </CollapsibleTrigger>
+          </h4>
+          <CollapsibleContent class="space-y-8 pt-2">
+            <AppearanceSection />
+          </CollapsibleContent>
+        </Collapsible>
+
+        <!-- ── Advanced options ── -->
+        <Collapsible class="space-y-2">
+          <h4 class="text-xs font-semibold uppercase tracking-caps text-base-content/70">
+            <CollapsibleTrigger class="group flex w-full items-center justify-between text-left uppercase tracking-caps outline-none pointer-coarse:-my-3.5 pointer-coarse:py-3.5 focus-visible:ring-3 focus-visible:ring-base-content/30 rounded-sm">
+              {{ t('profile.advancedOptions') }}
+              <ChevronDownIcon class="size-3.5 text-base-content/70 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+            </CollapsibleTrigger>
+          </h4>
+          <CollapsibleContent class="pt-2">
+            <!-- One row per option: name and hint on the left, the switch on the right; the whole row toggles it. -->
+            <Card class="gap-0 py-0 divide-y divide-base-300">
+              <label class="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
+                <span class="space-y-0.5">
+                  <span class="block text-sm font-medium">{{ t('profile.confirmFileDelete') }}</span>
+                  <span class="block text-xs text-base-content/70">{{ t('profile.confirmFileDeleteHint') }}</span>
+                </span>
+                <Switch :model-value="confirmFileDelete" @update:model-value="setConfirmFileDelete" />
+              </label>
+              <label class="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
+                <span class="space-y-0.5">
+                  <span class="block text-sm font-medium">{{ t('ui.settings.ProfileSection.advancedMode') }}</span>
+                  <span class="block text-xs text-base-content/70">{{ t('ui.settings.ProfileSection.showExtraTechnicalDetailWhere') }}</span>
+                </span>
+                <Switch :model-value="advancedMode" @update:model-value="setAdvancedMode" />
+              </label>
+            </Card>
+          </CollapsibleContent>
+        </Collapsible>
+
+      </template>
+    </div>
   </div>
 </template>

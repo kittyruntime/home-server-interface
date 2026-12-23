@@ -13,7 +13,7 @@ import AccessCell from './access/AccessCell.vue'
 import AccessLead from './access/AccessLead.vue'
 import AccessList from './access/AccessList.vue'
 import { RIGHT_ICONS } from './access/icons'
-import SectionHeader from './access/SectionHeader.vue'
+import PageHeader from './ui/PageHeader.vue'
 import { useAuth } from '../lib/auth'
 import { useNarrow } from '../lib/viewport'
 import { matchesQuery } from '../lib/search-match'
@@ -42,7 +42,7 @@ const place = computed(() => places.value.find(p => p.id === chosen.value) ?? pl
 
 <template>
   <section class="space-y-5">
-    <SectionHeader :title="t('settings.nav.permissions')" :hint="narrow ? t('access.overview.hintNarrow') : t('access.overview.hint')" />
+    <PageHeader :title="t('settings.nav.permissions')" :hint="narrow ? t('access.overview.hintNarrow') : t('access.overview.hint')" />
 
     <LoadingState v-if="!loaded && !loadError" variant="block" />
     <ErrorState v-else-if="!loaded" :message="loadError" :retry-label="t('common.retry')" @retry="refresh" />

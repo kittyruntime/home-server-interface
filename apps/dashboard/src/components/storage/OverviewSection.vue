@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref, watch } from 'vue'
 import { ChevronRightIcon, DatabaseIcon, FolderTreeIcon, HardDriveIcon, Layers3Icon, TriangleAlertIcon, CircleCheckIcon } from '@lucide/vue'
@@ -68,10 +69,7 @@ const barClass = (r: PoolRow) => (r.health === 'ok' ? 'bg-base-content/70' : 'bg
 
 <template>
   <div>
-    <div class="mb-5">
-      <h2 class="text-lg font-semibold text-base-content">{{ t('ui.storage.Overview.heading') }}</h2>
-      <p class="mt-0.5 text-sm text-base-content/70">{{ t('ui.storage.Overview.subtitle') }}</p>
-    </div>
+    <PageHeader :title="t('ui.storage.Overview.heading')" :hint="t('ui.storage.Overview.subtitle')" />
     <p v-if="failed" role="alert" class="status-text mb-4 text-error"><span class="status-tag">[ERR]</span> {{ t('ui.storage.Overview.failed', { error: failed }) }}</p>
     <LoadingState v-if="loading && !devices.length" variant="block" />
     <template v-else>

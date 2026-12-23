@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import LoadingState from '../ui/LoadingState.vue'
 import ConnectBlock from './ConnectBlock.vue'
+import NetworkPicker from './NetworkPicker.vue'
 import NfsBlock from './NfsBlock.vue'
 import SftpBlock from './SftpBlock.vue'
 import ShareAccess from './ShareAccess.vue'
@@ -18,15 +19,26 @@ import { trpc } from '../../lib/trpc'
 import { useConfirm } from '../../lib/confirm'
 import { useToast } from '../../lib/toast'
 import type { ConnectInfo, ShareDetailData, ShareSession } from '../../lib/sharing-types'
+import type { ServerAddress } from '../../lib/share-network'
 import { usePoll } from '../../lib/poll'
 
-const props = defineProps<{ id: string; connect: ConnectInfo }>()
+const props = defineProps<{
+  id: string
+  connect: ConnectInfo
+  addresses: ServerAddress[]
+  /** The table above already names the share: only its tabs. */
+  bare?: boolean
+}>()
 const emit = defineEmits<{ loaded: [share: ShareDetailData['share']]; seeAll: [share: string] }>()
 
 const { t } = useI18n()
 const { currentUsername } = useAuth()
 const { confirm } = useConfirm()
 const toast = useToast()
+
+// Which of the server's networks the addresses are for.
+const network = ref<string>()
+const chosen = computed(() => props.addresses.find(a => a.address === network.value) ?? props.addresses[0])
 
 const data = ref<ShareDetailData | null>(null)
 const error = ref('')
@@ -85,7 +97,7 @@ async function disconnect(session: ShareSession) {
     <Alert v-else-if="error && !data" variant="destructive" class="m-4"><AlertDescription>{{ error }}</AlertDescription></Alert>
 
     <template v-if="data">
-      <header class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-4 @3xl:px-5">
+      <header v-if="!bare" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-4 @3xl:px-5">
         <h3 class="min-w-0 truncate text-base font-semibold text-base-content">{{ data.share.name }}</h3>
         <Badge v-if="data.share.enabled" variant="outline" class="bg-success/10 text-success">{{ t('sharing.detail.active') }}</Badge>
         <Badge v-else variant="secondary">{{ t('sharing.detail.disabled') }}</Badge>
@@ -93,7 +105,7 @@ async function disconnect(session: ShareSession) {
       </header>
 
       <Tabs v-model="tab">
-        <div class="mt-3 border-b border-base-300 px-4 @3xl:px-5">
+        <div :class="['border-b border-base-300 px-1 @3xl:px-2', bare ? 'pt-1' : 'mt-3']">
           <TabsList :aria-label="t('sharing.detail.sections')" variant="border">
             <TabsTrigger value="connect" class="flex-none px-3">{{ t('sharing.detail.connect') }}</TabsTrigger>
             <TabsTrigger value="access" class="flex-none px-3">
@@ -118,12 +130,15 @@ async function disconnect(session: ShareSession) {
                 <p class="text-xs text-base-content/70">{{ t('sharing.detail.timeMachineHowTo') }}</p>
               </div>
             </div>
-            <ConnectBlock v-if="data.share.smb" :share="data.share.name" :guest-ok="data.share.guestOk" v-bind="connect" title="SMB" />
-            <p v-if="data.share.smb && data.share.hidden" class="-mt-4 text-xs text-base-content/70">{{ t('sharing.detail.hiddenNote') }}</p>
+            <NetworkPicker v-model="network" :addresses="addresses" />
+            <ConnectBlock v-if="data.share.smb" :share="data.share.name" :guest-ok="data.share.guestOk" v-bind="connect" :host="chosen?.address" title="SMB">
+              <p v-if="data.share.hidden" class="text-xs text-base-content/70">{{ t('sharing.detail.hiddenNote') }}</p>
+            </ConnectBlock>
             <NfsBlock v-if="data.share.nfs && data.nfs" :share="data.share.name" :path="data.share.placePath"
-              :clients="data.share.nfsClients" :write-as="data.nfs.writeAs" :host="connect.host" title="NFS" />
+              :clients="data.share.nfsClients" :write-as="data.nfs.writeAs" :addresses="addresses" :chosen="chosen" title="NFS" />
             <SftpBlock v-if="data.share.sftp && data.sftp" :share="data.share.name" :user="currentUsername ?? 'admin'" :port="data.sftp.port"
-              :host="connect.host" :left-out="data.sftp.leftOut" title="SFTP" />
+              :host="chosen?.address" :left-out="data.sftp.leftOut" title="SFTP" />
+            <p v-if="data.share.smb || data.share.sftp" class="border-t border-base-300 pt-4 text-xs text-base-content/70">{{ t('sharing.detail.signIn') }}</p>
           </TabsContent>
 
           <TabsContent value="access" class="space-y-6">

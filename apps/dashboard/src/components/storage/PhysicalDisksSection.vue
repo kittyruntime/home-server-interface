@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import DiskBays from './DiskBays.vue'
 import StorageIntro from './StorageIntro.vue'
 import { useI18n } from 'vue-i18n'
@@ -172,16 +173,14 @@ const COLUMNS: { key: SortKey; label: string; class?: string }[] = [
 
 <template>
   <div>
-    <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-4">
-      <div class="min-w-0 flex-1 basis-56">
-        <h2 class="text-lg font-semibold text-base-content">{{ t('ui.storage.PhysicalDisksSection.disks') }}</h2>
-        <p class="text-sm text-base-content/70 mt-0.5">{{ t('ui.storage.PhysicalDisksSection.hardwareSubtitle') }}</p>
-      </div>
-      <Button variant="ghost" size="icon-sm" @click="refresh" :disabled="loading" :tooltip="t('ui.storage.PhysicalDisksSection.refresh')" :aria-label="t('ui.storage.PhysicalDisksSection.refresh')" class="text-base-content/70 hover:text-base-content">
-        <LoadingSpinner v-if="loading" class="text-base" />
-        <RefreshCwIcon v-else class="w-4 h-4" aria-hidden="true" />
-      </Button>
-    </div>
+    <PageHeader :title="t('ui.storage.PhysicalDisksSection.disks')" :hint="t('ui.storage.PhysicalDisksSection.hardwareSubtitle')">
+      <template #actions>
+        <Button variant="ghost" size="icon-sm" @click="refresh" :disabled="loading" :tooltip="t('ui.storage.PhysicalDisksSection.refresh')" :aria-label="t('ui.storage.PhysicalDisksSection.refresh')" class="text-base-content/70 hover:text-base-content">
+          <LoadingSpinner v-if="loading" class="text-base" />
+          <RefreshCwIcon v-else class="w-4 h-4" aria-hidden="true" />
+        </Button>
+      </template>
+    </PageHeader>
 
     <StorageIntro tab="disks" />
 

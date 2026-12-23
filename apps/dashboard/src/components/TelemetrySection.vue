@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from './ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
 import { Card } from '@/components/ui/card'
@@ -48,10 +49,7 @@ onMounted(load)
 
 <template>
   <div>
-    <h2 class="text-lg font-semibold text-base-content mb-1">{{ t('ui.settings.TelemetrySection.telemetry') }}</h2>
-    <p class="text-sm text-base-content/70 mb-6 max-w-xl">
-      {{ t('ui.settings.TelemetrySection.everySixHoursHsiSends') }}
-    </p>
+    <PageHeader :title="t('ui.settings.TelemetrySection.telemetry')" :hint="t('ui.settings.TelemetrySection.everySixHoursHsiSends')" />
 
     <LoadingState v-if="loading" />
     <ErrorState v-else-if="error" :message="error" :retry-label="t('ui.settings.TelemetrySection.retry')" @retry="load" />

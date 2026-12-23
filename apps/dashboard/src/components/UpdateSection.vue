@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from './ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Card } from '@/components/ui/card'
@@ -144,7 +145,7 @@ usePoll(fetchStatus, 60_000)
 
 <template>
   <div>
-    <h2 class="mb-6 text-lg font-semibold text-base-content">{{ t('ui.settings.UpdateSection.updates') }}</h2>
+    <PageHeader :title="t('ui.settings.UpdateSection.updates')" />
 
     <LoadingState v-if="loading" variant="compact" />
     <Alert v-if="error" variant="destructive" class="mb-4"><AlertDescription>{{ error }}</AlertDescription></Alert>

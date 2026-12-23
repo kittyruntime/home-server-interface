@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -90,10 +91,7 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-4">
-    <div>
-      <h2 class="text-lg font-semibold text-base-content">{{ t('sharing.journal.title') }}</h2>
-      <p class="text-sm text-base-content/70">{{ t('sharing.journal.subtitle') }}</p>
-    </div>
+    <PageHeader :title="t('sharing.journal.title')" :hint="t('sharing.journal.subtitle')" />
 
     <Alert v-if="service?.state && service.state.installed && !service.state.audit" variant="info">
       <AlertDescription>{{ t('sharing.journal.unavailable') }}</AlertDescription>

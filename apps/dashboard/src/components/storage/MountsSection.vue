@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import RemoteMountsSection from './RemoteMountsSection.vue'
 import { useI18n } from 'vue-i18n'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -209,16 +210,14 @@ function openUmount(dev: BlockDev) { umountDlg.value?.open(dev) }
 
 <template>
   <div>
-    <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-6">
-      <div class="min-w-0 flex-1 basis-56">
-        <h2 class="text-lg font-semibold text-base-content">{{ t('ui.storage.MountsSection.mounts') }}</h2>
-        <p class="text-sm text-base-content/70 mt-0.5">{{ t('ui.storage.MountsSection.allMountedFilesystemsAcrossAll') }}</p>
-      </div>
-      <Button variant="ghost" size="icon-sm" @click="refresh" :disabled="loading" :tooltip="t('ui.storage.MountsSection.refresh')" :aria-label="t('ui.storage.MountsSection.refresh')" class="text-base-content/70 hover:text-base-content">
-        <LoadingSpinner v-if="loading" class="text-base" />
-        <RefreshCwIcon v-else class="w-4 h-4" aria-hidden="true" />
-      </Button>
-    </div>
+    <PageHeader :title="t('ui.storage.MountsSection.mounts')" :hint="t('ui.storage.MountsSection.allMountedFilesystemsAcrossAll')">
+      <template #actions>
+        <Button variant="ghost" size="icon-sm" @click="refresh" :disabled="loading" :tooltip="t('ui.storage.MountsSection.refresh')" :aria-label="t('ui.storage.MountsSection.refresh')" class="text-base-content/70 hover:text-base-content">
+          <LoadingSpinner v-if="loading" class="text-base" />
+          <RefreshCwIcon v-else class="w-4 h-4" aria-hidden="true" />
+        </Button>
+      </template>
+    </PageHeader>
 
     <LoadingState v-if="loading && !mounted.length && !unmounted.length" variant="block" />
     <Alert variant="destructive" v-else-if="error" class="mt-4"><AlertDescription>{{ error }}</AlertDescription></Alert>

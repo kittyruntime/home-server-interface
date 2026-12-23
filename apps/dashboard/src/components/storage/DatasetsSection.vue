@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import TypeBadge from './TypeBadge.vue'
 import { useToast } from '../../lib/toast'
 import { applyPlanned } from '../../lib/plan'
@@ -89,11 +90,11 @@ const isVolume = (d: ZfsDataset) => d.mountPoint.startsWith('/') && (d.canMount 
 
 <template>
   <div>
-    <div class="mb-4">
-      <h3 v-if="embedded" class="flex items-center gap-2 text-sm font-semibold text-base-content">{{ t('ui.storage.Zfs.datasets') }}<TypeBadge type="zfs" /></h3>
-      <h2 v-else class="text-lg font-semibold text-base-content">{{ t('ui.storage.Zfs.datasets') }}</h2>
+    <div v-if="embedded" class="mb-4">
+      <h3 class="flex items-center gap-2 text-sm font-semibold text-base-content">{{ t('ui.storage.Zfs.datasets') }}<TypeBadge type="zfs" /></h3>
       <p class="mt-0.5 text-sm text-base-content/70">{{ t('ui.storage.Zfs.datasetsSubtitle') }}</p>
     </div>
+    <PageHeader v-else :title="t('ui.storage.Zfs.datasets')" :hint="t('ui.storage.Zfs.datasetsSubtitle')" />
     <LoadingState v-if="loading" variant="block" />
     <Card v-else-if="!rows.length" class="block gap-0 py-0 px-4 py-8 text-center text-sm text-base-content/70">{{ t('ui.storage.Zfs.noDatasets') }}</Card>
     <Card v-else class="block gap-0 py-0 overflow-x-auto">

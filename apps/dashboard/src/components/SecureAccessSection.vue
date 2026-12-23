@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from './ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
 import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
@@ -131,8 +132,7 @@ function setStandardPorts(enabled: boolean) {
 
 <template>
   <div>
-    <h2 class="text-lg font-semibold text-base-content mb-1">{{ $t('ui.settings.SecureAccessSection.secureAccess') }}</h2>
-    <p class="text-sm text-base-content/70 mb-6">{{ $t('ui.settings.SecureAccessSection.serveHsiOverHttpsSo') }}</p>
+    <PageHeader :title="t('ui.settings.SecureAccessSection.secureAccess')" :hint="t('ui.settings.SecureAccessSection.serveHsiOverHttpsSo')" />
 
     <LoadingState v-if="loading" variant="compact" />
     <ErrorState v-else-if="loadError" :message="loadError" :retry-label="$t('ui.settings.SecureAccessSection.retry')" compact @retry="load" />

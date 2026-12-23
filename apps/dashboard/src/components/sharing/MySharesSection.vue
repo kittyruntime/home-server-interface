@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue'
+import PageHeader from '../ui/PageHeader.vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CircleCheckIcon, TriangleAlertIcon } from '@lucide/vue'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -9,6 +10,7 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import LoadingState from '../ui/LoadingState.vue'
 import BusyLabel from '../ui/BusyLabel.vue'
+import NetworkPicker from './NetworkPicker.vue'
 import ConnectBlock from './ConnectBlock.vue'
 import SftpBlock from './SftpBlock.vue'
 import ShareSessions from './ShareSessions.vue'
@@ -25,6 +27,8 @@ type Mine = Awaited<ReturnType<typeof trpc.sharing.mine.query>>
 const mine = ref<Mine | null>(null)
 const sessions = ref<ShareSession[]>([])
 const events = ref<ShareEventRow[]>([])
+const network = ref<string>()
+const host = computed(() => (mine.value?.addresses.find(a => a.address === network.value) ?? mine.value?.addresses[0])?.address)
 const loading = ref(true)
 const error = ref('')
 
@@ -87,11 +91,8 @@ async function repair() {
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div>
-      <h2 class="text-lg font-semibold text-base-content">{{ t('sharing.mine.title') }}</h2>
-      <p class="text-sm text-base-content/70">{{ t('sharing.mine.subtitle') }}</p>
-    </div>
+  <div class="max-w-3xl space-y-5">
+    <PageHeader :title="t('sharing.mine.title')" :hint="t('sharing.mine.subtitle')" />
 
     <LoadingState v-if="loading" variant="compact" />
     <Alert v-else-if="error && !mine" variant="destructive"><AlertDescription>{{ error }}</AlertDescription></Alert>
@@ -127,15 +128,16 @@ async function repair() {
       </Card>
 
       <Card v-if="mine.shares.length === 0" class="p-6 text-sm text-base-content/70">{{ t('sharing.mine.empty') }}</Card>
+      <NetworkPicker v-if="mine.shares.length" v-model="network" :addresses="mine.addresses" />
       <Card v-for="s in mine.shares" :key="s.id" class="gap-4 p-4 @2xl:p-5">
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="text-base font-semibold text-base-content">{{ s.name }}</h3>
           <Badge variant="secondary">{{ s.level === 'write' ? t('sharing.list.readWrite') : t('sharing.list.readOnly') }}</Badge>
           <Badge v-if="s.guestOk" variant="outline">{{ t('sharing.list.guest') }}</Badge>
         </div>
-        <ConnectBlock v-if="s.smb" :share="s.name" :guest-ok="s.guestOk" :username="mine.username" :netbios-name="mine.netbiosName" :wsd="mine.discovery.wsd" :mdns="mine.discovery.mdns" :host="mine.lanAddress || undefined"
+        <ConnectBlock v-if="s.smb" :share="s.name" :guest-ok="s.guestOk" :netbios-name="mine.netbiosName" :wsd="mine.discovery.wsd" :mdns="mine.discovery.mdns" :host="host"
           title="SMB" />
-        <SftpBlock v-if="s.sftp && mine.sftp?.usable" :share="s.name" :user="mine.username" :port="mine.sftp.port" title="SFTP" :host="mine.lanAddress || undefined" />
+        <SftpBlock v-if="s.sftp && mine.sftp?.usable" :share="s.name" :user="mine.username" :port="mine.sftp.port" title="SFTP" :host="host" />
       </Card>
 
       <Card class="gap-6 p-4 @2xl:p-5">

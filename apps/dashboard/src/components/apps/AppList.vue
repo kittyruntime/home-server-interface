@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AppPage from '../ui/AppPage.vue'
+import PageHeader from '../ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
 import Tip from '../ui/Tip.vue'
 import { BookmarkIcon, EllipsisIcon, SquareIcon, ExternalLinkIcon, PackageIcon, PlayIcon, PlusIcon, StoreIcon, RefreshCwIcon, ScrollTextIcon, SquarePenIcon, Trash2Icon, TriangleAlertIcon, CheckIcon } from '@lucide/vue'
@@ -34,6 +36,7 @@ import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { clearAppJob, knownAppJobs, registerAppJob, type PendingAppJob } from '../../lib/app-jobs'
 import { usePoll } from '../../lib/poll'
+import { useServerHost } from '../../lib/server-host'
 
 const { t } = useI18n()
 
@@ -109,7 +112,6 @@ function openApp(app: App) {
 onMounted(async () => {
   void refreshHolds()
   void loadCatalog()
-  void loadLanHost()
   await load()
 })
 // Container states change behind our back (crash, restart policy, the CLI).
@@ -160,15 +162,7 @@ function actionText(action: string) {
   return t(`ui.apps.AppList.action${action.charAt(0).toUpperCase()}${action.slice(1)}`)
 }
 
-// Published ports open the app from the local network: on the server's LAN
-// address, as HSI itself may be reached through a domain or a proxy.
-const lanHost = ref(location.hostname)
-async function loadLanHost() {
-  try {
-    const { address } = await trpc.container.app.lanAddress.query()
-    if (address) lanHost.value = address
-  } catch { /* the address HSI is opened at */ }
-}
+const lanHost = useServerHost()
 const shownPorts = (app: App) => (app.app?.ports ?? []).slice(0, 3)
 const hiddenPorts = (app: App) => Math.max(0, (app.app?.ports?.length ?? 0) - 3)
 
@@ -446,178 +440,175 @@ async function unpin(app: App) {
       @created="onCreated"
     />
 
-    <div v-else class="flex-1 overflow-y-auto min-w-0">
-      <div class="mx-auto w-full max-w-5xl px-4 py-5 sm:px-8 sm:py-8">
+    <AppPage v-else>
 
-        <AppListSkeleton v-if="loading && !apps.length" />
+      <AppListSkeleton v-if="loading && !apps.length" />
 
-        <!-- Empty state -->
-        <div v-else-if="apps.length === 0 && !loadError" class="flex min-h-[60vh] items-center justify-center">
-          <EmptyState
-            :message="t('ui.apps.AppList.noContainersYet')"
-            :description="t('ui.apps.AppList.startFromTheStore')"
-          >
-            <template #icon>
-              <span class="grid size-16 place-items-center rounded-[23%] bg-base-200 text-base-content/60">
-                <PackageIcon class="size-8" aria-hidden="true" />
-              </span>
-            </template>
-            <template #action>
-              <div class="flex flex-wrap justify-center gap-2">
-                <Button @click="emit('browseStore')"><StoreIcon class="size-4" aria-hidden="true" />{{ t('ui.apps.AppList.browseTheStore') }}</Button>
-                <Button variant="outline" @click="openNew"><PlusIcon class="size-4" aria-hidden="true" />{{ t('ui.apps.AppList.newApp') }}</Button>
-              </div>
-              <Button v-if="unmanaged.length" variant="link" class="mt-4 h-auto p-0 text-sm font-normal text-base-content/70 hover:text-base-content" @click="showUnmanaged = true">{{ t('unmanaged.already', unmanaged.length) }}</Button>
-            </template>
-          </EmptyState>
-        </div>
-
-        <div v-else class="content-in">
-          <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div class="min-w-0">
-              <h1 class="text-2xl font-semibold tracking-tight text-base-content">{{ t('ui.apps.AppList.installedApps') }}</h1>
-              <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70 tabular-nums">
-                <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-success" />{{ t('ui.apps.AppList.runningSummary', { p0: counts.running }) }}</span>
-                <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-base-content/50" />{{ t('ui.apps.AppList.stoppedSummary', { p0: counts.stopped }) }}</span>
-                <span v-if="counts.trouble" class="inline-flex items-center gap-1.5 text-error"><span class="size-1.5 rounded-full bg-error" />{{ t('appIssue.summary', { n: counts.trouble }, counts.trouble) }}</span>
-                <span v-if="counts.pending" class="inline-flex items-center gap-1.5 text-warning"><span class="size-1.5 rounded-full bg-warning" />{{ t('ui.apps.AppList.pendingSummary', { p0: counts.pending }) }}</span>
-                <!-- What runs here without HSI: said in passing, opened on demand. -->
-                <button v-if="unmanaged.length" type="button" class="touch-hit inline-flex items-center gap-1 rounded-field underline decoration-base-content/30 underline-offset-4 outline-none hover:text-base-content hover:decoration-current focus-visible:ring-3 focus-visible:ring-base-content/30" @click="showUnmanaged = true">{{ t('unmanaged.count', unmanaged.length) }}</button>
-              </p>
+      <!-- Empty state -->
+      <div v-else-if="apps.length === 0 && !loadError" class="flex min-h-[60vh] items-center justify-center">
+        <EmptyState
+          :message="t('ui.apps.AppList.noContainersYet')"
+          :description="t('ui.apps.AppList.startFromTheStore')"
+        >
+          <template #icon>
+            <span class="grid size-16 place-items-center rounded-[23%] bg-base-200 text-base-content/60">
+              <PackageIcon class="size-8" aria-hidden="true" />
+            </span>
+          </template>
+          <template #action>
+            <div class="flex flex-wrap justify-center gap-2">
+              <Button @click="emit('browseStore')"><StoreIcon class="size-4" aria-hidden="true" />{{ t('ui.apps.AppList.browseTheStore') }}</Button>
+              <Button variant="outline" @click="openNew"><PlusIcon class="size-4" aria-hidden="true" />{{ t('ui.apps.AppList.newApp') }}</Button>
             </div>
-            <SearchInput v-model="search" :placeholder="t('ui.apps.AppList.searchApps')" :aria-label="t('ui.apps.AppList.searchApps')" class="sm:w-72" />
-          </header>
-
-          <Alert v-if="loadError" variant="destructive" class="mt-5 flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-sm">
-            <div class="flex min-w-0 items-start gap-2"><TriangleAlertIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" /><AlertDescription>{{ t('ui.apps.AppList.loadFailed') }} {{ loadError }}</AlertDescription></div>
-            <Button variant="outline" size="xs" class="shrink-0 border-error/40 text-error hover:bg-error/10" :disabled="loading" @click="load">
-              <RefreshCwIcon :class="['size-3.5', loading && 'animate-spin']" aria-hidden="true" />
-              {{ t('ui.apps.AppList.retry') }}
-            </Button>
-          </Alert>
-
-          <!-- Quick access: the pinned addresses, as a shelf of icons -->
-          <section v-if="pinnedApps.length && !search.trim()" class="mt-7" :aria-label="t('ui.apps.AppList.quickAccess')">
-            <h2 class="text-lg font-semibold tracking-tight text-base-content">{{ t('ui.apps.AppList.quickAccess') }}</h2>
-            <TransitionGroup tag="div" name="ui-pop" class="pinned-grid relative mt-3 flex flex-wrap gap-2">
-              <a
-                v-for="app in pinnedApps" :key="app.id"
-                :href="safePinnedUrl(app.app?.pinnedUrl) ?? undefined" target="_blank" rel="noopener"
-                :title="safePinnedUrl(app.app?.pinnedUrl) ?? undefined"
-                class="group flex w-24 flex-col items-center gap-2 rounded-box px-2 py-3 text-center no-underline transition-colors hover:bg-base-200 focus-visible:bg-base-200 focus-visible:outline-none"
-              >
-                <span class="relative">
-                  <AppTile :svg="catalogOf(app)?.icon" :glyph="app.app?.icon" :name="catalogOf(app)?.name ?? app.name" size="lg" />
-                  <span :class="['absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-base-100', statusDot(appState(app))]" />
-                </span>
-                <span class="w-full truncate text-xs text-base-content/80 group-hover:text-base-content">{{ catalogOf(app)?.name ?? app.name }}</span>
-              </a>
-            </TransitionGroup>
-          </section>
-
-          <div v-if="visibleApps.length === 0 && apps.length > 0" class="py-16 text-center text-sm text-base-content/70">
-            {{ t('ui.apps.AppList.noSearchResults', { p0: search }) }}
-          </div>
-
-          <div v-else-if="visibleApps.length === 0 && loadError" class="py-10 text-center text-sm text-base-content/70">
-            {{ t('ui.apps.AppList.containersUnavailable') }}
-          </div>
-
-          <section v-else class="@container mt-7" :aria-label="t('ui.apps.AppList.containers')">
-            <h2 v-if="pinnedApps.length && !search.trim()" class="mb-3 text-lg font-semibold tracking-tight text-base-content">{{ t('ui.apps.AppList.allApps') }}</h2>
-            <ul class="frost overflow-hidden rounded-box">
-              <li
-                v-for="app in visibleApps" :key="app.id"
-                :data-app-name="app.name"
-                :class="['row relative flex items-center gap-3.5 px-4 py-3 transition-colors', focusedName === app.name ? 'bg-primary/10' : '']"
-              >
-                <AppTile :svg="catalogOf(app)?.icon" :glyph="app.app?.icon" :name="catalogOf(app)?.name ?? app.name" />
-
-                <div class="min-w-0 flex-1">
-                  <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                    <button type="button"
-                      class="truncate text-left text-sm font-semibold text-base-content outline-none hover:underline focus-visible:underline disabled:no-underline pointer-coarse:-my-3 pointer-coarse:py-3"
-                      :class="!catalogOf(app) && 'font-mono font-medium'"
-                      :disabled="appHasPendingJob(app.name)"
-                      :aria-label="`${t('ui.apps.AppList.edit')} ${app.name}`"
-                      @click="openEdit(app)">{{ catalogOf(app)?.name ?? app.name }}</button>
-                    <Tip v-if="holdForApp(app.name)" :text="`Stopped by HSI: ${holdLabel(holdForApp(app.name)!)}`"><span class="badge badge-sm badge-soft badge-error whitespace-nowrap">{{ t('ui.apps.AppList.blocked') }}</span></Tip>
-                    <span v-if="app.catalogUpdate" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left" :title="`${updateText(app.catalogUpdate)}. Update it from the App Store.`">{{ t('ui.apps.AppList.update') }}</span>
-                    <span v-if="app.pendingApply" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left">{{ t('ui.apps.AppList.changesPending') }}</span>
-                    <span v-else-if="app.drifted" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left">{{ t('ui.apps.AppList.modifiedOutsideHsi') }}</span>
-                  </div>
-                  <p v-if="app.app || catalogOf(app)" class="mt-0.5 truncate font-mono text-2xs text-base-content/60" :title="app.app?.image ?? undefined">
-                    <template v-if="catalogOf(app)">{{ app.name }} · </template>{{ app.app?.image ?? '-' }}<template v-for="p in shownPorts(app)" :key="`${p.hostPort}/${p.protocol}`"> · <a
-                      v-if="portUrl(p, lanHost)" :href="portUrl(p, lanHost)!" target="_blank" rel="noopener noreferrer"
-                      class="touch-hit link link-hover text-primary" :title="portUrl(p, lanHost)!"
-                      :aria-label="`${t('ui.apps.AppList.openPort', { p0: p.hostPort })}: ${app.name}`">{{ p.hostPort }}</a><template v-else>{{ p.hostPort }}/{{ p.protocol }}</template></template><template v-if="hiddenPorts(app)"> +{{ hiddenPorts(app) }}</template>
-                  </p>
-                  <!-- Only when some are off: the reason below names one in trouble. -->
-                  <p v-if="app.status === 'running' && !app.issues.length && app.observed.some(s => s.status !== 'running')" class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-                    <span v-for="svc in app.observed" :key="svc.name" class="inline-flex items-center gap-1.5 font-mono text-2xs text-base-content/70">
-                      <span :class="['size-1.5 rounded-full', serviceDot(app, svc)]" />{{ svc.name }}
-                    </span>
-                  </p>
-                  <UsageMeters inline :meters="metersOf(app)" :columns="['cpu', 'memory']" />
-                  <p v-if="app.issues.length && !busyFor(app)" class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs" :class="statusText(appState(app)).cls">
-                    <span class="inline-flex min-w-0 items-start gap-1.5"><TriangleAlertIcon class="mt-px size-3.5 shrink-0" aria-hidden="true" />{{ issueText(app) }}</span>
-                    <button type="button" class="touch-hit rounded-field underline decoration-current/40 underline-offset-4 outline-none hover:decoration-current focus-visible:ring-3 focus-visible:ring-base-content/30" @click="openLogs(app)">{{ t('appIssue.logs') }}</button>
-                  </p>
-                  <p v-if="appHasPendingJob(app.name)" role="status" class="mt-1 inline-flex items-center gap-1.5 text-xs text-warning">
-                    <LoadingSpinner />{{ actionText(pendingJobAction(app.name)!) }} · {{ t('ui.apps.AppList.jobPending') }}
-                  </p>
-                  <p v-else-if="actionLoading[app.id] && actionLoading[app.id] !== 'check'" role="status" class="mt-1 inline-flex items-center gap-1.5 text-xs text-info">
-                    <LoadingSpinner />{{ actionText(actionLoading[app.id]!) }}
-                  </p>
-                </div>
-
-                <UsageMeters :meters="metersOf(app)" :columns="['cpu', 'memory']" />
-
-                <span class="hidden w-24 shrink-0 items-center gap-1.5 text-xs sm:inline-flex" :class="statusText(appState(app)).cls">
-                  <span :class="['size-1.5 shrink-0 rounded-full', statusDot(appState(app))]" />{{ statusText(appState(app)).label }}
-                </span>
-
-                <!-- One action for the state the app is in; the rest in the menu. -->
-                <div class="flex shrink-0 items-center gap-1">
-                  <div class="flex justify-end sm:min-w-28">
-                    <Button v-if="appHasPendingJob(app.name)" variant="secondary" size="sm" :disabled="!!actionLoading[app.id]" @click="checkPendingJob(app)">
-                      <LoadingSpinner v-if="actionLoading[app.id] === 'check'" />{{ actionLoading[app.id] === 'check' ? t('ui.apps.AppList.checkingStatus') : t('ui.apps.AppList.checkStatus') }}
-                    </Button>
-                    <Button v-else-if="app.pendingApply || app.drifted" size="sm" class="btn-soft min-w-20" :disabled="busyFor(app)" :tooltip="t('ui.apps.AppList.applyChanges')" @click="applyApp(app.id)">{{ t('ui.apps.AppList.apply') }}</Button>
-                    <Button v-else-if="app.status === 'stopped' || app.status === 'error'" variant="secondary" size="sm" class="min-w-20" :disabled="busyFor(app)" @click="runAction(app.id, 'start')">{{ t('ui.apps.AppList.start') }}</Button>
-                    <Button v-else-if="openUrl(app)" variant="secondary" size="sm" class="min-w-20" :tooltip="openUrl(app)!" @click="openApp(app)">
-                      {{ t('ui.apps.AppList.open') }}<ExternalLinkIcon class="size-3.5 opacity-60" aria-hidden="true" />
-                    </Button>
-                  </div>
-
-                  <DropdownMenu>
-                    <DropdownMenuTrigger as-child>
-                      <Button variant="ghost" size="icon-sm" class="touch-target text-base-content/70" :aria-label="`${t('ui.apps.AppList.containerActions')}: ${app.name}`">
-                        <EllipsisIcon />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" class="min-w-[200px]">
-                      <DropdownMenuItem :disabled="busyFor(app)" @select="runAction(app.id, 'start')"><PlayIcon />{{ t('ui.apps.AppList.start') }}</DropdownMenuItem>
-                      <DropdownMenuItem :disabled="busyFor(app)" @select="runAction(app.id, 'stop')"><SquareIcon />{{ t('ui.apps.AppList.stop') }}</DropdownMenuItem>
-                      <DropdownMenuItem :disabled="busyFor(app)" @select="runAction(app.id, 'restart')"><RefreshCwIcon />{{ t('ui.apps.AppList.restart') }}</DropdownMenuItem>
-                      <DropdownMenuItem v-if="app.pendingApply || app.drifted" :disabled="busyFor(app)" @select="applyApp(app.id)"><CheckIcon />{{ t('ui.apps.AppList.applyChanges') }}</DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem @select="openLogs(app)"><ScrollTextIcon />{{ t('ui.apps.AppList.logs') }}</DropdownMenuItem>
-                      <DropdownMenuItem @select="app.app?.pinnedUrl ? unpin(app) : openPinDialog(app)">
-                        <BookmarkIcon />{{ app.app?.pinnedUrl ? t('ui.apps.AppList.unpinQuickAccess') : t('ui.apps.AppList.pinQuickAccess') }}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem :disabled="appHasPendingJob(app.name)" @select="openEdit(app)"><SquarePenIcon />{{ t('ui.apps.AppList.edit') }}</DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem variant="destructive" :disabled="busyFor(app)" @select="runAction(app.id, 'delete')"><Trash2Icon />{{ t('ui.apps.AppList.delete') }}</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </li>
-            </ul>
-          </section>
-        </div>
+            <Button v-if="unmanaged.length" variant="link" class="mt-4 h-auto p-0 text-sm font-normal text-base-content/70 hover:text-base-content" @click="showUnmanaged = true">{{ t('unmanaged.already', unmanaged.length) }}</Button>
+          </template>
+        </EmptyState>
       </div>
-    </div>
+
+      <div v-else class="content-in">
+        <PageHeader :title="t('ui.apps.AppList.installedApps')">
+          <template #hint>
+            <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70 tabular-nums">
+              <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-success" />{{ t('ui.apps.AppList.runningSummary', { p0: counts.running }) }}</span>
+              <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-base-content/50" />{{ t('ui.apps.AppList.stoppedSummary', { p0: counts.stopped }) }}</span>
+              <span v-if="counts.trouble" class="inline-flex items-center gap-1.5 text-error"><span class="size-1.5 rounded-full bg-error" />{{ t('appIssue.summary', { n: counts.trouble }, counts.trouble) }}</span>
+              <span v-if="counts.pending" class="inline-flex items-center gap-1.5 text-warning"><span class="size-1.5 rounded-full bg-warning" />{{ t('ui.apps.AppList.pendingSummary', { p0: counts.pending }) }}</span>
+              <!-- What runs here without HSI: said in passing, opened on demand. -->
+              <button v-if="unmanaged.length" type="button" class="touch-hit inline-flex items-center gap-1 rounded-field underline decoration-base-content/30 underline-offset-4 outline-none hover:text-base-content hover:decoration-current focus-visible:ring-3 focus-visible:ring-base-content/30" @click="showUnmanaged = true">{{ t('unmanaged.count', unmanaged.length) }}</button>
+            </p>
+          </template>
+          <template #actions><SearchInput v-model="search" :placeholder="t('ui.apps.AppList.searchApps')" :aria-label="t('ui.apps.AppList.searchApps')" class="w-full sm:w-72" /></template>
+        </PageHeader>
+
+        <Alert v-if="loadError" variant="destructive" class="mb-5 flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-sm">
+          <div class="flex min-w-0 items-start gap-2"><TriangleAlertIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" /><AlertDescription>{{ t('ui.apps.AppList.loadFailed') }} {{ loadError }}</AlertDescription></div>
+          <Button variant="outline" size="xs" class="shrink-0 border-error/40 text-error hover:bg-error/10" :disabled="loading" @click="load">
+            <RefreshCwIcon :class="['size-3.5', loading && 'animate-spin']" aria-hidden="true" />
+            {{ t('ui.apps.AppList.retry') }}
+          </Button>
+        </Alert>
+
+        <!-- Quick access: the pinned addresses, as a shelf of icons -->
+        <section v-if="pinnedApps.length && !search.trim()" class="mb-7" :aria-label="t('ui.apps.AppList.quickAccess')">
+          <h2 class="text-lg font-semibold tracking-tight text-base-content">{{ t('ui.apps.AppList.quickAccess') }}</h2>
+          <TransitionGroup tag="div" name="ui-pop" class="pinned-grid relative mt-3 flex flex-wrap gap-2">
+            <a
+              v-for="app in pinnedApps" :key="app.id"
+              :href="safePinnedUrl(app.app?.pinnedUrl) ?? undefined" target="_blank" rel="noopener"
+              :title="safePinnedUrl(app.app?.pinnedUrl) ?? undefined"
+              class="group flex w-24 flex-col items-center gap-2 rounded-box px-2 py-3 text-center no-underline transition-colors hover:bg-base-200 focus-visible:bg-base-200 focus-visible:outline-none"
+            >
+              <span class="relative">
+                <AppTile :svg="catalogOf(app)?.icon" :glyph="app.app?.icon" :name="catalogOf(app)?.name ?? app.name" size="lg" />
+                <span :class="['absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-base-100', statusDot(appState(app))]" />
+              </span>
+              <span class="w-full truncate text-xs text-base-content/80 group-hover:text-base-content">{{ catalogOf(app)?.name ?? app.name }}</span>
+            </a>
+          </TransitionGroup>
+        </section>
+
+        <div v-if="visibleApps.length === 0 && apps.length > 0" class="py-16 text-center text-sm text-base-content/70">
+          {{ t('ui.apps.AppList.noSearchResults', { p0: search }) }}
+        </div>
+
+        <div v-else-if="visibleApps.length === 0 && loadError" class="py-10 text-center text-sm text-base-content/70">
+          {{ t('ui.apps.AppList.containersUnavailable') }}
+        </div>
+
+        <section v-else class="@container" :aria-label="t('ui.apps.AppList.containers')">
+          <h2 v-if="pinnedApps.length && !search.trim()" class="mb-3 text-lg font-semibold tracking-tight text-base-content">{{ t('ui.apps.AppList.allApps') }}</h2>
+          <ul class="frost overflow-hidden rounded-box">
+            <li
+              v-for="app in visibleApps" :key="app.id"
+              :data-app-name="app.name"
+              :class="['row relative flex items-center gap-3.5 px-4 py-3 transition-colors', focusedName === app.name ? 'bg-primary/10' : '']"
+            >
+              <AppTile :svg="catalogOf(app)?.icon" :glyph="app.app?.icon" :name="catalogOf(app)?.name ?? app.name" />
+
+              <div class="min-w-0 flex-1">
+                <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <button type="button"
+                    class="truncate text-left text-sm font-semibold text-base-content outline-none hover:underline focus-visible:underline disabled:no-underline pointer-coarse:-my-3 pointer-coarse:py-3"
+                    :class="!catalogOf(app) && 'font-mono font-medium'"
+                    :disabled="appHasPendingJob(app.name)"
+                    :aria-label="`${t('ui.apps.AppList.edit')} ${app.name}`"
+                    @click="openEdit(app)">{{ catalogOf(app)?.name ?? app.name }}</button>
+                  <Tip v-if="holdForApp(app.name)" :text="`Stopped by HSI: ${holdLabel(holdForApp(app.name)!)}`"><span class="badge badge-sm badge-soft badge-error whitespace-nowrap">{{ t('ui.apps.AppList.blocked') }}</span></Tip>
+                  <span v-if="app.catalogUpdate" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left" :title="`${updateText(app.catalogUpdate)}. Update it from the App Store.`">{{ t('ui.apps.AppList.update') }}</span>
+                  <span v-if="app.pendingApply" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left">{{ t('ui.apps.AppList.changesPending') }}</span>
+                  <span v-else-if="app.drifted" class="badge badge-sm badge-soft badge-warning h-auto min-h-5 max-w-full text-left">{{ t('ui.apps.AppList.modifiedOutsideHsi') }}</span>
+                </div>
+                <p v-if="app.app || catalogOf(app)" class="mt-0.5 truncate font-mono text-2xs text-base-content/60" :title="app.app?.image ?? undefined">
+                  <template v-if="catalogOf(app)">{{ app.name }} · </template>{{ app.app?.image ?? '-' }}<template v-for="p in shownPorts(app)" :key="`${p.hostPort}/${p.protocol}`"> · <a
+                    v-if="portUrl(p, lanHost)" :href="portUrl(p, lanHost)!" target="_blank" rel="noopener noreferrer"
+                    class="touch-hit link link-hover text-primary" :title="portUrl(p, lanHost)!"
+                    :aria-label="`${t('ui.apps.AppList.openPort', { p0: p.hostPort })}: ${app.name}`">{{ p.hostPort }}</a><template v-else>{{ p.hostPort }}/{{ p.protocol }}</template></template><template v-if="hiddenPorts(app)"> +{{ hiddenPorts(app) }}</template>
+                </p>
+                <!-- Only when some are off: the reason below names one in trouble. -->
+                <p v-if="app.status === 'running' && !app.issues.length && app.observed.some(s => s.status !== 'running')" class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                  <span v-for="svc in app.observed" :key="svc.name" class="inline-flex items-center gap-1.5 font-mono text-2xs text-base-content/70">
+                    <span :class="['size-1.5 rounded-full', serviceDot(app, svc)]" />{{ svc.name }}
+                  </span>
+                </p>
+                <UsageMeters inline :meters="metersOf(app)" :columns="['cpu', 'memory']" />
+                <p v-if="app.issues.length && !busyFor(app)" class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs" :class="statusText(appState(app)).cls">
+                  <span class="inline-flex min-w-0 items-start gap-1.5"><TriangleAlertIcon class="mt-px size-3.5 shrink-0" aria-hidden="true" />{{ issueText(app) }}</span>
+                  <button type="button" class="touch-hit rounded-field underline decoration-current/40 underline-offset-4 outline-none hover:decoration-current focus-visible:ring-3 focus-visible:ring-base-content/30" @click="openLogs(app)">{{ t('appIssue.logs') }}</button>
+                </p>
+                <p v-if="appHasPendingJob(app.name)" role="status" class="mt-1 inline-flex items-center gap-1.5 text-xs text-warning">
+                  <LoadingSpinner />{{ actionText(pendingJobAction(app.name)!) }} · {{ t('ui.apps.AppList.jobPending') }}
+                </p>
+                <p v-else-if="actionLoading[app.id] && actionLoading[app.id] !== 'check'" role="status" class="mt-1 inline-flex items-center gap-1.5 text-xs text-info">
+                  <LoadingSpinner />{{ actionText(actionLoading[app.id]!) }}
+                </p>
+              </div>
+
+              <UsageMeters :meters="metersOf(app)" :columns="['cpu', 'memory']" />
+
+              <span class="hidden w-24 shrink-0 items-center gap-1.5 text-xs sm:inline-flex" :class="statusText(appState(app)).cls">
+                <span :class="['size-1.5 shrink-0 rounded-full', statusDot(appState(app))]" />{{ statusText(appState(app)).label }}
+              </span>
+
+              <!-- One action for the state the app is in; the rest in the menu. -->
+              <div class="flex shrink-0 items-center gap-1">
+                <div class="flex justify-end sm:min-w-28">
+                  <Button v-if="appHasPendingJob(app.name)" variant="secondary" size="sm" :disabled="!!actionLoading[app.id]" @click="checkPendingJob(app)">
+                    <LoadingSpinner v-if="actionLoading[app.id] === 'check'" />{{ actionLoading[app.id] === 'check' ? t('ui.apps.AppList.checkingStatus') : t('ui.apps.AppList.checkStatus') }}
+                  </Button>
+                  <Button v-else-if="app.pendingApply || app.drifted" size="sm" class="btn-soft min-w-20" :disabled="busyFor(app)" :tooltip="t('ui.apps.AppList.applyChanges')" @click="applyApp(app.id)">{{ t('ui.apps.AppList.apply') }}</Button>
+                  <Button v-else-if="app.status === 'stopped' || app.status === 'error'" variant="secondary" size="sm" class="min-w-20" :disabled="busyFor(app)" @click="runAction(app.id, 'start')">{{ t('ui.apps.AppList.start') }}</Button>
+                  <Button v-else-if="openUrl(app)" variant="secondary" size="sm" class="min-w-20" :tooltip="openUrl(app)!" @click="openApp(app)">
+                    {{ t('ui.apps.AppList.open') }}<ExternalLinkIcon class="size-3.5 opacity-60" aria-hidden="true" />
+                  </Button>
+                </div>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger as-child>
+                    <Button variant="ghost" size="icon-sm" class="touch-target text-base-content/70" :aria-label="`${t('ui.apps.AppList.containerActions')}: ${app.name}`">
+                      <EllipsisIcon />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" class="min-w-[200px]">
+                    <DropdownMenuItem :disabled="busyFor(app)" @select="runAction(app.id, 'start')"><PlayIcon />{{ t('ui.apps.AppList.start') }}</DropdownMenuItem>
+                    <DropdownMenuItem :disabled="busyFor(app)" @select="runAction(app.id, 'stop')"><SquareIcon />{{ t('ui.apps.AppList.stop') }}</DropdownMenuItem>
+                    <DropdownMenuItem :disabled="busyFor(app)" @select="runAction(app.id, 'restart')"><RefreshCwIcon />{{ t('ui.apps.AppList.restart') }}</DropdownMenuItem>
+                    <DropdownMenuItem v-if="app.pendingApply || app.drifted" :disabled="busyFor(app)" @select="applyApp(app.id)"><CheckIcon />{{ t('ui.apps.AppList.applyChanges') }}</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem @select="openLogs(app)"><ScrollTextIcon />{{ t('ui.apps.AppList.logs') }}</DropdownMenuItem>
+                    <DropdownMenuItem @select="app.app?.pinnedUrl ? unpin(app) : openPinDialog(app)">
+                      <BookmarkIcon />{{ app.app?.pinnedUrl ? t('ui.apps.AppList.unpinQuickAccess') : t('ui.apps.AppList.pinQuickAccess') }}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem :disabled="appHasPendingJob(app.name)" @select="openEdit(app)"><SquarePenIcon />{{ t('ui.apps.AppList.edit') }}</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem variant="destructive" :disabled="busyFor(app)" @select="runAction(app.id, 'delete')"><Trash2Icon />{{ t('ui.apps.AppList.delete') }}</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </AppPage>
   </div>
 
   <UnmanagedDialog v-if="showUnmanaged" @close="showUnmanaged = false" @imported="silentRefresh" />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from './ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
 import Tip from './ui/Tip.vue'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -180,10 +181,7 @@ function formatTime(at: string | Date): string {
 
 <template>
   <div>
-    <h2 class="text-lg font-semibold text-base-content mb-1">{{ $t('ui.settings.NotificationsSection.notifications') }}</h2>
-    <p class="text-sm text-base-content/70 mb-6">
-      {{ $t('ui.settings.NotificationsSection.routeAlertEventsToThe') }}
-    </p>
+    <PageHeader :title="t('ui.settings.NotificationsSection.notifications')" :hint="t('ui.settings.NotificationsSection.routeAlertEventsToThe')" />
 
     <LoadingState v-if="loading && !connectors.length && !rules.length" />
     <ErrorState v-else-if="error" :message="error" :retry-label="$t('ui.settings.NotificationsSection.retry')" @retry="load" />

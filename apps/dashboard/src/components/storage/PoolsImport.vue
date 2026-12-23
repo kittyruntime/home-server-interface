@@ -27,7 +27,7 @@ onMounted(async () => {
 <template>
   <div>
     <div class="mb-4">
-      <h2 class="text-lg font-semibold text-base-content">{{ t('ui.storage.Pools.importHeading') }}</h2>
+      <h2 class="text-xl font-semibold tracking-tight text-base-content">{{ t('ui.storage.Pools.importHeading') }}</h2>
       <p class="mt-0.5 text-sm text-base-content/70">{{ t('ui.storage.Pools.importSubtitle') }}</p>
     </div>
     <ImportFound kind="raid" @imported="refresh" />

@@ -28,7 +28,7 @@ import {
 } from '../../services/sharing-view.service'
 import { syncSystemPassword, verifyPassword } from '../../services/user.service'
 import { clientAllowed, parseNfsClients, suggestNfsClients } from '../../services/nfs'
-import { lanAddress, callerIp as viewerIp } from '../../services/lan-address'
+import { serverAddresses, callerIp as viewerIp } from '../../services/lan-address'
 import type { Context } from '../context'
 
 type DirState = {
@@ -342,10 +342,11 @@ export const sharingRouter = router({
       smbServiceState().catch(() => null), getSmbSettings(ctx.prisma), sessionsNow(), nfsNow(), sftpNow([]),
     ])
     const { eventCursor: _cursor, ...shown } = settings
+    const addresses = serverAddresses(callerIp(ctx))
     return {
       state, settings: shown, connectedCount: peopleConnected(sessions), nfs,
       sftp: { installed: sftp.installed, supported: sftp.supported, active: sftp.active, port: sftp.port, sessions: sftp.sessions.length },
-      suggestedNfsClients: suggestNfsClients(callerIp(ctx)), lanAddress: lanAddress(undefined, callerIp(ctx)),
+      suggestedNfsClients: addresses[0]?.network ?? suggestNfsClients(callerIp(ctx)), addresses,
     }
   }),
 
@@ -476,7 +477,7 @@ export const sharingRouter = router({
       networkPassword: facts.sambaUsers.has(viewer.username),
       serviceActive: state?.active ?? false,
       netbiosName: settings.netbiosName,
-      lanAddress: lanAddress(undefined, callerIp(ctx)),
+      addresses: serverAddresses(callerIp(ctx)),
       sftp: shares.some(x => x.sftp) ? await sftpNow([viewer.username]).then(st => ({ port: st.port, usable: st.supported && st.leftOut.length === 0 })) : null,
       discovery: { wsd: settings.discoveryWsd && !!state?.wsddOn, mdns: settings.discoveryMdns && !!state?.avahiOn },
     }

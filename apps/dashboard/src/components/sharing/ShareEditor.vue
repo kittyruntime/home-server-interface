@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { PlusIcon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -68,6 +69,12 @@ watch(() => e.value.nfs && e.value.placeId, async placeId => {
   try { writers.value = await trpc.sharing.writers.query({ placeId }) } catch { /* the select keeps "read-only" only */ }
 }, { immediate: true })
 
+// The server's networks not in the list yet, to add in one click.
+const otherNetworks = computed(() => {
+  const listed = e.value.nfsClients.split(/[\s,]+/)
+  return [...new Set((props.service?.addresses ?? []).map(a => a.network))].filter(n => !listed.includes(n))
+})
+const addNetwork = (n: string) => { e.value.nfsClients = `${e.value.nfsClients.trim()} ${n}`.trim() }
 const noProtocol = computed(() => !e.value.smb && !e.value.nfs && !e.value.sftp)
 const nfsIncomplete = computed(() => e.value.nfs && !e.value.nfsClients.trim())
 const canSave = computed(() => !noProtocol.value && !nfsIncomplete.value && (!!s || !!e.value.placeId))
@@ -220,6 +227,10 @@ async function save() {
                   :aria-invalid="nfsIncomplete || undefined" />
                 <span class="block text-xs" :class="nfsIncomplete ? 'text-error' : 'text-base-content/70'">{{ nfsIncomplete ? t('sharing.editor.nfsClientsNeeded') : t('sharing.nfs.clientsHelp') }}</span>
               </label>
+              <div v-if="otherNetworks.length" class="flex flex-wrap items-center gap-2">
+                <span class="text-xs text-base-content/70">{{ t('sharing.network.others') }}</span>
+                <Button v-for="n in otherNetworks" :key="n" type="button" variant="outline" size="xs" class="font-mono" :aria-label="t('sharing.network.allow', { network: n })" @click="addNetwork(n)"><PlusIcon class="size-3" aria-hidden="true" />{{ n }}</Button>
+              </div>
               <label class="block space-y-1.5">
                 <span class="text-sm font-medium text-base-content">{{ t('sharing.nfs.owner') }}</span>
                 <NativeSelect v-model="e.nfsWriteAs" wrapper-class="w-full" :disabled="e.readOnly">

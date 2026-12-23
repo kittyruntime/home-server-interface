@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import { computed, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AppleIcon, FolderSyncIcon, KeyRoundIcon, NetworkIcon } from '@lucide/vue'
@@ -102,10 +103,7 @@ const plainLabel = (s: ServiceState) => ({
 
 <template>
   <section class="space-y-4">
-    <div>
-      <h2 class="text-lg font-semibold text-base-content">{{ t('sharing.services.title') }}</h2>
-      <p class="text-sm text-base-content/70">{{ t('sharing.services.subtitle') }}</p>
-    </div>
+    <PageHeader :title="t('sharing.services.title')" :hint="t('sharing.services.subtitle')" />
 
     <form novalidate class="space-y-4" @submit.prevent="submit">
       <ServiceCard :icon="NetworkIcon" title="SMB" :summary="t('sharing.services.smbSummary')"

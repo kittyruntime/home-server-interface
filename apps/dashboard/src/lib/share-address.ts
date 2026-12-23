@@ -2,7 +2,7 @@
 // when the NAS announces itself (WS-Discovery for Windows, Bonjour for
 // macOS and Linux); otherwise the address the browser used to reach HSI.
 
-export type ShareOs = 'windows' | 'macos' | 'linux'
+export type ShareOs = 'windows' | 'unix'
 
 export interface ShareAddressInput {
   host: string
@@ -30,8 +30,7 @@ export function shareAddresses(o: ShareAddressInput): { os: ShareOs; address: st
   const path = encodeURIComponent(o.share)
   return [
     { os: 'windows', address: `\\\\${win}\\${o.share}` },
-    { os: 'macos', address: `smb://${url}/${path}` },
-    { os: 'linux', address: `smb://${url}/${path}` },
+    { os: 'unix', address: `smb://${url}/${path}` }, // macOS and Linux file managers
   ]
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from './ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
 import { CheckIcon, CopyIcon, KeyRoundIcon } from '@lucide/vue'
@@ -127,9 +128,9 @@ onMounted(load)
 
 <template>
   <div>
-    <h2 class="text-lg font-semibold text-base-content mb-1">{{ t('aiAccess.title') }}</h2>
-    <p class="text-sm text-base-content/70 mb-2 max-w-xl">{{ t('aiAccess.intro') }}</p>
-    <p class="text-xs text-base-content/70 mb-6 max-w-xl">{{ t('aiAccess.privacy') }}</p>
+    <PageHeader :title="t('aiAccess.title')">
+      <template #hint>{{ t('aiAccess.intro') }}<p class="mt-1 text-xs">{{ t('aiAccess.privacy') }}</p></template>
+    </PageHeader>
 
     <!-- Each account's own choices for the built-in assistant -->
     <div v-if="assistantAvailable" class="max-w-xl mb-8">

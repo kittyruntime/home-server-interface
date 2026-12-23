@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import AppPage from '../ui/AppPage.vue'
+import PageHeader from '../ui/PageHeader.vue'
+import { useServerHost } from '../../lib/server-host'
 import AppTile from './AppTile.vue'
 import SearchInput from '../ui/SearchInput.vue'
 import { ExternalLinkIcon } from '@lucide/vue'
@@ -6,7 +9,7 @@ import CatalogSource from './CatalogSource.vue'
 import { useI18n } from 'vue-i18n'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import AppStoreSkeleton from './AppStoreSkeleton.vue'
-import { ref, computed, nextTick, onMounted, watch } from 'vue'
+import { ref, computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
 import { trpc } from '../../lib/trpc'
 import AppInstallWizard from './AppInstallWizard.vue'
 import AppStoreDetail from './AppStoreDetail.vue'
@@ -97,7 +100,9 @@ const STATE_META: Record<CardState, { label: string; dot: string; text: string }
 }
 
 // Back from an app's page returns to the same place in the grid, focus included.
-const scroller = ref<HTMLElement | null>(null)
+const serverHost = useServerHost()
+const page = useTemplateRef<{ el: HTMLElement | null }>('page')
+const scroller = computed(() => page.value?.el ?? null)
 let gridScroll = 0
 function openWizard(a: Entry) {
   // Installed from its card: the app's page opens afterwards, and Back from it
@@ -148,7 +153,7 @@ async function runPlan(a: Entry, op: 'app.update' | 'app.rollback') {
 function openApp(a: Entry) {
   // Prefer the port's configured domain/HTTPS binding; else the mapped host port.
   const url = a.installedApp?.webUrl
-    ?? (a.installedApp?.webPort != null ? `http://${location.hostname}:${a.installedApp.webPort}` : null)
+    ?? (a.installedApp?.webPort != null ? `http://${serverHost.value}:${a.installedApp.webPort}` : null)
   if (!url) return
   window.open(url, '_blank')
 }
@@ -172,143 +177,136 @@ usePoll(() => !selected.value && refresh(), 6000, { immediate: false })
 
 <template>
   <DockerUnavailable v-if="!dockerReady()" />
-  <div v-else ref="scroller" class="h-full overflow-y-auto">
-    <div class="mx-auto w-full max-w-5xl px-4 py-5 sm:px-8 sm:py-8">
-      <div v-if="selected">
-        <Button variant="ghost" size="sm" class="mb-3 -ml-2" @click="selected = null">{{ t('ui.store.AppStorePanel.back') }}</Button>
-        <AppInstallWizard :app-id="selected.id" @installed="installed(selected.id)" @close="selected = null" />
+  <AppPage v-else ref="page">
+    <div v-if="selected">
+      <Button variant="ghost" size="sm" class="mb-3 -ml-2" @click="selected = null">{{ t('ui.store.AppStorePanel.back') }}</Button>
+      <AppInstallWizard :app-id="selected.id" @installed="installed(selected.id)" @close="selected = null" />
+    </div>
+
+    <AppStoreDetail
+      v-else-if="detail"
+      :app="detail"
+      :state="STATE_META[cardState(detail)]"
+      :busy="busy === detail.id"
+      :error="actionError?.id === detail.id ? actionError.message : null"
+      @back="closeDetail"
+      @install="openWizard(detail)"
+      @open="openApp(detail)"
+      @update="runPlan(detail, 'app.update')"
+      @rollback="runPlan(detail, 'app.rollback')"
+    />
+
+    <template v-else>
+      <PageHeader :title="t('ui.store.AppStorePanel.appStore')">
+        <!-- Counts only once the catalog is read: "0 apps" would be wrong. -->
+        <template v-if="!loading" #hint><span class="tabular-nums">{{ t('uip.store.AppStorePanel.appsInstalled', { p0: apps.length, p1: installedCount }) }}</span></template>
+        <template #actions>
+          <SearchInput v-model="search" :placeholder="t('ui.store.AppStorePanel.searchApps')" :aria-label="t('ui.store.AppStorePanel.searchApps2')" class="min-w-0 flex-1 sm:w-60" />
+          <NativeSelect
+            :model-value="order"
+            wrapper-class="w-auto shrink-0"
+            class="w-auto"
+            :aria-label="t('ui.store.AppStorePanel.sortApps')"
+            @update:model-value="order = $event as StoreOrder"
+          >
+            <NativeSelectOption value="default">{{ t('ui.store.AppStorePanel.installedFirst') }}</NativeSelectOption>
+            <NativeSelectOption value="name">{{ t('ui.store.AppStorePanel.byName') }}</NativeSelectOption>
+            <NativeSelectOption value="added">{{ t('ui.store.AppStorePanel.recentlyAdded') }}</NativeSelectOption>
+          </NativeSelect>
+        </template>
+      </PageHeader>
+
+      <div v-if="!loading" class="content-in scroll-fade-x -mx-4 px-4 sm:mx-0 sm:px-0">
+        <ToggleGroup type="single" variant="tabs" size="sm" :aria-label="t('ui.store.AppStorePanel.category')"
+          :model-value="category" @update:model-value="v => { if (v) category = v as typeof category }"
+          class="flex-nowrap">
+          <ToggleGroupItem v-for="c in chips" :key="c.key" :value="c.key" class="shrink-0 gap-1.5 whitespace-nowrap">
+            {{ c.label }}<span class="tabular-nums" :class="c.key === 'Updates' ? 'text-warning' : 'opacity-60'">{{ c.count }}</span>
+          </ToggleGroupItem>
+        </ToggleGroup>
       </div>
 
-      <AppStoreDetail
-        v-else-if="detail"
-        :app="detail"
-        :state="STATE_META[cardState(detail)]"
-        :busy="busy === detail.id"
-        :error="actionError?.id === detail.id ? actionError.message : null"
-        @back="closeDetail"
-        @install="openWizard(detail)"
-        @open="openApp(detail)"
-        @update="runPlan(detail, 'app.update')"
-        @rollback="runPlan(detail, 'app.rollback')"
-      />
+      <AppStoreSkeleton v-if="loading && !apps.length" />
 
-      <template v-else>
-        <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div class="min-w-0">
-            <h2 class="text-2xl font-semibold tracking-tight text-base-content">{{ t('ui.store.AppStorePanel.appStore') }}</h2>
-            <!-- Counts only once the catalog is read: "0 apps" would be wrong. -->
-            <p v-if="!loading" class="mt-1 text-sm text-base-content/70 tabular-nums">
-              {{ t('uip.store.AppStorePanel.appsInstalled', { p0: apps.length, p1: installedCount }) }}
-            </p>
-          </div>
-          <div class="flex items-center gap-2 sm:w-96">
-            <SearchInput v-model="search" :placeholder="t('ui.store.AppStorePanel.searchApps')" :aria-label="t('ui.store.AppStorePanel.searchApps2')" class="min-w-0 flex-1" />
-            <NativeSelect
-              :model-value="order"
-              wrapper-class="w-auto shrink-0"
-              class="w-auto"
-              :aria-label="t('ui.store.AppStorePanel.sortApps')"
-              @update:model-value="order = $event as StoreOrder"
-            >
-              <NativeSelectOption value="default">{{ t('ui.store.AppStorePanel.installedFirst') }}</NativeSelectOption>
-              <NativeSelectOption value="name">{{ t('ui.store.AppStorePanel.byName') }}</NativeSelectOption>
-              <NativeSelectOption value="added">{{ t('ui.store.AppStorePanel.recentlyAdded') }}</NativeSelectOption>
-            </NativeSelect>
-          </div>
-        </header>
+      <!-- No catalog yet: it comes from the catalog repository only. -->
+      <div v-else-if="!apps.length" class="py-20 text-center">
+        <p class="text-sm font-medium text-base-content">{{ t('store.catalog.emptyTitle') }}</p>
+        <p class="mx-auto mt-1 max-w-md text-sm text-base-content/70">{{ t('store.catalog.emptyHint') }}</p>
+        <CatalogSource class="mt-4 justify-center" @updated="refresh" />
+      </div>
 
-        <div v-if="!loading" class="content-in scroll-fade-x mt-5 -mx-4 px-4 sm:mx-0 sm:px-0">
-          <ToggleGroup type="single" variant="tabs" size="sm" :aria-label="t('ui.store.AppStorePanel.category')"
-            :model-value="category" @update:model-value="v => { if (v) category = v as typeof category }"
-            class="flex-nowrap">
-            <ToggleGroupItem v-for="c in chips" :key="c.key" :value="c.key" class="shrink-0 gap-1.5 whitespace-nowrap">
-              {{ c.label }}<span class="tabular-nums" :class="c.key === 'Updates' ? 'text-warning' : 'opacity-60'">{{ c.count }}</span>
-            </ToggleGroupItem>
-          </ToggleGroup>
-        </div>
+      <div v-else-if="filtered.length === 0" class="py-20 text-center">
+        <p class="text-sm text-base-content/70">{{ t('uip.store.AppStorePanel.noAppsMatch', { p0: search }) }}</p>
+        <Button variant="ghost" size="sm" class="mt-2" @click="search = ''; category = 'All'">{{ t('ui.store.AppStorePanel.clearFilters') }}</Button>
+      </div>
 
-        <AppStoreSkeleton v-if="loading && !apps.length" />
-
-        <!-- No catalog yet: it comes from the catalog repository only. -->
-        <div v-else-if="!apps.length" class="py-20 text-center">
-          <p class="text-sm font-medium text-base-content">{{ t('store.catalog.emptyTitle') }}</p>
-          <p class="mx-auto mt-1 max-w-md text-sm text-base-content/70">{{ t('store.catalog.emptyHint') }}</p>
-          <CatalogSource class="mt-4 justify-center" @updated="refresh" />
-        </div>
-
-        <div v-else-if="filtered.length === 0" class="py-20 text-center">
-          <p class="text-sm text-base-content/70">{{ t('uip.store.AppStorePanel.noAppsMatch', { p0: search }) }}</p>
-          <Button variant="ghost" size="sm" class="mt-2" @click="search = ''; category = 'All'">{{ t('ui.store.AppStorePanel.clearFilters') }}</Button>
-        </div>
-
-        <div v-else class="content-in">
-          <!-- One app to discover: the newest the server does not run yet. -->
-          <section v-if="featured" class="feature relative mt-6 flex flex-col gap-5 overflow-hidden rounded-box bg-base-200 p-6 sm:flex-row sm:items-center sm:gap-7 sm:p-8"
-            :aria-label="featured.name">
-            <AppTile :svg="featured.icon" :name="featured.name" size="xl" />
-            <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <h3 class="text-xl font-semibold tracking-tight text-base-content">{{ featured.name }}</h3>
-                <span v-if="isNew(featured)" class="badge badge-sm badge-primary badge-soft">{{ t('ui.store.AppStorePanel.new') }}</span>
-              </div>
-              <p class="mt-1 text-sm text-base-content/80">{{ featured.tagline }}</p>
-              <p class="mt-2 max-w-prose text-sm leading-relaxed text-base-content/70 line-clamp-2">{{ featured.description }}</p>
-              <div class="mt-4 flex items-center gap-2">
-                <Button size="sm" class="min-w-24" :aria-label="`${t('ui.store.AppStorePanel.install')} ${featured.name}`" @click="openWizard(featured)">{{ t('ui.store.AppStorePanel.install') }}</Button>
-                <Button variant="ghost" size="sm" @click="openDetail(featured)">{{ t('ui.store.AppStorePanel.learnMore') }}</Button>
-              </div>
+      <div v-else class="content-in">
+        <!-- One app to discover: the newest the server does not run yet. -->
+        <section v-if="featured" class="feature relative mt-6 flex flex-col gap-5 overflow-hidden rounded-box bg-base-200 p-6 sm:flex-row sm:items-center sm:gap-7 sm:p-8"
+          :aria-label="featured.name">
+          <AppTile :svg="featured.icon" :name="featured.name" size="xl" />
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-xl font-semibold tracking-tight text-base-content">{{ featured.name }}</h3>
+              <span v-if="isNew(featured)" class="badge badge-sm badge-primary badge-soft">{{ t('ui.store.AppStorePanel.new') }}</span>
             </div>
-          </section>
+            <p class="mt-1 text-sm text-base-content/80">{{ featured.tagline }}</p>
+            <p class="mt-2 max-w-prose text-sm leading-relaxed text-base-content/70 line-clamp-2">{{ featured.description }}</p>
+            <div class="mt-4 flex items-center gap-2">
+              <Button size="sm" class="min-w-24" :aria-label="`${t('ui.store.AppStorePanel.install')} ${featured.name}`" @click="openWizard(featured)">{{ t('ui.store.AppStorePanel.install') }}</Button>
+              <Button variant="ghost" size="sm" @click="openDetail(featured)">{{ t('ui.store.AppStorePanel.learnMore') }}</Button>
+            </div>
+          </div>
+        </section>
 
-          <section v-for="g in sections" :key="g.key" class="mt-8" :aria-label="g.title ?? undefined">
-            <h3 v-if="g.title" class="mb-1 text-lg font-semibold tracking-tight text-base-content">
-              {{ g.title }}
-              <span class="ml-1 text-sm font-normal text-base-content/60 tabular-nums">{{ g.apps.length }}</span>
-            </h3>
-            <ul class="grid grid-cols-1 gap-x-10 lg:grid-cols-2">
-              <!-- The row opens the app's page through its name, stretched over
+        <section v-for="g in sections" :key="g.key" class="mt-8" :aria-label="g.title ?? undefined">
+          <h3 v-if="g.title" class="mb-1 text-lg font-semibold tracking-tight text-base-content">
+            {{ g.title }}
+            <span class="ml-1 text-sm font-normal text-base-content/60 tabular-nums">{{ g.apps.length }}</span>
+          </h3>
+          <ul class="grid grid-cols-1 gap-x-10 lg:grid-cols-2">
+            <!-- The row opens the app's page through its name, stretched over
                    the row; the action button sits above it. -->
-              <li
-                v-for="a in g.apps" :key="a.id"
-                class="row relative flex items-center gap-4 py-3.5"
-              >
-                <AppTile :svg="a.icon" :name="a.name" />
-                <div class="min-w-0 flex-1">
-                  <button type="button" :data-card="a.id"
-                    class="block max-w-full truncate text-left text-sm font-semibold text-base-content outline-none after:absolute after:inset-0 after:rounded-field after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-primary"
-                    @click="openDetail(a)">{{ a.name }}</button>
-                  <p class="truncate text-xs text-base-content/70">{{ a.tagline }}</p>
-                  <p class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs">
-                    <template v-if="a.installedApp?.update">
-                      <span class="truncate text-warning">{{ updateText(a.installedApp.update) }}</span>
-                    </template>
-                    <template v-else-if="cardState(a) !== 'none'">
-                      <span class="size-1.5 shrink-0 rounded-full" :class="STATE_META[cardState(a)].dot" />
-                      <span :class="STATE_META[cardState(a)].text">{{ STATE_META[cardState(a)].label }}</span>
-                    </template>
-                    <template v-else>
-                      <span class="text-base-content/60">{{ categoryLabel(a.category) }}</span>
-                      <span v-if="isNew(a)" class="text-primary">· {{ t('ui.store.AppStorePanel.new') }}</span>
-                    </template>
-                  </p>
-                  <p v-if="actionError?.id === a.id" role="alert" class="status-text mt-1 text-error break-words"><span class="status-tag">[ERR]</span> {{ actionError.message }}</p>
-                </div>
-                <div class="relative z-10 shrink-0">
-                  <Button v-if="cardState(a) === 'none'" size="sm" class="btn-soft min-w-20" :aria-label="`${t('ui.store.AppStorePanel.install')} ${a.name}`" @click="openWizard(a)">{{ t('ui.store.AppStorePanel.install') }}</Button>
-                  <Button v-else-if="a.installedApp?.update" size="sm" class="btn-soft min-w-20" :aria-label="`${t('ui.store.AppStorePanel.updateShort')} ${a.name}`" :disabled="busy === a.id" @click="runPlan(a, 'app.update')">{{ t('ui.store.AppStorePanel.updateShort') }}</Button>
-                  <Button v-else-if="canOpen(a)" variant="secondary" size="sm" class="min-w-20" :aria-label="`${t('ui.store.AppStorePanel.openShort')} ${a.name}`" @click="openApp(a)">
-                    {{ t('ui.store.AppStorePanel.openShort') }}<ExternalLinkIcon class="size-3.5 opacity-60" aria-hidden="true" />
-                  </Button>
-                </div>
-              </li>
-            </ul>
-          </section>
+            <li
+              v-for="a in g.apps" :key="a.id"
+              class="row relative flex items-center gap-4 py-3.5"
+            >
+              <AppTile :svg="a.icon" :name="a.name" />
+              <div class="min-w-0 flex-1">
+                <button type="button" :data-card="a.id"
+                  class="block max-w-full truncate text-left text-sm font-semibold text-base-content outline-none after:absolute after:inset-0 after:rounded-field after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-primary"
+                  @click="openDetail(a)">{{ a.name }}</button>
+                <p class="truncate text-xs text-base-content/70">{{ a.tagline }}</p>
+                <p class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs">
+                  <template v-if="a.installedApp?.update">
+                    <span class="truncate text-warning">{{ updateText(a.installedApp.update) }}</span>
+                  </template>
+                  <template v-else-if="cardState(a) !== 'none'">
+                    <span class="size-1.5 shrink-0 rounded-full" :class="STATE_META[cardState(a)].dot" />
+                    <span :class="STATE_META[cardState(a)].text">{{ STATE_META[cardState(a)].label }}</span>
+                  </template>
+                  <template v-else>
+                    <span class="text-base-content/60">{{ categoryLabel(a.category) }}</span>
+                    <span v-if="isNew(a)" class="text-primary">· {{ t('ui.store.AppStorePanel.new') }}</span>
+                  </template>
+                </p>
+                <p v-if="actionError?.id === a.id" role="alert" class="status-text mt-1 text-error break-words"><span class="status-tag">[ERR]</span> {{ actionError.message }}</p>
+              </div>
+              <div class="relative z-10 shrink-0">
+                <Button v-if="cardState(a) === 'none'" size="sm" class="btn-soft min-w-20" :aria-label="`${t('ui.store.AppStorePanel.install')} ${a.name}`" @click="openWizard(a)">{{ t('ui.store.AppStorePanel.install') }}</Button>
+                <Button v-else-if="a.installedApp?.update" size="sm" class="btn-soft min-w-20" :aria-label="`${t('ui.store.AppStorePanel.updateShort')} ${a.name}`" :disabled="busy === a.id" @click="runPlan(a, 'app.update')">{{ t('ui.store.AppStorePanel.updateShort') }}</Button>
+                <Button v-else-if="canOpen(a)" variant="secondary" size="sm" class="min-w-20" :aria-label="`${t('ui.store.AppStorePanel.openShort')} ${a.name}`" @click="openApp(a)">
+                  {{ t('ui.store.AppStorePanel.openShort') }}<ExternalLinkIcon class="size-3.5 opacity-60" aria-hidden="true" />
+                </Button>
+              </div>
+            </li>
+          </ul>
+        </section>
 
-          <CatalogSource class="mt-10 border-t border-base-300 pt-4" @updated="refresh" />
-        </div>
-      </template>
-    </div>
-  </div>
+        <CatalogSource class="mt-10 border-t border-base-300 pt-4" @updated="refresh" />
+      </div>
+    </template>
+  </AppPage>
 </template>
 
 <style scoped>

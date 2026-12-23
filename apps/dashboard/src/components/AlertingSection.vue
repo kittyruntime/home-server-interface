@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from './ui/PageHeader.vue'
 import { computed, onMounted, ref, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CpuIcon, EthernetPortIcon, HardDriveIcon, MemoryStickIcon, ThermometerIcon } from '@lucide/vue'
@@ -73,11 +74,12 @@ const level = (v: string | number | undefined) => (v === '' || v === undefined |
 
 <template>
   <div class="@container">
-    <h2 class="mb-1 text-lg font-semibold text-base-content">{{ t('limits.title') }}</h2>
-    <p class="mb-6 max-w-2xl text-sm text-base-content/70">
-      {{ t('limits.intro') }}
-      <Button variant="link" class="h-auto p-0 hover:text-base-content" @click="openApp('settings', 'notifications')">{{ t('limits.notifications') }}</Button>
-    </p>
+    <PageHeader :title="t('limits.title')">
+      <template #hint>
+        {{ t('limits.intro') }}
+        <Button variant="link" class="h-auto p-0 hover:text-base-content" @click="openApp('settings', 'notifications')">{{ t('limits.notifications') }}</Button>
+      </template>
+    </PageHeader>
 
     <LoadingState v-if="loading" />
     <ErrorState v-else-if="loadError" :message="loadError" :retry-label="t('common.retry')" @retry="load" />

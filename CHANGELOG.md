@@ -43,6 +43,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Every app has the same page: the same width, margins, title and place for its
+  actions, whether it has sections (Storage, Monitor, Sharing, Settings) or not
+  (Apps, App Store, Virtual machines).
+- Sharing > Shared folders: how to connect is shorter, with the copy button beside
+  each address.
 - Settings > Alert thresholds is a table, with what each reading is now. Nothing is
   set by default: disk usage no longer alerts at 80 and 90 % unless these levels
   were saved, in which case they are kept. Turn it on there to have it back.
@@ -79,6 +84,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A server with several network cards: Sharing lets you pick the network a computer
+  is on, and no longer gives an NFS address that is not allowed to mount the share.
+  Apps opened from the App Store use the server's address on your network.
 - A configuration backup made by an older version can be restored after an update:
   it was refused as soon as the new version had added something to the database.
 - Apps: two apps with a service of the same name, such as `db`, no longer show

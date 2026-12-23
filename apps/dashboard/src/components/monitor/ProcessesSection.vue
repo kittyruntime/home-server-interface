@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CircleStopIcon } from '@lucide/vue'
@@ -105,13 +106,11 @@ function onKey(e: KeyboardEvent) {
 
 <template>
   <section class="flex min-h-0 flex-1 flex-col gap-4">
-    <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-      <div>
-        <h2 class="text-lg font-semibold text-base-content">{{ t('monitor.proc.title') }}</h2>
-        <p class="text-sm text-base-content/70">{{ t('monitor.proc.subtitle') }}</p>
-      </div>
-      <LivePauseButton />
-    </div>
+    <PageHeader :title="t('monitor.proc.title')" :hint="t('monitor.proc.subtitle')">
+      <template #actions>
+        <LivePauseButton />
+      </template>
+    </PageHeader>
 
     <div class="flex flex-wrap items-center gap-2">
       <SearchInput v-model="query" :placeholder="t('monitor.proc.search')" class="w-full @md:w-64" />

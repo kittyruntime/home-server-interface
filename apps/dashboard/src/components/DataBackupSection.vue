@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from './ui/PageHeader.vue'
 import { useI18n } from 'vue-i18n'
 import { Card } from '@/components/ui/card'
 import { onMounted, onUnmounted, ref } from 'vue'
@@ -83,8 +84,7 @@ onUnmounted(() => polling.stop())
 
 <template>
   <div>
-    <h2 class="text-lg font-semibold text-base-content mb-1">{{ t('ui.settings.DataBackupSection.dataBackups') }}</h2>
-    <p class="text-sm text-base-content/70 mb-6">{{ t('ui.settings.DataBackupSection.syncKeepsAMirrorA') }}</p>
+    <PageHeader :title="t('ui.settings.DataBackupSection.dataBackups')" :hint="t('ui.settings.DataBackupSection.syncKeepsAMirrorA')" />
 
     <LoadingState v-if="loading" variant="compact" />
     <ErrorState v-else-if="loadError" :message="loadError" :retry-label="t('ui.settings.DataBackupSection.retry')" compact @retry="retry" />

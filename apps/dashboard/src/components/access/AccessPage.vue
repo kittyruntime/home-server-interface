@@ -17,7 +17,7 @@ const { t } = useI18n()
       </Button>
       <slot name="lead" />
       <div class="min-w-0 flex-1">
-        <h2 class="flex flex-wrap items-center gap-x-2 gap-y-1 text-lg font-semibold text-base-content">
+        <h2 class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xl font-semibold tracking-tight text-base-content">
           <span class="min-w-0 truncate">{{ title }}</span><slot name="badges" />
         </h2>
         <p v-if="subtitle" :class="['truncate text-xs text-base-content/70', mono && 'font-mono']">{{ subtitle }}</p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import TypeBadge from './TypeBadge.vue'
 import { useStorageData } from './store'
 import { poolRows } from './storage-model'
@@ -128,12 +129,7 @@ const inProgress = computed(() => poolRows({
 
 <template>
   <div>
-    <div class="mb-4">
-      <h2 class="text-lg font-semibold text-base-content">{{ $t('ui.storage.MaintenanceSection.maintenance') }}</h2>
-      <p class="text-sm text-base-content/70 mt-0.5">
-        {{ $t('ui.storage.MaintenanceSection.scheduledDiskSelfTestsAnd') }}
-      </p>
-    </div>
+    <PageHeader :title="t('ui.storage.MaintenanceSection.maintenance')" :hint="t('ui.storage.MaintenanceSection.scheduledDiskSelfTestsAnd')" />
 
     <StorageIntro tab="maintenance" />
 

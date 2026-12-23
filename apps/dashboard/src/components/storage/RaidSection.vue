@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import TermHelp from './TermHelp.vue'
 import { useI18n } from 'vue-i18n'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -321,12 +322,9 @@ const shown = computed(() => props.only ? raids.value.filter(x => x.name === pro
 <template>
   <div>
     <template v-if="!wizard">
-      <div v-if="!only" class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-4">
-        <div class="min-w-0 flex-1 basis-56">
-          <h2 class="text-lg font-semibold text-base-content flex items-center gap-1.5">{{ t('ui.storage.RaidSection.arrays') }}<TermHelp term="array" /></h2>
-          <p class="text-sm text-base-content/70 mt-0.5">{{ t('ui.storage.RaidSection.manageSoftwareRaidArraysMdadm') }}</p>
-        </div>
-        <div class="flex items-center gap-2">
+      <PageHeader v-if="!only" :title="t('ui.storage.RaidSection.arrays')" :hint="t('ui.storage.RaidSection.manageSoftwareRaidArraysMdadm')">
+        <template #badge><TermHelp term="array" /></template>
+        <template #actions>
           <Tip :text="isMissing('mdadm') ? t('ui.storage.RaidSection.toolsNotInstalled') : undefined" wrap>
             <Button variant="outline" size="sm" @click="openRaidWizard()" :disabled="isMissing('mdadm')">
               <PlusIcon class="w-3.5 h-3.5" aria-hidden="true" />
@@ -337,8 +335,8 @@ const shown = computed(() => props.only ? raids.value.filter(x => x.name === pro
             <LoadingSpinner v-if="loading" class="text-base" />
             <RefreshCwIcon v-else class="w-4 h-4" aria-hidden="true" />
           </Button>
-        </div>
-      </div>
+        </template>
+      </PageHeader>
 
       <ImportFound v-if="!only" kind="raid" @imported="refresh" />
 

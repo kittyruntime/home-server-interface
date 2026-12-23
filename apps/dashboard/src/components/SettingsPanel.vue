@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import AppPage from '@/components/ui/AppPage.vue'
+import { pageTitleShown } from '@/components/ui/page'
 import SectionNav from '@/components/ui/SectionNav.vue'
 import SectionList from '@/components/ui/SectionList.vue'
 import { Button } from '@/components/ui/button'
 import { useMediaQuery } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { ArchiveRestoreIcon, BellIcon, BotIcon, BrickWallIcon, ChevronLeftIcon, CircleUserRoundIcon, DatabaseBackupIcon, FolderKeyIcon, KeyRoundIcon, LogInIcon, NetworkIcon, RefreshCwIcon, SatelliteDishIcon, ShieldLockIcon, TriangleAlertIcon, UserRoundGroupIcon, UsersIcon } from '@lucide/vue'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, provide, watch } from 'vue'
 import type { Component } from 'vue'
 import { useAuth } from '../lib/auth'
 import { accessTarget } from '../lib/access-store'
@@ -73,6 +75,8 @@ const active = ref<SectionId>(props.focusSection ?? 'profile')
 // On a phone, Settings opens on the list of its sections, and each is a page
 // after it: in the URL (?section=), so the back button returns to the list.
 const phone = useMediaQuery('(max-width: 639px)')
+// The bar above already names the section.
+provide(pageTitleShown, phone)
 const route = useRoute()
 const router = useRouter()
 const isSection = (v: unknown): v is SectionId => visibleNav.value.some(n => n.id === v)
@@ -133,8 +137,9 @@ const navItems = computed(() => visibleNav.value.map(n => ({
     </header>
     <SectionList v-if="listing" class="settings-back flex-1 overflow-y-auto" :items="navItems" @select="openFromList" />
 
-    <div v-else :key="phone ? active : ''" :class="['flex-1 overflow-y-auto', phone && 'settings-forward']">
-      <div :class="['p-4 sm:p-8', active === 'permissions' ? 'max-w-6xl' : active === 'login' ? 'max-w-5xl' : active === 'alerting' ? 'max-w-4xl' : ['users', 'groups', 'places'].includes(active) ? 'max-w-3xl' : 'max-w-2xl']">
+    <AppPage v-else :key="phone ? active : ''" :class="phone && 'settings-forward'">
+      <!-- Forms keep a line one can read; tables and grids take the page. -->
+      <div :class="['permissions', 'login'].includes(active) ? '' : active === 'alerting' ? 'max-w-4xl' : ['users', 'groups', 'places'].includes(active) ? 'max-w-3xl' : 'max-w-2xl'">
 
         <ProfileSection v-if="active === 'profile'" />
         <AiAccessSection v-else-if="active === 'ai'" />
@@ -154,7 +159,7 @@ const navItems = computed(() => visibleNav.value.map(n => ({
         <DataBackupSection v-else-if="active === 'data-backups'" />
 
       </div>
-    </div>
+    </AppPage>
 
   </div>
 </template>
@@ -163,7 +168,5 @@ const navItems = computed(() => visibleNav.value.map(n => ({
 /* One page to the next, in the direction one goes. */
 .settings-forward { animation: settings-in var(--dur-slow) var(--ease-out); --from: 24px; }
 .settings-back { animation: settings-in var(--dur-slow) var(--ease-out); --from: -24px; }
-/* The bar above already names the section. */
-.settings-forward > div > :deep(div > h2:first-child) { display: none; }
 @keyframes settings-in { from { opacity: 0; transform: translateX(var(--from)); } }
 </style>

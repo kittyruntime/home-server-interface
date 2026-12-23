@@ -30,7 +30,7 @@ const items = computed(() => [{
   <section class="space-y-2">
     <h4 class="text-sm font-semibold text-base-content">{{ title ?? t('sharing.sftp.title') }}</h4>
     <AddressList :items="items" />
-    <p class="text-xs text-base-content/80">{{ t('sharing.sftp.credentials') }}</p>
+    <p class="text-xs text-base-content/70">{{ t('sharing.sftp.apps') }}</p>
     <p v-if="leftOut?.length" class="text-xs text-warning">{{ t('sharing.sftp.leftOut', { users: leftOut.join(', ') }, leftOut.length) }}</p>
     <ul v-if="sessions?.length" class="space-y-1 pt-1">
       <li v-for="u in sessions" :key="u" class="flex items-center gap-2 text-sm">

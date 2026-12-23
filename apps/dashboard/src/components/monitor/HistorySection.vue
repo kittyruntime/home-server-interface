@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../ui/PageHeader.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Line } from 'vue-chartjs'
@@ -118,16 +119,14 @@ function options(unit: (v: number) => string, max?: number) {
 
 <template>
   <section class="space-y-4">
-    <div class="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h2 class="text-lg font-semibold text-base-content">{{ t('monitor.history.title') }}</h2>
-        <p class="text-sm text-base-content/70">{{ t('monitor.history.subtitle') }}</p>
-      </div>
-      <ToggleGroup type="single" variant="tabs" size="sm" :model-value="period" :aria-label="t('monitor.history.period')"
-        @update:model-value="v => { if (typeof v === 'string' && v) period = v as Period }">
-        <ToggleGroupItem v-for="p in PERIODS" :key="p" :value="p">{{ t(`monitor.history.p${p}`) }}</ToggleGroupItem>
-      </ToggleGroup>
-    </div>
+    <PageHeader :title="t('monitor.history.title')" :hint="t('monitor.history.subtitle')">
+      <template #actions>
+        <ToggleGroup type="single" variant="tabs" size="sm" :model-value="period" :aria-label="t('monitor.history.period')"
+          @update:model-value="v => { if (typeof v === 'string' && v) period = v as Period }">
+          <ToggleGroupItem v-for="p in PERIODS" :key="p" :value="p">{{ t(`monitor.history.p${p}`) }}</ToggleGroupItem>
+        </ToggleGroup>
+      </template>
+    </PageHeader>
 
     <LoadingState v-if="loading && !data.length" variant="block" />
     <ErrorState v-else-if="error" :message="error" :retry-label="t('common.retry')" @retry="load" />

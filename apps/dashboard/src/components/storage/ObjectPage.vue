@@ -43,7 +43,7 @@ const TABS: { id: ObjectTab; label: string }[] = [
       <header class="flex flex-col @2xl/content:flex-row @2xl/content:items-start @2xl/content:justify-between gap-3 mb-4">
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <h2 class="text-lg font-semibold text-base-content truncate">{{ title }}</h2>
+            <h2 class="text-xl font-semibold tracking-tight text-base-content truncate">{{ title }}</h2>
             <slot name="chips" />
           </div>
           <p v-if="subtitle" class="mt-0.5 font-mono text-xs text-base-content/70 truncate">{{ subtitle }}</p>
