@@ -255,8 +255,18 @@ export function catalogSlug(name: string): string {
   return name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24).replace(/-+$/, '')
 }
 
+// One at a time: two administrators adding the same name at once would each
+// find it free, and the refused one would take the other's apps away.
+let adding: Promise<unknown> = Promise.resolve()
+
 /** Reads a new catalog before it is kept: one that cannot be read is refused, with why. */
-export async function addCatalog(prisma: PrismaClient, input: { name: string; url: string; publicKey: string }, hsiVersion: string): Promise<void> {
+export function addCatalog(prisma: PrismaClient, input: { name: string; url: string; publicKey: string }, hsiVersion: string): Promise<void> {
+  const mine = adding.then(() => addOne(prisma, input, hsiVersion))
+  adding = mine.catch(() => {})
+  return mine
+}
+
+async function addOne(prisma: PrismaClient, input: { name: string; url: string; publicKey: string }, hsiVersion: string): Promise<void> {
   const c: ExternalCatalog = { id: catalogSlug(input.name), name: input.name.trim(), url: catalogUrl(input.url), publicKey: catalogKey(input.publicKey) }
   if (!c.id) throw new Error('The name needs a letter or a digit')
   if (!c.publicKey && !c.url.startsWith('https://')) throw new Error('A catalog read over plain HTTP must be signed: give its public key')

@@ -131,7 +131,11 @@ async function testExternalCatalogs() {
     await assert.rejects(() => add({ url: 'https://github.com/kittyruntime/home-server-interface-apps' }), refused(/public catalog/))
     assert.deepEqual([rows, cs.catalogApps()], [[], []], 'a catalog that cannot be read is not kept')
 
-    const [added] = await add()
+    // Twice at once: one is kept with its apps, the other refused.
+    const both = await Promise.allSettled([add(), add()])
+    assert.deepEqual(both.map(r => r.status), ['fulfilled', 'rejected'])
+    assert.equal(rows.length, 1)
+    const [added] = (both[0] as PromiseFulfilledResult<Awaited<ReturnType<typeof add>>>).value
     assert.deepEqual([added!.id, added!.apps, added!.signed, added!.error], ['my-team', 1, true, null])
     assert.equal('publicKey' in added!, false)
     // Its apps carry its id, so none passes for one of the public catalog.
