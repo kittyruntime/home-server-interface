@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import './setup'
 
 const { levelOf, thresholdMessage, zRules } = await import('../services/metric-rules')
-const { History, outcomeOf, processorTemp, readingsOf } = await import('../services/metric-watch')
+const { History, inTurn, outcomeOf, processorTemp, readingsOf } = await import('../services/metric-watch')
 const { alertRouter } = await import('../trpc/routers/alert')
 
 const rule = { metric: 'cpu' as const, warning: 80, critical: 95, minutes: 5 }
@@ -43,6 +43,16 @@ assert.equal(processorTemp([{ chip: 'nvme', label: 'x', kind: 'temp', value: 70 
 assert.equal(processorTemp([{ chip: 'coretemp', label: 'a', kind: 'temp', value: 50 }, { chip: 'coretemp', label: 'b', kind: 'temp', value: 61 }, { chip: 'coretemp', label: 'f', kind: 'fan', value: 900 }]), 61)
 assert.deepEqual(readingsOf({ at: 0, cpu: 5, memory: 40, ports: [{ name: 'eth0', bps: 3 * 1024 * 1024 }] }, null),
   { cpu: [{ target: 'cpu', value: 5 }], memory: [{ target: 'memory', value: 40 }], network: [{ target: 'eth0', value: 3 }] })
+
+// Looks never overlap, and one that fails does not stop the next.
+{
+  const seen: string[] = []
+  const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
+  void inTurn(async () => { seen.push('slow in'); await wait(20); seen.push('slow out') })
+  void inTurn(async () => { throw new Error('expected by the test') })
+  await inTurn(async () => { seen.push('next') })
+  assert.deepEqual(seen, ['slow in', 'slow out', 'next'])
+}
 
 for (const bad of [{ warning: null, critical: null }, { warning: 90, critical: 80 }, { warning: 80, critical: 80 }, { warning: 0 }, { critical: 101 }, { minutes: 7 }, { metric: 'fan' }])
   assert.equal(zRules.safeParse([{ ...rule, ...bad }]).success, false, JSON.stringify(bad))

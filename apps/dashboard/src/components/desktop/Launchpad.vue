@@ -14,7 +14,7 @@ const { t } = useI18n()
 const emit = defineEmits<{ close: [] }>()
 const { openApp } = useDesktop()
 const { isAdmin } = useAuth()
-const { alerts, hasAlerts } = useAlerts()
+const { appHasAlerts } = useAlerts()
 
 /* Full-screen native dialog: Escape and a click on the empty backdrop close
    it; the parent unmounts it on @close, once the leave animation has played. */
@@ -73,9 +73,7 @@ function launch(id: AppId) {
           >
             <div class="frost relative size-16 rounded-box flex items-center justify-center text-base-content/80">
               <AppIcon :app="id" :stroke-width="1.5" class="size-7" />
-              <span v-if="id === 'storage' && hasAlerts('storage.')"
-                class="absolute top-1.5 right-1.5 size-2 rounded-full bg-error" />
-              <span v-else-if="id === 'monitor' && alerts.length"
+              <span v-if="appHasAlerts(id)"
                 class="absolute top-1.5 right-1.5 size-2 rounded-full bg-error" />
             </div>
             <span class="eyebrow">{{ APP_LABEL[id] }}</span>

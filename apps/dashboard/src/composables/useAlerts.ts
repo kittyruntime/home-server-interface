@@ -30,5 +30,9 @@ export function useAlerts() {
     return alerts.value.some(a => a.source.startsWith(prefix))
   }
 
-  return { alerts, hasAlerts, refresh: fetchAlerts }
+  /** Whether an app's icon carries a dot: its own alerts, or any for Monitor. */
+  const appHasAlerts = (id: string) =>
+    id === 'monitor' ? alerts.value.length > 0 : (id === 'storage' || id === 'apps') && hasAlerts(`${id}.`)
+
+  return { alerts, hasAlerts, appHasAlerts, refresh: fetchAlerts }
 }

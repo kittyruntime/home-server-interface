@@ -71,6 +71,14 @@ export function outcomeOf(rule: Rule, readings: Reading[], windowOf: (target: st
   return { found, checked: [...checked, ...open.map(a => a.target).filter(t => !present.includes(t))] }
 }
 
+// One look at a time, saving included: reading the disks takes seconds, and one
+// that began with a limit removed meanwhile would open its alert again for good.
+let last: Promise<void> = Promise.resolve()
+export function inTurn(run: () => Promise<void>): Promise<void> {
+  last = last.then(run).catch(err => log.error({ err }, 'metric-watch: could not check the limits'))
+  return last
+}
+
 const history = new History()
 const latest: Partial<Record<Metric, Reading[]>> = {}
 
@@ -82,16 +90,14 @@ async function apply(rule: Rule, readings: Reading[], windowOf: (target: string)
 }
 
 /** Called with each sample of the metrics, every minute. */
-export async function onSample(s: LiveSample): Promise<void> {
-  try {
+export function onSample(s: LiveSample): Promise<void> {
+  return inTurn(async () => {
     const now = readingsOf(s, processorTemp(readSensors()))
     for (const m of METRICS) if (now[m]) { latest[m] = now[m]; history.add(m, now[m]!, s.at) }
     for (const rule of await readRules()) {
       if (SPEC[rule.metric].lasting) await apply(rule, now[rule.metric] ?? [], t => history.window(rule.metric, t, rule.minutes, s.at))
     }
-  } catch (err) {
-    log.error({ err }, 'metric-watch: could not check the limits')
-  }
+  })
 }
 
 type DiskReadings = { readings: Reading[]; present: string[] }
@@ -129,16 +135,12 @@ async function readDisks(metric: 'diskTemp' | 'diskUsage'): Promise<DiskReadings
 }
 
 async function checkDisks(): Promise<void> {
-  try {
-    for (const rule of await readRules()) {
-      if (rule.metric !== 'diskTemp' && rule.metric !== 'diskUsage') continue
-      const now = await readDisks(rule.metric).catch(() => null)
-      if (!now) continue
-      const value = new Map(now.readings.map(r => [r.target, r.value]))
-      await reconcileSource(SPEC[rule.metric].source, outcomeOf(rule, now.readings, t => [value.get(t)!], await openAlerts(rule.metric), now.present))
-    }
-  } catch (err) {
-    log.error({ err }, 'metric-watch: could not check the disks')
+  for (const rule of await readRules()) {
+    if (rule.metric !== 'diskTemp' && rule.metric !== 'diskUsage') continue
+    const now = await readDisks(rule.metric).catch(() => null)
+    if (!now) continue
+    const value = new Map(now.readings.map(r => [r.target, r.value]))
+    await reconcileSource(SPEC[rule.metric].source, outcomeOf(rule, now.readings, t => [value.get(t)!], await openAlerts(rule.metric), now.present))
   }
 }
 
@@ -149,9 +151,9 @@ async function closeUnset(): Promise<void> {
 }
 
 /** After the table is saved: what it says holds at once. */
-export async function limitsChanged(): Promise<void> {
-  await closeUnset()
-  await checkDisks()
+export function limitsChanged(): Promise<void> {
+  void inTurn(closeUnset)
+  return inTurn(checkDisks)
 }
 
 /** The highest reading of each metric now, for the table. Null: this server gives none. */
@@ -162,7 +164,6 @@ export async function currentReadings(): Promise<Record<Metric, Reading | null>>
 }
 
 export function startMetricWatch(): void {
-  void closeUnset().catch(err => log.error({ err }, 'metric-watch: could not close old alerts'))
-  void checkDisks()
-  setInterval(() => { void checkDisks() }, 5 * MINUTE)
+  void limitsChanged()
+  setInterval(() => { void inTurn(checkDisks) }, 5 * MINUTE)
 }

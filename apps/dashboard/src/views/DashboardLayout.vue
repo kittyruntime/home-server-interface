@@ -54,7 +54,7 @@ const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const { isAdmin, mustChangePassword, logout } = useAuth()
-const { alerts, hasAlerts } = useAlerts()
+const { appHasAlerts } = useAlerts()
 const { desktopMode, openApp } = useDesktop()
 const { unread } = useSystemNotifications()
 const { notifications: operations } = useNotifications()
@@ -195,9 +195,7 @@ watch(() => route.query.app, app => {
 // What an app's icon says while another one is open.
 function navDot(id: string): string | null {
   if (id === 'settings' && updateAvailable.value) return 'bg-warning'
-  if (id === 'storage' && hasAlerts('storage.')) return 'bg-error'
-  if (id === 'monitor' && alerts.value.length) return 'bg-error'
-  return null
+  return appHasAlerts(id) ? 'bg-error' : null
 }
 
 // Native drag-and-drop reorder (desktop sidebar only). Operates on the full
