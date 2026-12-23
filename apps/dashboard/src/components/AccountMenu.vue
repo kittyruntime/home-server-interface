@@ -17,8 +17,8 @@ import { Switch } from '@/components/ui/switch'
 
 const { t } = useI18n()
 
-/* Account menu opened from the avatar, in the sidebar and in the mobile nav. */
-defineProps<{ side?: 'top' | 'right' }>()
+/* Account menu opened from the avatar, in the sidebar. A phone has
+   its own (MobileNav.vue). */
 const emit = defineEmits<{ profile: []; resetOrder: []; logout: [] }>()
 
 const { currentUsername, isAdmin } = useAuth()
@@ -32,7 +32,7 @@ const initials = computed(() => (currentUsername.value ?? 'U').slice(0, 2).toUpp
     <DropdownMenuTrigger as-child>
       <slot :initials="initials" />
     </DropdownMenuTrigger>
-    <DropdownMenuContent :side="side ?? 'right'" align="end" :side-offset="8" class="w-56">
+    <DropdownMenuContent side="right" align="end" :side-offset="8" class="w-56">
       <DropdownMenuLabel class="flex items-center gap-3 py-2 font-normal">
         <Avatar class="size-8 text-xs">
           <AvatarFallback class="bg-primary font-bold text-primary-content">{{ initials }}</AvatarFallback>

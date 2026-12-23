@@ -7,6 +7,7 @@ import widgets from './fr/widgets'
 import access from './fr/access'
 import media from './fr/media'
 import unmanaged from './fr/unmanaged'
+import mobileNav from './fr/mobileNav'
 
 // Messages en français : mêmes clés que en.ts (un test le vérifie).
 export default {
@@ -949,6 +950,7 @@ export default {
   access,
   media,
   unmanaged,
+  mobileNav,
   agentRequests: {
     prompt: 'Un assistant IA demande une modification | Un assistant IA demande {n} modifications',
     review: 'Examiner',

@@ -157,7 +157,7 @@ defineExpose({ requestClose })
             <slot name="subheader" />
           </div>
 
-          <div data-slot="dialog-body" class="flex-1 overflow-y-auto min-h-0">
+          <div data-slot="dialog-body" :class="['flex-1 overflow-y-auto overscroll-contain min-h-0', !inWindow && !$slots.footer && 'max-sm:pb-[env(safe-area-inset-bottom)]']">
             <slot />
           </div>
 

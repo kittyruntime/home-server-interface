@@ -568,6 +568,25 @@ button:not([data-slot]):focus-visible,
   }
 }
 
+/* A tablet has no hover to show a tooltip: the rail names its apps, when the
+   screen is tall enough. */
+.rail-label { display: none; }
+@media (pointer: coarse) and (min-height: 561px) {
+  .rail.rail-named { width: 5.25rem; }
+  .rail-named .rail-label { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-2xs); line-height: 1; }
+  .rail-named .rail-scroll .btn { width: 4.75rem; height: 3.25rem; flex-direction: column; gap: 0.3rem; padding: 0; }
+}
+
+/* Windows under a finger: buttons to press and edges to catch. */
+@media (pointer: coarse) {
+  .window-controls .btn { --size: 2.5rem; }
+  .window-controls .btn svg { width: 1.125rem; height: 1.125rem; }
+  .window-edge { touch-action: none; }
+  .window-edge::after { content: ""; position: absolute; inset: -0.625rem; }
+  /* Safari zooms the page into any field under 16px. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea { font-size: 1rem; }
+}
+
 /* daisyUI sets its smallest badge at 10px; 11px is the floor of the scale. */
 .badge-xs { font-size: var(--text-2xs); }
 
@@ -734,6 +753,8 @@ html, body, #app {
   width: 100%;
   font-family: var(--font-sans);
 }
+/* Clear of the notch and the rounded corners of a phone held sideways. */
+#app { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 
 /* Colored text on the page background. daisyUI role colors are tuned for
    fills: as text on a light surface, success or warning fall under 2:1, and
@@ -841,7 +862,6 @@ html, body, #app {
    theme's base, and light-dark() reads that area's color-scheme. */
 :where([data-slot="card"], .frost, .frost-field) {
   --frost-tint: color-mix(in oklab, var(--color-base-100) 84%, transparent);
-  --frost-blur: blur(32px) saturate(1.25);
   /* A light touch: a faint rim, a faint lit edge and sheen, a soft shadow. */
   --frost-rim: color-mix(in oklab, var(--color-base-content) 5%, transparent);
   --frost-light: light-dark(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.035));
@@ -895,8 +915,10 @@ html, body, #app {
 /* The surfaces that blur what is behind them: the bars, the windows, the
    menus and the dialogs. Few and large, so the cost stays low. */
 .frost:is(.frost-bar, .frost-strong, .frost-soft, .frost-menu) {
-  -webkit-backdrop-filter: var(--frost-blur);
-  backdrop-filter: var(--frost-blur);
+  /* No variable in here: Safari before 18 drops the prefixed property then,
+     while still answering @supports, and the panes would stay see-through. */
+  -webkit-backdrop-filter: blur(32px) saturate(1.25);
+  backdrop-filter: blur(32px) saturate(1.25);
 }
 .frost.frost-strong { --frost-tint: color-mix(in oklab, var(--color-base-100) 92%, transparent); }
 .frost.frost-soft { --frost-tint: color-mix(in oklab, var(--color-base-100) 88%, transparent); }
@@ -974,8 +996,32 @@ dialog.modal:not(.frost-screen) {
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   [data-slot="card"],
-  .frost {
+  .frost,
+  .frost-screen {
     background-color: var(--color-base-100);
+  }
+}
+
+/* On a phone or a tablet nothing relies on the blur. Many of them draw it
+   badly or not at all while claiming to support it, and it costs battery on
+   every scroll: the surfaces that float over content are solid instead. */
+@media (max-width: 639px), (pointer: coarse) {
+  .frost:is(.frost-bar, .frost-strong, .frost-soft, .frost-menu),
+  .frost-screen {
+    background-color: var(--color-base-100);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .frost-veil.frost-veil-image::before {
+    background-color: color-mix(in oklab, var(--color-base-100) 94%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .frost-context :is(.sticky, thead).bg-base-100 { background-color: var(--color-base-100); }
+  .frost-context :is(.sticky, thead).bg-base-200 { background-color: var(--color-base-200); }
+  dialog.modal:not(.frost-screen) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 

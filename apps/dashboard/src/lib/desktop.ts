@@ -1,5 +1,6 @@
 import { ref, reactive } from 'vue'
 import { randomId } from './uuid'
+import { coarsePointer } from './device'
 
 export type AppId = 'files' | 'apps' | 'settings' | 'storage' | 'monitor' | 'vms' | 'sharing' | 'assistant' | 'file-preview' | 'activity'
 export type SettingsSection = 'profile' | 'users' | 'places' | 'permissions' | 'groups' | 'updates' | 'alerting' | 'notifications' | 'secure'
@@ -100,6 +101,20 @@ function cascadeOffset(): { x: number; y: number } {
   return { x: 48 + step, y: 48 + step }
 }
 
+// The desktop's size, once known: a window opens within it.
+let desk: { w: number; h: number } | null = null
+
+/** A new window, in front. Under a finger it opens full: moving and sizing
+ *  windows stays possible, but is not the way to start. */
+function addWindow(win: Pick<DesktopWindow, 'appId' | 'focusSection' | 'filePreview'>) {
+  const rect = { ...cascadeOffset(), ...DEFAULT_SIZE[win.appId] }
+  const added: DesktopWindow = { id: randomId(), ...win, ...rect, minimized: false, maximized: coarsePointer, zIndex: nextZIndex() }
+  if (coarsePointer) added.prevRect = rect
+  if (desk) clampWindow(added, desk)
+  windows.value.push(added)
+  persist()
+}
+
 function clampWindow(w: DesktopWindow, bounds: { w: number; h: number }) {
   if (w.maximized) {
     w.x = 0
@@ -127,22 +142,7 @@ export function useDesktop() {
         return
       }
     }
-    const size = DEFAULT_SIZE[appId]
-    const { x, y } = cascadeOffset()
-    const win: DesktopWindow = {
-      id: randomId(),
-      appId,
-      x,
-      y,
-      w: size.w,
-      h: size.h,
-      minimized: false,
-      maximized: false,
-      zIndex: nextZIndex(),
-      focusSection,
-    }
-    windows.value.push(win)
-    persist()
+    addWindow({ appId, focusSection })
   }
 
   function closeWindow(id: string) {
@@ -162,22 +162,7 @@ export function useDesktop() {
       focusWindow(existing.id)
       return
     }
-    const size = DEFAULT_SIZE['file-preview']
-    const { x, y } = cascadeOffset()
-    const win: DesktopWindow = {
-      id: randomId(),
-      appId: 'file-preview',
-      x,
-      y,
-      w: size.w,
-      h: size.h,
-      minimized: false,
-      maximized: false,
-      zIndex: nextZIndex(),
-      filePreview: entry,
-    }
-    windows.value.push(win)
-    persist()
+    addWindow({ appId: 'file-preview', filePreview: entry })
   }
 
   function focusWindow(id: string) {
@@ -207,6 +192,7 @@ export function useDesktop() {
       }
       w.maximized = false
       w.prevRect = undefined
+      clampWindow(w, bounds)
     } else {
       w.prevRect = { x: w.x, y: w.y, w: w.w, h: w.h }
       w.x = 0
@@ -235,6 +221,7 @@ export function useDesktop() {
   }
 
   function clampToViewport(bounds: { w: number; h: number }) {
+    desk = bounds
     for (const w of windows.value) clampWindow(w, bounds)
     persist()
   }

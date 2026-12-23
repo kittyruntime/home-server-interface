@@ -93,6 +93,7 @@ function startDrag(e: PointerEvent) {
   dragState = { px: e.clientX, py: e.clientY, wx: props.win.x, wy: props.win.y }
   window.addEventListener('pointermove', onDragMove)
   window.addEventListener('pointerup', onDragEnd)
+  window.addEventListener('pointercancel', onDragEnd)
 }
 
 function onDragMove(e: PointerEvent) {
@@ -109,6 +110,7 @@ function onDragEnd() {
   dragState = null
   window.removeEventListener('pointermove', onDragMove)
   window.removeEventListener('pointerup', onDragEnd)
+  window.removeEventListener('pointercancel', onDragEnd)
 }
 
 function startResize(e: PointerEvent, edge: string) {
@@ -117,6 +119,7 @@ function startResize(e: PointerEvent, edge: string) {
   resizeState = { px: e.clientX, py: e.clientY, ww: props.win.w, wh: props.win.h, wx: props.win.x, wy: props.win.y, edge }
   window.addEventListener('pointermove', onResizeMove)
   window.addEventListener('pointerup', onResizeEnd)
+  window.addEventListener('pointercancel', onResizeEnd)
 }
 
 function onResizeMove(e: PointerEvent) {
@@ -139,13 +142,16 @@ function onResizeEnd() {
   resizeState = null
   window.removeEventListener('pointermove', onResizeMove)
   window.removeEventListener('pointerup', onResizeEnd)
+  window.removeEventListener('pointercancel', onResizeEnd)
 }
 
 onUnmounted(() => {
   window.removeEventListener('pointermove', onDragMove)
   window.removeEventListener('pointerup', onDragEnd)
+  window.removeEventListener('pointercancel', onDragEnd)
   window.removeEventListener('pointermove', onResizeMove)
   window.removeEventListener('pointerup', onResizeEnd)
+  window.removeEventListener('pointercancel', onResizeEnd)
 })
 
 function onMaximizeClick() {
@@ -164,7 +170,7 @@ function onMaximizeClick() {
   >
     <div
       v-if="!unified"
-      class="h-9 flex items-center justify-between px-3 border-b border-base-300 flex-shrink-0 select-none cursor-default"
+      class="h-9 touch-none pointer-coarse:h-12 flex items-center justify-between px-3 border-b border-base-300 flex-shrink-0 select-none cursor-default"
       :class="focused ? 'text-base-content' : 'text-base-content/80'"
       @pointerdown="startDrag"
       @dblclick="onMaximizeClick"
@@ -183,7 +189,7 @@ function onMaximizeClick() {
     </div>
 
     <Teleport v-if="controlsTarget" :to="controlsTarget">
-      <div class="flex items-center gap-1 shrink-0" @pointerdown.stop @dblclick.stop>
+      <div class="window-controls flex items-center gap-1 shrink-0" @pointerdown.stop @dblclick.stop>
         <Button variant="ghost" size="icon-xs"
           v-if="win.appId === 'apps' && isAdmin"
           @click="appsPanelRef?.openNew()"
@@ -258,14 +264,14 @@ function onMaximizeClick() {
     </div>
 
     <template v-if="!win.maximized">
-      <div class="absolute top-0 left-1.5 right-1.5 h-1 cursor-ns-resize" @pointerdown.stop="startResize($event, 'n')" />
-      <div class="absolute bottom-0 left-1.5 right-1.5 h-1 cursor-ns-resize" @pointerdown.stop="startResize($event, 's')" />
-      <div class="absolute left-0 top-1.5 bottom-1.5 w-1 cursor-ew-resize" @pointerdown.stop="startResize($event, 'w')" />
-      <div class="absolute right-0 top-1.5 bottom-1.5 w-1 cursor-ew-resize" @pointerdown.stop="startResize($event, 'e')" />
-      <div class="absolute top-0 left-0 w-2 h-2 cursor-nwse-resize" @pointerdown.stop="startResize($event, 'nw')" />
-      <div class="absolute top-0 right-0 w-2 h-2 cursor-nesw-resize" @pointerdown.stop="startResize($event, 'ne')" />
-      <div class="absolute bottom-0 left-0 w-2 h-2 cursor-nesw-resize" @pointerdown.stop="startResize($event, 'sw')" />
-      <div class="absolute bottom-0 right-0 w-2 h-2 cursor-nwse-resize" @pointerdown.stop="startResize($event, 'se')" />
+      <div class="window-edge absolute top-0 left-1.5 right-1.5 h-1 cursor-ns-resize" @pointerdown.stop="startResize($event, 'n')" />
+      <div class="window-edge absolute bottom-0 left-1.5 right-1.5 h-1 cursor-ns-resize" @pointerdown.stop="startResize($event, 's')" />
+      <div class="window-edge absolute left-0 top-1.5 bottom-1.5 w-1 cursor-ew-resize" @pointerdown.stop="startResize($event, 'w')" />
+      <div class="window-edge absolute right-0 top-1.5 bottom-1.5 w-1 cursor-ew-resize" @pointerdown.stop="startResize($event, 'e')" />
+      <div class="window-edge absolute top-0 left-0 w-2 h-2 cursor-nwse-resize" @pointerdown.stop="startResize($event, 'nw')" />
+      <div class="window-edge absolute top-0 right-0 w-2 h-2 cursor-nesw-resize" @pointerdown.stop="startResize($event, 'ne')" />
+      <div class="window-edge absolute bottom-0 left-0 w-2 h-2 cursor-nesw-resize" @pointerdown.stop="startResize($event, 'sw')" />
+      <div class="window-edge absolute bottom-0 right-0 w-2 h-2 cursor-nwse-resize" @pointerdown.stop="startResize($event, 'se')" />
     </template>
   </div>
 </template>

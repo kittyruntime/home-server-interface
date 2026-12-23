@@ -26,6 +26,9 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'settings',  label: tr('lib.sidebar_nav.settings', 'Settings') },
 ]
 
+/** The name that fits under an icon. */
+export const navLabel = (item: NavItem): string => item.id === 'dashboard' ? tr('mobileNav.home', 'Home') : item.label
+
 const DEFAULT_ORDER = NAV_ITEMS.map(i => i.id)
 const BY_ID = new Map(NAV_ITEMS.map(i => [i.id, i]))
 const STORAGE_KEY = 'sidebarOrder'

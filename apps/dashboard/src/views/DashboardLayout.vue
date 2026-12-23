@@ -13,7 +13,7 @@ import { trpc } from '../lib/trpc'
 import { disablePush } from '../lib/push'
 import DashboardPanel from '../components/dashboard/DashboardPanel.vue'
 import SidebarNavIcon from '../components/desktop/SidebarNavIcon.vue'
-import { useSidebarNav, orderedIds, reorder, persistOrder, setOrder, resetOrder } from '../lib/sidebar-nav'
+import { navLabel, useSidebarNav, orderedIds, reorder, persistOrder, setOrder, resetOrder } from '../lib/sidebar-nav'
 import { syncPreferences } from '../lib/preferences'
 import { appFromQuery, appQuery, allowedAppIds } from '../lib/app-route'
 import { showAppsView } from '../lib/apps-view'
@@ -23,6 +23,8 @@ import type AppsPanelT from '../components/apps/AppsPanel.vue'
 import { newVmRequest, vmSupportMissing, vmSupportOpen, vmsAvailable } from '../lib/vms'
 import AppsTabs from '../components/apps/AppsTabs.vue'
 import { ActivityPanel, AppsPanel, AssistantPanel, FileBrowserPanel, MonitorPanel, VmsPanel, SettingsPanel, SharingPanel, StoragePanel, prefetchPanel, prefetchPanels } from '../lib/panels'
+import MobileNav from '../components/MobileNav.vue'
+import { coarsePointer, roomForWindows } from '../lib/device'
 import AccountMenu from '../components/AccountMenu.vue'
 import ActivityPopover from '../components/ActivityPopover.vue'
 import BellIndicator from '../components/activity/BellIndicator.vue'
@@ -43,9 +45,8 @@ import CommandPalette from '../components/CommandPalette.vue'
 import { isTypingTarget, paletteShortcut } from '../lib/command-palette'
 import { useWallpaper } from '../lib/wallpaper'
 import DesktopShell from '../components/desktop/DesktopShell.vue'
-import { BellIcon, EllipsisIcon, LayoutGridIcon, PlusIcon, SearchIcon, ShieldAlertIcon, ShieldCheckIcon, TriangleAlertIcon } from '@lucide/vue'
+import { BellIcon, LayoutGridIcon, PlusIcon, SearchIcon, ShieldAlertIcon, ShieldCheckIcon, TriangleAlertIcon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 const { t } = useI18n()
@@ -59,10 +60,13 @@ const { unread } = useSystemNotifications()
 const { notifications: operations } = useNotifications()
 
 const isMobile = ref(window.innerWidth < 640)
+const hasRoom = () => roomForWindows(window.innerWidth, window.screen.width, window.screen.height, coarsePointer)
+const roomy = ref(hasRoom())
 const launchpadOpen = ref(false)
 
 function updateIsMobile() {
   isMobile.value = window.innerWidth < 640
+  roomy.value = hasRoom()
 }
 
 const updateAvailable = ref(false)
@@ -85,7 +89,7 @@ async function checkWhatsNew() {
 // Desktop mode on a wide screen: windows over the wallpaper. In both layouts
 // the wallpaper (or the ambient field) spans the screen and the bars are
 // frosted over it; the classic layout veils it behind the content.
-const onDesktop = computed(() => desktopMode.value && !isMobile.value)
+const onDesktop = computed(() => desktopMode.value && roomy.value)
 const { backgroundStyle: wallpaperStyle, current: wallpaper } = useWallpaper()
 const hasWallpaper = computed(() => wallpaper.value.kind !== 'none')
 
@@ -99,7 +103,7 @@ const badgeCount = computed(() => unread.value + operations.value.filter(n => n.
 // A freshly installed app is shown in Apps (#36).
 watch(pendingAppFocus, name => {
   if (!name) return
-  if (desktopMode.value && !isMobile.value) openApp('apps')
+  if (onDesktop.value) openApp('apps')
   else activeApp.value = 'apps'
 })
 
@@ -107,14 +111,14 @@ watch(pendingAppFocus, name => {
 // A notification opens its folder: the file manager takes the request.
 watch(pendingFolder, path => {
   if (!path) return
-  if (desktopMode.value && !isMobile.value) openApp('files')
+  if (onDesktop.value) openApp('files')
   else activeApp.value = 'files'
 })
 
 watch(pendingSettings, section => {
   if (!section) return
   pendingSettings.value = null
-  if (desktopMode.value && !isMobile.value) openApp('settings', section)
+  if (onDesktop.value) openApp('settings', section)
   else {
     activeApp.value = 'settings'
     settingsSection.value = section
@@ -126,7 +130,7 @@ watch(pendingApp, req => {
   if (!req) return
   pendingApp.value = null
   if (!allowedApps().includes(req.app)) return
-  const desktop = desktopMode.value && !isMobile.value
+  const desktop = onDesktop.value
   if (req.app === 'settings') {
     if (desktop) openApp('settings', req.section as SettingsSection | undefined)
     else {
@@ -140,7 +144,7 @@ watch(pendingApp, req => {
 // A place's properties ask for its access settings (#194).
 watch(pendingPlaceAccess, id => {
   if (!id) return
-  if (desktopMode.value && !isMobile.value) openApp('settings', 'places')
+  if (onDesktop.value) openApp('settings', 'places')
   else {
     activeApp.value = 'settings'
     settingsSection.value = 'places'
@@ -183,13 +187,14 @@ watch(() => route.query.app, app => {
   const id = appFromQuery(app, allowedApps())
   if (id !== activeApp.value) activeApp.value = id
 })
-const mobilePrimaryItems = computed(() => {
-  const primary = navItems.value.slice(0, 4)
-  const active = navItems.value.find(item => item.id === activeApp.value)
-  if (active && !primary.some(item => item.id === active.id)) primary.splice(3, 1, active)
-  return primary
-})
-const mobileMoreItems = computed(() => navItems.value.filter(item => !mobilePrimaryItems.value.some(primary => primary.id === item.id)))
+
+// What an app's icon says while another one is open.
+function navDot(id: string): string | null {
+  if (id === 'settings' && updateAvailable.value) return 'bg-warning'
+  if (id === 'storage' && hasAlerts('storage.')) return 'bg-error'
+  if (id === 'monitor' && alerts.value.length) return 'bg-error'
+  return null
+}
 
 // Native drag-and-drop reorder (desktop sidebar only). Operates on the full
 // ordered id list so hidden admin items keep their relative position.
@@ -260,12 +265,12 @@ function onDashboardNavigate(target: 'places' | 'store' | 'backups' | 'secure') 
 
 // The Activity app: a window on the desktop, the whole screen elsewhere.
 function openActivity() {
-  if (desktopMode.value && !isMobile.value) openApp('activity')
+  if (onDesktop.value) openApp('activity')
   else activeApp.value = 'activity'
 }
 
 function goToProfile() {
-  if (desktopMode.value && !isMobile.value) {
+  if (onDesktop.value) {
     openApp('settings', 'profile')
   } else {
     activeApp.value = 'settings'
@@ -328,14 +333,14 @@ onUnmounted(() => {
          frosted over it; desktop windows float on it, the classic layout's
          content sits on a veil of it. -->
     <div
-      :class="['flex h-[100dvh] w-full max-w-full flex-col overflow-hidden sm:flex-row', hasWallpaper ? 'bg-base-100' : 'frost-field']"
+      :class="['flex h-[100dvh] w-full max-w-full flex-col overflow-hidden pt-[env(safe-area-inset-top)] sm:flex-row sm:pb-[env(safe-area-inset-bottom)]', hasWallpaper ? 'bg-base-100' : 'frost-field']"
       :style="wallpaperStyle"
     >
 
       <!-- Sidebar: 64px (desktop only) -->
-      <aside class="rail frost frost-bar hidden sm:flex flex-col items-center w-16 text-base-content py-4 flex-shrink-0">
+      <aside :class="['rail frost frost-bar hidden sm:flex flex-col items-center w-16 text-base-content py-4 flex-shrink-0', !onDesktop && 'rail-named']">
 
-        <template v-if="desktopMode && !isMobile">
+        <template v-if="onDesktop">
           <Dock class="flex-1" @open-launchpad="launchpadOpen = true" />
         </template>
         <template v-else>
@@ -346,7 +351,7 @@ onUnmounted(() => {
             <div
               v-for="item in navItems"
               :key="item.id"
-              draggable="true"
+              :draggable="!coarsePointer"
               @dragstart="onNavDragStart(item.id, $event)"
               @pointerenter="prefetchPanel(item.id)"
               @dragover.prevent="onNavDragOver(item.id, $event)"
@@ -377,18 +382,8 @@ onUnmounted(() => {
                     ]"
                   >
                     <SidebarNavIcon :id="item.id" />
-                    <span
-                      v-if="item.id === 'settings' && updateAvailable && !isActive('settings')"
-                      class="absolute top-1.5 right-1.5 size-2 rounded-full bg-warning"
-                    />
-                    <span
-                      v-if="item.id === 'storage' && hasAlerts('storage.') && !isActive('storage')"
-                      class="absolute top-1.5 right-1.5 size-2 rounded-full bg-error"
-                    />
-                    <span
-                      v-if="item.id === 'monitor' && alerts.length && !isActive('monitor')"
-                      class="absolute top-1.5 right-1.5 size-2 rounded-full bg-error"
-                    />
+                    <span class="rail-label">{{ navLabel(item) }}</span>
+                    <span v-if="navDot(item.id) && !isActive(item.id)" :class="['absolute top-1.5 right-1.5 size-2 rounded-full', navDot(item.id)]" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="right">{{ item.label }}</TooltipContent>
@@ -432,7 +427,7 @@ onUnmounted(() => {
         </ActivityPopover>
 
         <!-- User avatar -->
-        <AccountMenu v-if="!isMobile" side="right" @profile="goToProfile" @reset-order="resetSidebarOrder" @logout="handleLogout">
+        <AccountMenu v-if="!isMobile" @profile="goToProfile" @reset-order="resetSidebarOrder" @logout="handleLogout">
           <template #default="{ initials }">
             <Button
               variant="ghost"
@@ -464,7 +459,7 @@ onUnmounted(() => {
             <Button variant="link" class="h-auto p-0 font-medium text-base-content underline" @click="goToProfile">{{ t('ui.views.DashboardLayout.changeItNow') }}</Button>
           </span>
         </div>
-        <DesktopShell v-if="desktopMode && !isMobile" />
+        <DesktopShell v-if="onDesktop" />
         <template v-else>
           <!-- Top bar, for the apps without a bar of their own: Files (its
              toolbar) and the dashboard (its boards) carry their own header. -->
@@ -520,79 +515,8 @@ onUnmounted(() => {
         </template>
       </main>
 
-      <!-- Mobile bottom nav -->
-      <nav class="frost frost-bar frost-edge-top flex sm:hidden w-full flex-shrink-0 items-center h-14 overflow-hidden px-1 pb-[env(safe-area-inset-bottom)]">
-
-        <!-- App nav (order mirrors the sidebar; not draggable on mobile) -->
-        <div v-for="item in mobilePrimaryItems" :key="item.id" class="relative flex min-w-0 flex-1 justify-center">
-          <span v-if="isActive(item.id)"
-            class="absolute bottom-0 left-1/2 -translate-x-1/2 w-5 h-0.5 bg-primary rounded-t-full" />
-          <Button variant="ghost" @click="selectApp(item.id)" :aria-label="item.label"
-            :aria-current="isActive(item.id) ? 'page' : undefined"
-            :class="['relative h-11 w-full max-w-11 rounded-xl transition-colors duration-150 hover:bg-transparent [&_svg:not([class*=size-])]:size-5',
-                     isActive(item.id) ? 'text-primary' : 'text-base-content/70']">
-            <SidebarNavIcon :id="item.id" />
-            <span v-if="item.id === 'settings' && updateAvailable && !isActive('settings')"
-              class="absolute top-1.5 right-1.5 size-2 rounded-full bg-warning" />
-            <span v-if="item.id === 'storage' && hasAlerts('storage.') && !isActive('storage')"
-              class="absolute top-1.5 right-1.5 size-2 rounded-full bg-error" />
-            <span v-if="item.id === 'monitor' && alerts.length && !isActive('monitor')"
-              class="absolute top-1.5 right-1.5 size-2 rounded-full bg-error" />
-          </Button>
-        </div>
-
-        <DropdownMenu v-if="mobileMoreItems.length">
-          <DropdownMenuTrigger as-child>
-            <Button variant="ghost" :aria-label="t('ui.views.DashboardLayout.moreApps')"
-              class="relative h-11 min-w-0 flex-1 rounded-xl text-base-content/70 hover:bg-transparent data-[state=open]:text-primary">
-              <EllipsisIcon class="size-5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="center" :side-offset="8" class="grid w-[calc(100vw-1.5rem)] grid-cols-2 gap-1 p-2">
-            <DropdownMenuItem v-for="item in mobileMoreItems" :key="item.id" class="min-w-0 gap-3 px-3 py-3 [&_svg:not([class*=text-])]:text-current" @select="selectApp(item.id)">
-              <SidebarNavIcon :id="item.id" class="shrink-0" />
-              <span class="truncate">{{ item.label }}</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <!-- Search: the command palette -->
-        <Button v-if="isMobile" variant="ghost" :aria-label="t('palette.label')"
-          class="h-11 min-w-0 flex-1 rounded-xl text-base-content/70 hover:bg-transparent"
-          @click="paletteOpen = true">
-          <SearchIcon class="size-5" />
-        </Button>
-
-        <!-- Notifications bell -->
-        <!-- On a phone the bell opens the Activity page itself: a popover there
-           would cover the whole screen anyway. -->
-        <Button v-if="isMobile" variant="ghost" :aria-label="t('ui.views.DashboardLayout.activity')"
-          :class="['relative h-11 min-w-0 flex-1 rounded-xl transition-colors duration-150 hover:bg-transparent',
-                   activeApp === 'activity' ? 'text-primary' : 'text-base-content/70']"
-          @click="openActivity">
-          <!-- The dot and the count sit on the icon, not on the wide button. -->
-          <span class="relative grid size-11 place-items-center">
-            <BellIcon class="size-5" />
-            <BellIndicator />
-            <span v-if="badgeCount > 0"
-              class="absolute top-1.5 right-1.5 min-w-[14px] h-3.5 px-0.5 bg-primary rounded-full text-2xs font-bold text-primary-content flex items-center justify-center tabular-nums leading-none"
-            >{{ badgeCount > 9 ? '9+' : badgeCount }}</span>
-          </span>
-        </Button>
-
-        <!-- User avatar -->
-        <AccountMenu v-if="isMobile" side="top" @profile="goToProfile" @reset-order="resetSidebarOrder" @logout="handleLogout">
-          <template #default="{ initials }">
-            <Button variant="ghost" :aria-label="t('ui.views.DashboardLayout.account')"
-              class="group h-11 min-w-0 flex-1 text-xs font-bold select-none hover:bg-transparent">
-              <Avatar class="size-8 overflow-visible opacity-80 transition-[opacity,box-shadow] duration-150 group-data-[state=open]:opacity-100 group-data-[state=open]:ring-2 group-data-[state=open]:ring-primary group-data-[state=open]:ring-offset-2 group-data-[state=open]:ring-offset-base-100">
-                <AvatarFallback class="bg-primary font-bold text-primary-content">{{ initials }}</AvatarFallback>
-              </Avatar>
-            </Button>
-          </template>
-        </AccountMenu>
-
-      </nav>
+      <MobileNav v-if="isMobile" :items="navItems" :active="activeApp" :unread="badgeCount" :dot="navDot"
+        @select="selectApp" @search="paletteOpen = true" @activity="openActivity" @profile="goToProfile" @logout="handleLogout" />
 
     </div>
 

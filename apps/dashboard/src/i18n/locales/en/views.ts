@@ -7,7 +7,6 @@ export default {
     changeItNow: 'Change it now',
     newApp: 'Add an app',
     selectAnAppFromThe: 'Select an app from the sidebar',
-    moreApps: 'More apps',
   },
   LoginView: {
     homeServer: 'Home Server',

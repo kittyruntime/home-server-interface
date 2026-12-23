@@ -11,8 +11,9 @@ sidebar:
 
 - **Sidebar** (the default): one app at a time, picked from the sidebar on the
   left. Drag the sidebar's items to put them in the order you like; **Reset
-  sidebar order**, in the account menu, puts them back. On a phone the apps sit
-  in a bar at the bottom of the screen.
+  sidebar order**, in the account menu, puts them back. On a phone the
+  first four sit in a bar at the bottom of the screen, and its **Menu** holds the
+  others, the search, Activity and your account.
 - **Desktop mode**: turn it on from the account menu (your avatar). Apps open
   in windows you can move, resize, maximize (or double-click the title bar),
   minimize to the dock and close. Files has no title bar: its toolbar holds the
@@ -21,6 +22,8 @@ sidebar:
   behind the windows, and **Change wallpaper…** sets a color or an image of
   your own. Desktop mode is a choice of each device, so a phone can stay on
   the sidebar while a computer uses the desktop.
+  On a tablet windows open full screen, and a finger moves and resizes them. A
+  phone always keeps the bar at the bottom, or the sidebar when held sideways.
 
 Storage, Apps (with the App Store), Monitor and the Assistant are for administrators;
 storage admins also get Storage, and accounts allowed to use the assistant get
@@ -30,8 +33,8 @@ may do inside.
 ## Search
 
 **Ctrl+K** (**Cmd+K** on a Mac), or **/** when you are not typing in a field,
-opens the search from anywhere; the magnifier in the side bar, or in the bottom
-bar on a phone, does too. Type a few letters to find:
+opens the search from anywhere; the magnifier in the side bar, or in the **Menu**
+of a phone, does too. Type a few letters to find:
 
 - an app, a section of Settings or Storage, or a task such as **Share a
   folder** or **Take a snapshot**, each shown only when your account may open it;
