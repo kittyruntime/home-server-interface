@@ -392,7 +392,8 @@ func stopFirewallRevert() {
 }
 
 func planFirewallApply(raw json.RawMessage) (*opPlan, *fsError) {
-	var c fwConfig
+	// A caller that does not name blockApps does not lift the block.
+	c := fwConfig{BlockApps: loadFirewallConfig().BlockApps}
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return nil, badRequest(err)
 	}

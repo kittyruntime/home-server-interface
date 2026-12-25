@@ -16,6 +16,7 @@ func TestParseDockerBridges(t *testing.T) {
 		{"Id":"0123456789abcdef0123","Options":null},
 		{"Id":"aaaaaaaaaaaaaaaa","Options":{"com.docker.network.bridge.name":"a\", \"eth0"}},
 		{"Id":"bbbbbbbbbbbbbbbb","Options":{"com.docker.network.bridge.name":"br*"}},
+		{"Id":"cccccccccccccccc","Internal":true,"Options":{}},
 		{"Id":"short"}]`))
 	if err != nil || !slices.Equal(got, []string{"br-0123456789ab", "docker0"}) {
 		t.Fatalf("got %q, %v", got, err)
@@ -26,10 +27,11 @@ func TestParseDockerBridges(t *testing.T) {
 }
 
 func fakeNet(t *testing.T) {
-	prev := sysClassNet
+	prev, prevVeth := sysClassNet, ifaceIsVeth
 	sysClassNet = t.TempDir()
-	t.Cleanup(func() { sysClassNet = prev })
-	for _, d := range []string{"docker0/brif/veth1", "veth1", "br0/brif/enp3s0", "enp3s0/device", "br1/brif/enp3s0.10", "enp3s0.10/lower_enp3s0"} {
+	ifaceIsVeth = func(n string) bool { return strings.HasPrefix(n, "veth") }
+	t.Cleanup(func() { sysClassNet, ifaceIsVeth = prev, prevVeth })
+	for _, d := range []string{"docker0/brif/veth1", "br0/brif/veth2", "br0/brif/enp3s0", "br1/brif/vnet0", "br2"} {
 		if err := os.MkdirAll(filepath.Join(sysClassNet, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -46,11 +48,11 @@ func TestFirewallAppIfacesLeavesTheLocalNetworkOut(t *testing.T) {
 			return []byte("a\nb\nc\n"), nil
 		}
 		return []byte(`[{"Id":"a","Options":{"com.docker.network.bridge.name":"docker0"}},
-			{"Id":"b","Options":{"com.docker.network.bridge.name":"br0"}},{"Id":"c","Options":{"com.docker.network.bridge.name":"br1"}}]`), nil
+			{"Id":"b","Options":{"com.docker.network.bridge.name":"br0"}},{"Id":"c","Options":{"com.docker.network.bridge.name":"br1"}},{"Id":"d","Options":{"com.docker.network.bridge.name":"br2"}}]`), nil
 	}
 	got, err := firewallAppIfaces()
 	if err != nil || !slices.Equal(got, []string{"docker0"}) {
-		t.Fatalf("got %q, %v: a bridge with a network card or a VLAN must stay filtered", got, err)
+		t.Fatalf("got %q, %v: a bridge with a network card, a VM, or that cannot be read must stay filtered", got, err)
 	}
 }
 
@@ -92,13 +94,21 @@ func TestSyncFirewallAppsFollowsDocker(t *testing.T) {
 	if string(kept) != want {
 		t.Errorf("the rules loaded at boot:\n%s", kept)
 	}
-	// Docker down: the known networks stay.
+	// Docker down: the known networks stay, but not one that got a network card.
+	fakeNet(t)
 	firewallAppIfaces = func() ([]string, error) { return nil, errors.New("down") }
-	if err := syncFirewallApps(); err == nil || len(*loaded) != 1 {
-		t.Errorf("err %v, loaded %q", err, *loaded)
+	if err := syncFirewallApps(); err == nil {
+		t.Error("Docker's silence was not reported")
 	}
 	if got := firewallAppIfacesOrKept(); !slices.Equal(got, []string{"br-0123456789ab", "docker0"}) {
 		t.Errorf("read back %q", got)
+	}
+	if err := os.MkdirAll(filepath.Join(sysClassNet, "docker0/brif/enp4s0"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = syncFirewallApps()
+	if last := (*loaded)[len(*loaded)-1]; strings.Contains(last, "docker0") || !strings.Contains(last, "br-0123456789ab") {
+		t.Errorf("loaded %q", last)
 	}
 }
 

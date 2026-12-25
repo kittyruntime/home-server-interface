@@ -117,9 +117,9 @@ leaves them alone.
   reachable from anywhere or from the private networks.
 - **Apps of this server** reach its ports, whatever Docker network they are on: an
   app can use another one by the server's address, such as a DNS server. HSI
-  follows Docker's networks as they come and go. A network that uses a bridge
-  holding a network card is left out, since the local network comes through it
-  too. Turn this off to hold apps to the rules like any other computer.
+  follows Docker's networks as they come and go. Networks marked internal are
+  left out, and so is one whose bridge holds anything but containers (a network
+  card, a VM), since the local network may come through it. Turn this off to hold apps to the rules like any other computer.
 - **Rules** let more in: a name, TCP, UDP or both, ports (`445`, `137-139`),
   and from where (anywhere, the private networks, or addresses and networks).
   HSI offers rules for the services installed here (SMB, NetBIOS, NFS, mDNS).

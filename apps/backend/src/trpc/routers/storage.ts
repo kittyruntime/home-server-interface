@@ -309,6 +309,8 @@ const PLAN_INPUTS = {
     hsiFrom:  z.enum(['any', 'lan']).default('any'),
     sshFrom:  z.enum(['any', 'lan']).default('any'),
     appsFrom: z.enum(['any', 'lan']).default('any'),
+    // Left out by a caller that does not know it: the worker keeps the saved one.
+    blockApps: z.boolean().optional(),
     rules: z.array(z.object({
       id: z.string().regex(/^[A-Za-z0-9-]{1,40}$/),
       name: z.string().trim().min(1).max(60).regex(/^[^\n\r\t\0]*$/),

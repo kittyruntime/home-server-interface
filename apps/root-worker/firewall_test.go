@@ -122,6 +122,15 @@ func TestPlanFirewallApply(t *testing.T) {
 	if !strings.Contains(strings.Join(p.Steps[1].Command, " "), "--on-active=120s") {
 		t.Errorf("safety net: %v", p.Steps[1].Command)
 	}
+	if err := saveJSON(firewallConfigPath, fwConfig{Enabled: true, BlockApps: true}); err != nil {
+		t.Fatal(err)
+	}
+	for in, blocked := range map[string]bool{`{"enabled":true}`: true, `{"enabled":true,"blockApps":true}`: true, `{"enabled":true,"blockApps":false}`: false} {
+		p, fe := planFirewallApply([]byte(in))
+		if fe != nil || strings.Contains(p.Steps[0].Diff, "iifname @apps accept") == blocked {
+			t.Errorf("%s: blocked should be %v", in, blocked)
+		}
+	}
 	if _, fe := planFirewallApply([]byte(`{"enabled":true,"hsiFrom":"nowhere"}`)); fe == nil {
 		t.Error("HSI unreachable was accepted")
 	}

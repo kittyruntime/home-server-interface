@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // ── Firewall: the apps of this server ────────────────────────────────────────
@@ -32,17 +34,21 @@ var (
 
 // parseDockerBridges: the interface of each network, from docker network
 // inspect. Docker names it after the network's id unless the network says
-// otherwise.
+// otherwise. Networks marked internal are left out.
 func parseDockerBridges(out []byte) ([]string, error) {
 	var nets []struct {
-		ID      string `json:"Id"`
-		Options map[string]string
+		ID       string `json:"Id"`
+		Internal bool
+		Options  map[string]string
 	}
 	if err := json.Unmarshal(out, &nets); err != nil {
 		return nil, err
 	}
 	var names []string
 	for _, n := range nets {
+		if n.Internal { // cut off on purpose
+			continue
+		}
 		name := n.Options["com.docker.network.bridge.name"]
 		if name == "" && len(n.ID) >= 12 {
 			name = "br-" + n.ID[:12]
@@ -55,21 +61,30 @@ func parseDockerBridges(out []byte) ([]string, error) {
 	return names, nil
 }
 
-// bridgeHasUplink: the bridge also holds a network card (or a bond, a VLAN...).
-// A Docker network can be told to use such a bridge: what comes from it is the
-// local network, not only apps.
-func bridgeHasUplink(name string) bool {
-	ports, _ := os.ReadDir(filepath.Join(sysClassNet, name, "brif"))
-	for _, p := range ports {
-		dir := filepath.Join(sysClassNet, p.Name())
-		if _, err := os.Stat(filepath.Join(dir, "device")); err == nil {
-			return true
-		}
-		if lower, _ := filepath.Glob(filepath.Join(dir, "lower_*")); len(lower) > 0 {
-			return true
-		}
+// ifaceIsVeth: the host's end of a container's cable, as its driver says.
+var ifaceIsVeth = func(name string) bool {
+	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		return false
 	}
-	return false
+	defer func() { _ = unix.Close(fd) }()
+	info, err := unix.IoctlGetEthtoolDrvinfo(fd, name)
+	return err == nil && unix.ByteSliceToString(info.Driver[:]) == "veth"
+}
+
+// bridgeMayHoldOthers: something else than containers is, or may be, on the
+// bridge: a network card, a bond, a VLAN, a VM... A Docker network can be told
+// to use such a bridge, and the local network would come in through it. A
+// bridge that does not exist (Docker is starting) lets nothing in anyway.
+func bridgeMayHoldOthers(name string) bool {
+	if _, err := os.Stat(filepath.Join(sysClassNet, name)); os.IsNotExist(err) {
+		return false
+	}
+	ports, err := os.ReadDir(filepath.Join(sysClassNet, name, "brif"))
+	if err != nil {
+		return true
+	}
+	return slices.ContainsFunc(ports, func(p os.DirEntry) bool { return !ifaceIsVeth(p.Name()) })
 }
 
 // firewallAppIfaces: the bridges of Docker's networks that only hold apps.
@@ -94,18 +109,18 @@ var firewallAppIfaces = func() ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("docker network inspect: %w", err)
 	}
-	return slices.DeleteFunc(names, bridgeHasUplink), nil
+	return slices.DeleteFunc(names, bridgeMayHoldOthers), nil
 }
 
 // firewallAppIfacesOrKept: when Docker does not answer, the ones of the kept
-// rules.
+// rules that still hold only apps.
 func firewallAppIfacesOrKept() []string {
 	names, err := firewallAppIfaces()
 	if err == nil {
 		return names
 	}
 	b, _ := os.ReadFile(firewallRulesPath)
-	return appIfacesOf(string(b))
+	return slices.DeleteFunc(appIfacesOf(string(b)), bridgeMayHoldOthers)
 }
 
 func quotedIfaces(names []string) string {
@@ -190,11 +205,11 @@ func syncFirewallApps() error {
 			return refreshKeptFirewallLocked()
 		}
 	}
-	names, err := firewallAppIfaces()
-	if err != nil {
-		return err
+	names, dockerErr := firewallAppIfaces()
+	if dockerErr != nil {
+		names = firewallAppIfacesOrKept()
 	}
-	return updateFirewallApps(nft, names)
+	return errors.Join(updateFirewallApps(nft, names), dockerErr)
 }
 
 // bridgesNow: a cheap picture of the bridges, to ask Docker only when it moved.
@@ -203,7 +218,7 @@ func bridgesNow() string {
 	var b strings.Builder
 	for _, f := range found {
 		name := filepath.Base(filepath.Dir(f))
-		fmt.Fprintf(&b, "%s %t\n", name, bridgeHasUplink(name))
+		fmt.Fprintf(&b, "%s %t\n", name, bridgeMayHoldOthers(name))
 	}
 	return b.String()
 }
