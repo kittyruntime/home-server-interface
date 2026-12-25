@@ -28,19 +28,19 @@ type Rule = Config['rules'][number] & { scope: 'any' | 'lan' | 'list'; list: str
 const status = ref<Status | null>(null)
 const loading = ref(true)
 const error = ref('')
-const draft = ref<{ enabled: boolean; hsiFrom: 'any' | 'lan'; sshFrom: 'any' | 'lan'; appsFrom: 'any' | 'lan'; rules: Rule[] } | null>(null)
+const draft = ref<{ enabled: boolean; hsiFrom: 'any' | 'lan'; sshFrom: 'any' | 'lan'; appsFrom: 'any' | 'lan'; blockApps: boolean; rules: Rule[] } | null>(null)
 const saved = ref('')
 
 function toDraft(c: Config) {
   return {
-    enabled: c.enabled, hsiFrom: c.hsiFrom, sshFrom: c.sshFrom, appsFrom: c.appsFrom,
+    enabled: c.enabled, hsiFrom: c.hsiFrom, sshFrom: c.sshFrom, appsFrom: c.appsFrom, blockApps: !!c.blockApps,
     rules: c.rules.map(r => ({ ...r, scope: (r.from === 'any' || r.from === 'lan' ? r.from : 'list') as Rule['scope'], list: r.from === 'any' || r.from === 'lan' ? '' : r.from })),
   }
 }
 function toConfig() {
   const d = draft.value!
   return {
-    enabled: d.enabled, hsiFrom: d.hsiFrom, sshFrom: d.sshFrom, appsFrom: d.appsFrom,
+    enabled: d.enabled, hsiFrom: d.hsiFrom, sshFrom: d.sshFrom, appsFrom: d.appsFrom, blockApps: d.blockApps,
     rules: d.rules.map(r => ({ id: r.id, name: r.name.trim(), proto: r.proto, ports: r.ports.trim(), from: r.scope === 'list' ? r.list.trim() : r.scope })),
   }
 }
@@ -158,6 +158,13 @@ onUnmounted(() => clearInterval(timer))
               <NativeSelectOption value="lan">{{ t('firewall.from.lan') }}</NativeSelectOption>
             </NativeSelect>
           </div>
+          <label class="flex items-center justify-between gap-3 text-sm">
+            <span>
+              <span class="block text-base-content/80">{{ t('firewall.localApps') }}</span>
+              <span class="block text-xs text-base-content/70">{{ t('firewall.localAppsHint') }}</span>
+            </span>
+            <input class="toggle toggle-sm" type="checkbox" :checked="!draft.blockApps" @change="draft.blockApps = !($event.target as HTMLInputElement).checked">
+          </label>
           <p class="text-xs text-base-content/70">{{ t('firewall.lanHint', { ranges: status.lan.join(', ') }) }}</p>
         </Card>
 

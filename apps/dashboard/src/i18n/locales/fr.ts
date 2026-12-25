@@ -287,6 +287,8 @@ export default {
     hsi: 'HSI (ports {ports})',
     ssh: 'SSH (ports {ports})',
     apps: 'Ports publiés des apps',
+    localApps: 'Laisser les apps de ce serveur le joindre',
+    localAppsHint: 'Pour une app qui en utilise une autre par l’adresse de ce serveur, un serveur DNS par exemple.',
     from: { any: 'Depuis partout', lan: 'Depuis les réseaux privés', list: 'Depuis ces adresses' },
     fromLabel: 'Depuis',
     lanHint: 'Réseaux privés : {ranges} (le réseau local, et les VPN comme Tailscale).',

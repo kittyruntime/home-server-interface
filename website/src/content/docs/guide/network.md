@@ -115,6 +115,11 @@ leaves them alone.
   169.254/16, 100.64/10, fc00::/7, fe80::/10: the local network and VPNs such as
   Tailscale). Apps' published ports, which go through Docker's forwarding, are
   reachable from anywhere or from the private networks.
+- **Apps of this server** reach its ports, whatever Docker network they are on: an
+  app can use another one by the server's address, such as a DNS server. HSI
+  follows Docker's networks as they come and go. A network that uses a bridge
+  holding a network card is left out, since the local network comes through it
+  too. Turn this off to hold apps to the rules like any other computer.
 - **Rules** let more in: a name, TCP, UDP or both, ports (`445`, `137-139`),
   and from where (anywhere, the private networks, or addresses and networks).
   HSI offers rules for the services installed here (SMB, NetBIOS, NFS, mDNS).

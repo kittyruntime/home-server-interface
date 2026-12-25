@@ -73,6 +73,12 @@ func applyCaddyConfig(s proxyState) error {
 // HSI serves on changed. The admin's rules are unchanged and HSI's own port
 // stays open, so no safety net is needed. A disabled firewall is left alone.
 func refreshKeptFirewall() error {
+	firewallMu.Lock()
+	defer firewallMu.Unlock()
+	return refreshKeptFirewallLocked()
+}
+
+func refreshKeptFirewallLocked() error {
 	c := loadFirewallConfig()
 	if !c.Enabled {
 		return nil
@@ -84,7 +90,7 @@ func refreshKeptFirewall() error {
 	if nft == "" {
 		return errors.New("nft is not installed")
 	}
-	rules, err := renderFirewall(c, firewallHsiPorts(), firewallSshPorts())
+	rules, err := renderFirewall(c, firewallHsiPorts(), firewallSshPorts(), firewallAppIfacesOrKept())
 	if err != nil {
 		return err
 	}

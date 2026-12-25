@@ -736,6 +736,20 @@ firewall_feature() {
   fw_reach || fail "kept rules reverted after the delay"
   vm_ssh 'systemctl is-enabled hsi-firewall.service >/dev/null && grep -q "tcp dport { 8098 }" /etc/hsi/firewall.nft && grep -q "\"enabled\": true" /etc/hsi/firewall.json' \
     || fail "kept rules are not saved for the boot"
+  # A container calls the server's own address: let in on Docker's networks,
+  # the ones made later included; refused once the admin blocks the apps.
+  vm_ssh 'docker network create fwapps >/dev/null' || fail "could not make a Docker network"
+  vm_until 20 "the firewall does not follow Docker's networks" \
+    'nft list set inet hsi apps | grep -q "br-$(docker network inspect -f "{{.Id}}" fwapps | cut -c1-12)" && grep -q "br-$(docker network inspect -f "{{.Id}}" fwapps | cut -c1-12)" /etc/hsi/firewall.nft'
+  vm_ssh 'docker image inspect busybox >/dev/null 2>&1 || docker pull -q busybox >/dev/null' || fail "could not get the busybox image"
+  fw_app() { vm_ssh 'docker run --rm --network fwapps busybox wget -q -T 3 -O - http://10.77.0.1:8098/index.html 2>/dev/null' | grep -q ok; }
+  fw_app || fail "an app cannot reach the server it runs on"
+  result=$(apply_plan firewall.apply '{"enabled":true,"hsiFrom":"any","sshFrom":"any","appsFrom":"any","blockApps":true,"rules":[]}')
+  fw_app && fail "a blocked app still reaches the server"
+  token=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["token"])' "$result")
+  api network.firewallRollback "{\"token\":\"$token\"}" >/dev/null
+  fw_app || fail "the apps are still blocked after the undo"
+  vm_ssh 'docker network rm fwapps >/dev/null'
   apply_plan firewall.apply '{"enabled":false}' >/dev/null
   vm_ssh '! nft list table inet hsi >/dev/null 2>&1 && ! systemctl is-enabled hsi-firewall.service >/dev/null 2>&1' || fail "the firewall did not turn off"
   # [h]ttp: the pattern must not match this very shell's command line.

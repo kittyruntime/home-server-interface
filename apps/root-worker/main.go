@@ -1369,6 +1369,9 @@ func main() {
 	vmPublish = removablePublish
 	go watchVMs(5 * time.Second)
 
+	// HSI's firewall lets the apps of this server in, whatever their network.
+	go watchFirewallApps(2 * time.Second)
+
 	// Expansions waiting for a reshape to end (#7).
 	go func() {
 		t := time.NewTicker(time.Minute)

@@ -38,13 +38,15 @@ func TestRenderFirewall(t *testing.T) {
 		{ID: "b", Name: "NetBIOS", Proto: "udp", Ports: "137-138", From: "192.168.1.0/24, fd00::/8"},
 		{ID: "c", Name: "Game", Proto: "both", Ports: "27015", From: "any"},
 	}}
-	out, err := renderFirewall(c, []int{9001, 443, 80}, []int{22})
+	out, err := renderFirewall(c, []int{9001, 443, 80}, []int{22}, []string{"br-0123456789ab", "docker0"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
 		"table inet hsi\ndelete table inet hsi\ntable inet hsi {",
 		"policy drop;",
+		"\tset apps {\n\t\ttype ifname\n\t\telements = { \"br-0123456789ab\", \"docker0\" }\n\t}\n",
+		"iifname @apps accept",
 		"ct state established,related accept",
 		`iif "lo" accept`,
 		"meta l4proto { icmp, ipv6-icmp } accept",
@@ -63,9 +65,15 @@ func TestRenderFirewall(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
 	}
+	c.BlockApps = true
+	out, _ = renderFirewall(c, []int{9001}, nil, nil)
+	if strings.Contains(out, "@apps") || !strings.Contains(out, "\tset apps {\n\t\ttype ifname\n\t}\n") {
+		t.Errorf("blocked apps get in, or their empty set is gone:\n%s", out)
+	}
+	c.BlockApps = false
 	// Apps from anywhere: no forward filtering at all.
 	c.AppsFrom = "any"
-	out, _ = renderFirewall(c, []int{9001}, nil)
+	out, _ = renderFirewall(c, []int{9001}, nil, nil)
 	if strings.Contains(out, "ct status dnat") || strings.Contains(out, "tcp dport { 22 }") {
 		t.Errorf("apps from anywhere filter something, or SSH without sshd:\n%s", out)
 	}
@@ -87,6 +95,8 @@ func TestFirewallConflict(t *testing.T) {
 func stubFirewallHost(t *testing.T, conflict string) {
 	prevW, prevL, prevC, prevS := hostWhich, hostLookPath, firewallHostConflict, firewallSshPorts
 	prevCfg, prevRules, prevDir := firewallConfigPath, firewallRulesPath, firewallStateDir
+	prevApps := firewallAppIfaces
+	firewallAppIfaces = func() ([]string, error) { return []string{"docker0"}, nil }
 	dir := t.TempDir()
 	firewallConfigPath, firewallRulesPath, firewallStateDir = dir+"/firewall.json", dir+"/firewall.nft", dir
 	hostWhich = func(n string) string { return "/usr/sbin/" + n }
@@ -95,6 +105,7 @@ func stubFirewallHost(t *testing.T, conflict string) {
 	firewallSshPorts = func() []int { return []int{22} }
 	t.Cleanup(func() {
 		hostWhich, hostLookPath, firewallHostConflict, firewallSshPorts = prevW, prevL, prevC, prevS
+		firewallAppIfaces = prevApps
 		firewallConfigPath, firewallRulesPath, firewallStateDir = prevCfg, prevRules, prevDir
 	})
 }

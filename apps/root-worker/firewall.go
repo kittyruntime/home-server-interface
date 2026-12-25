@@ -23,7 +23,8 @@ import (
 // a rule lets them in. HSI's web ports and SSH are always let in (from
 // anywhere or the private networks only); every other rule is the admin's.
 // Apps' published ports go through Docker's forwarding: reachable from
-// anywhere or the private networks only. Rules are applied under a safety net:
+// anywhere or the private networks only. The apps themselves reach this server
+// unless the admin blocks them (firewall_apps.go). Rules are applied under a safety net:
 // unless the dashboard keeps them within the delay, the previous ones come
 // back by themselves (a systemd timer, so even a stopped worker restores
 // them). Kept rules load at boot from hsi-firewall.service, before the network.
@@ -37,11 +38,14 @@ type fwRule struct {
 }
 
 type fwConfig struct {
-	Enabled  bool     `json:"enabled"`
-	HsiFrom  string   `json:"hsiFrom"`  // any, lan
-	SshFrom  string   `json:"sshFrom"`  // any, lan
-	AppsFrom string   `json:"appsFrom"` // any, lan
-	Rules    []fwRule `json:"rules"`
+	Enabled  bool   `json:"enabled"`
+	HsiFrom  string `json:"hsiFrom"`  // any, lan
+	SshFrom  string `json:"sshFrom"`  // any, lan
+	AppsFrom string `json:"appsFrom"` // any, lan
+	// Apps running here may not call this server's own ports. Said this way
+	// round so that a configuration saved before it existed lets them.
+	BlockApps bool     `json:"blockApps"`
+	Rules     []fwRule `json:"rules"`
 }
 
 var (
@@ -163,8 +167,11 @@ func fwAccept(proto, ports, from string) ([]string, error) {
 
 // renderFirewall: the nft script, applied atomically (the table is created if
 // absent, then replaced as a whole in the same transaction).
-func renderFirewall(c fwConfig, hsiPorts, sshPorts []int) (string, error) {
+func renderFirewall(c fwConfig, hsiPorts, sshPorts []int, appIfaces []string) (string, error) {
 	var in []string
+	if !c.BlockApps {
+		in = append(in, "iifname @apps accept")
+	}
 	if len(hsiPorts) > 0 {
 		l, err := fwAccept("tcp", joinPorts(hsiPorts), c.HsiFrom)
 		if err != nil {
@@ -203,6 +210,7 @@ func renderFirewall(c fwConfig, hsiPorts, sshPorts []int) (string, error) {
 	b.WriteString("table inet hsi\ndelete table inet hsi\ntable inet hsi {\n")
 	fmt.Fprintf(&b, "\tset lan4 {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t\telements = { %s }\n\t}\n", strings.Join(firewallLan4, ", "))
 	fmt.Fprintf(&b, "\tset lan6 {\n\t\ttype ipv6_addr\n\t\tflags interval\n\t\telements = { %s }\n\t}\n", strings.Join(firewallLan6, ", "))
+	b.WriteString(renderFirewallAppsSet(appIfaces))
 	b.WriteString("\tchain input {\n\t\ttype filter hook input priority filter; policy drop;\n")
 	for _, l := range []string{"ct state established,related accept", "ct state invalid drop", `iif "lo" accept`,
 		"meta l4proto { icmp, ipv6-icmp } accept", "udp dport { 68, 546 } accept"} {
@@ -403,6 +411,8 @@ func planFirewallApply(raw json.RawMessage) (*opPlan, *fsError) {
 		steps := []planStep{
 			{Kind: "run", Target: "nftables", Summary: "Remove HSI's firewall rules: every port is reachable again", Command: []string{"nft", "delete", "table", "inet", "hsi"},
 				run: func() (string, error) {
+					firewallMu.Lock()
+					defer firewallMu.Unlock()
 					stopFirewallRevert()
 					_ = os.Remove(firewallPendingPath())
 					_, _ = hostOutput(nft, "delete", "table", "inet", "hsi") // already gone: fine
@@ -410,6 +420,8 @@ func planFirewallApply(raw json.RawMessage) (*opPlan, *fsError) {
 				}},
 			{Kind: "update", Target: firewallUnitPath, Summary: "Stop loading HSI's firewall at boot", OnFailure: "warn",
 				run: func() (string, error) {
+					firewallMu.Lock()
+					defer firewallMu.Unlock()
 					_, _ = hostOutput("systemctl", "disable", "hsi-firewall.service")
 					for _, p := range []string{firewallUnitPath, firewallRulesPath} {
 						if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
@@ -425,7 +437,7 @@ func planFirewallApply(raw json.RawMessage) (*opPlan, *fsError) {
 	if !hostLookPath("systemd-run") {
 		return nil, &fsError{Code: "ENOTOOL", Message: "systemd-run is missing: the safety net cannot be armed"}
 	}
-	rules, err := renderFirewall(c, firewallHsiPorts(), firewallSshPorts())
+	rules, err := renderFirewall(c, firewallHsiPorts(), firewallSshPorts(), firewallAppIfacesOrKept())
 	if err != nil {
 		return nil, &fsError{Code: "ERR", Message: err.Error()}
 	}
@@ -436,6 +448,8 @@ func planFirewallApply(raw json.RawMessage) (*opPlan, *fsError) {
 	steps := []planStep{
 		{Kind: "update", Target: firewallRulesPath, Summary: "The new rules (kept only once you confirm them)", Diff: unifiedDiff(firewallRulesPath, string(current), rules),
 			run: func() (string, error) {
+				firewallMu.Lock()
+				defer firewallMu.Unlock()
 				if err := os.MkdirAll(firewallStateDir, 0o755); err != nil {
 					return "", err
 				}
@@ -450,6 +464,8 @@ func planFirewallApply(raw json.RawMessage) (*opPlan, *fsError) {
 		{Kind: "run", Target: firewallRevertUnit, Summary: fmt.Sprintf("Arm the safety net: the previous rules come back in %d seconds unless you keep the new ones", secs),
 			Command: []string{"systemd-run", "--unit=" + firewallRevertUnit, fmt.Sprintf("--on-active=%ds", secs), nft, "-f", firewallRevertPath()},
 			run: func() (string, error) {
+				firewallMu.Lock()
+				defer firewallMu.Unlock()
 				// Back to the kept rules, or to no HSI table at all.
 				prev := firewallDropScript
 				if b, err := os.ReadFile(firewallRulesPath); err == nil && len(b) > 0 {
@@ -468,6 +484,8 @@ func planFirewallApply(raw json.RawMessage) (*opPlan, *fsError) {
 			}},
 		{Kind: "run", Target: "nftables", Summary: "Apply the new rules", Command: []string{nft, "-f", cand},
 			run: func() (string, error) {
+				firewallMu.Lock()
+				defer firewallMu.Unlock()
 				if out, err := hostOutput(nft, "-f", cand); err != nil {
 					return "", errors.New(cmdErrMessage(out, err))
 				}
@@ -487,6 +505,8 @@ func planFirewallApply(raw json.RawMessage) (*opPlan, *fsError) {
 // confirmFirewall keeps the pending rules: the safety net is disarmed, the
 // rules and the configuration saved, and the boot unit installed.
 func confirmFirewall(token string) error {
+	firewallMu.Lock()
+	defer firewallMu.Unlock()
 	p := loadFirewallPending()
 	if p == nil || p.Token != token || time.Now().Unix() > p.ExpiresAt {
 		return errors.New("these rules were already kept or undone, or their time ran out")
@@ -515,6 +535,8 @@ func confirmFirewall(token string) error {
 
 // rollbackFirewall puts the previous rules back now.
 func rollbackFirewall(token string) error {
+	firewallMu.Lock()
+	defer firewallMu.Unlock()
 	p := loadFirewallPending()
 	if p == nil || p.Token != token {
 		return errors.New("these rules were already kept or undone")

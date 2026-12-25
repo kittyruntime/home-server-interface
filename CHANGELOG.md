@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Firewall: apps can reach the ports of the server they run on again. With HSI's
+  firewall on, an app that used another one by the server's address, such as
+  Pi-hole for its DNS, was refused. A firewall already on is updated by itself;
+  Settings > Firewall can still block them.
 - Install from source: the installer asks for the Go version the root worker really
   needs (1.26.12) instead of 1.25.
 

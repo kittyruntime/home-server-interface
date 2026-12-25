@@ -16,7 +16,7 @@ export type NetworkStatus = { unavailable?: string; container?: string; interfac
 export type FirewallRule = { id: string; name: string; proto: 'tcp' | 'udp' | 'both'; ports: string; from: string }
 export type FirewallStatus = {
   available: boolean; conflict: string; active: boolean; confirmSeconds: number
-  config: { enabled: boolean; hsiFrom: 'any' | 'lan'; sshFrom: 'any' | 'lan'; appsFrom: 'any' | 'lan'; rules: FirewallRule[] }
+  config: { enabled: boolean; hsiFrom: 'any' | 'lan'; sshFrom: 'any' | 'lan'; appsFrom: 'any' | 'lan'; blockApps?: boolean; rules: FirewallRule[] }
   hsiPorts: number[]; sshPorts: number[]; lan: string[]
   suggestions: Array<{ key: string; proto: 'tcp' | 'udp' | 'both'; ports: string }>
   pending?: { token: string; expiresAt: number }
