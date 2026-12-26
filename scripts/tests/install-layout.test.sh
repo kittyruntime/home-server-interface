@@ -543,6 +543,16 @@ HEALTH_SPY="$TMP/health-spy"
   source "$HEALTH_GATE" ); rc=$?
 check "a healthy repair records its result" '[[ $rc -eq 0 ]] && cmp -s "$HEALTH_SPY" <(printf "%s\n" "new-worker health v1.67.0 --timeout 120" "new-worker repaired v1.67.0")'
 
+# The Node.js path comes from the app user and ends up in a unit root writes.
+eval "$(sed -n '/^node_path_ok() {$/,/^}$/p' "$ROOT/scripts/install.sh")"
+NVM_DIR=/opt/hsi/home/.nvm NODE_VERSION=26
+check "the path nvm gives is accepted" 'node_path_ok /opt/hsi/home/.nvm/versions/node/v26.15.1/bin/node'
+for bad in /tmp/node /opt/hsi/home/.nvm/versions/node/v22.1.0/bin/node /opt/hsi/home/.nvm/versions/node/v26.1.0/../x/bin/node $'/opt/hsi/home/.nvm/versions/node/v26.1.0/bin/node\nUser=root'; do
+  check "refused as a Node.js path: ${bad//$'\n'/ }" '! node_path_ok "$bad"'
+done
+unset NVM_DIR NODE_VERSION
+check "root never runs the app user's Node.js" '! grep -qE "^ *\"?\\\$NODE_BIN" "$ROOT/scripts/install.sh"'
+
 # A refused release changes nothing: it is downloaded and verified before the lock
 # dir, the legacy migration, the user and nvm.
 line_of() { grep -n -m1 -F -- "$1" "$ROOT/scripts/install.sh" | cut -d: -f1; }

@@ -995,6 +995,12 @@ run_release_installer() {
   exit "$status"
 }
 
+# node_path_ok <path>: a Node.js of $NODE_VERSION installed by nvm in $NVM_DIR.
+node_path_ok() {
+  local rel=${1#"$NVM_DIR/versions/node/v$NODE_VERSION."}
+  [[ "$rel" != "$1" && "$rel" =~ ^[0-9]+\.[0-9]+/bin/node$ ]]
+}
+
 # has_libatomic: a library, not a command. Node.js 26 does not start without it,
 # and a minimal system does not have it.
 has_libatomic() { [[ "$(ldconfig -p 2>/dev/null)" == *libatomic.so.1* ]]; }
@@ -1602,7 +1608,10 @@ else
   NODE_BIN=$(app_exec "nvm which $NODE_VERSION")
   # Before anything is stopped or replaced: a Node.js that cannot run here
   # leaves the installed version as it was.
-  "$NODE_BIN" --version >/dev/null || die "Node.js $NODE_VERSION does not start on this machine."
+  # Never run as root: the app user owns this file. Its path goes into a systemd
+  # unit, so it must be exactly where nvm puts it.
+  node_path_ok "$NODE_BIN" || die "Unexpected Node.js path from nvm: $NODE_BIN"
+  app_exec "'$NODE_BIN' --version" >/dev/null || die "Node.js $NODE_VERSION does not start on this machine."
   success "Node: $NODE_BIN"
 
   # An update killed midway is rolled back before anything else (the recovery takes
