@@ -319,6 +319,7 @@ stage_release() {
   elif curl -fsSL "${CURL_RETRY[@]}" "$url/SHA256SUMS" -o "$DL_DIR/SHA256SUMS" 2>/dev/null; then
     curl -fsSL "${CURL_RETRY[@]}" "$url/SHA256SUMS.sig" -o "$DL_DIR/SHA256SUMS.sig" \
       || die "The release $VERSION has a SHA256SUMS but no SHA256SUMS.sig: refusing it."
+    curl -fsSL "${CURL_RETRY[@]}" "$url/install.sh" -o "$DL_DIR/install.sh" || die "Download failed: $url/install.sh"
     curl -fsSL "${CURL_RETRY[@]}" --progress-bar "$url/$name" -o "$TARBALL" || die "Download failed: $url/$name"
     if ! openssl_can_verify && [[ "$ALLOW_UNSIGNED" == "1" ]]; then
       warn "OpenSSL 3 is missing: installing $VERSION WITHOUT checking its signature (--allow-unsigned)."
@@ -970,6 +971,34 @@ OPTIONAL_DEPS=(
   "virsh:libvirt-daemon-system libvirt-clients qemu-system-x86 qemu-utils ovmf swtpm:virtual machines"
 )
 
+# ensure_fetch_tools: what downloading and verifying a release takes.
+ensure_fetch_tools() {
+  local cmd missing=()
+  for cmd in curl openssl; do command -v "$cmd" &>/dev/null || missing+=("$cmd"); done
+  (( ${#missing[@]} > 0 )) || return 0
+  if [[ "$SKIP_DEPS_INSTALL" == "1" ]] || ! command -v apt-get &>/dev/null; then
+    die "Install them first: apt-get install ${missing[*]}"
+  fi
+  DEBIAN_FRONTEND=noninteractive apt-get update -qq \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing[@]}" >/dev/null \
+    || die "Could not install ${missing[*]}. Install them manually: apt-get install ${missing[*]}"
+}
+
+# run_release_installer: a release is installed by its own install.sh, verified
+# with its archive, as `hsi-worker update apply` does. This script may come from
+# a newer source tree, whose services and Node.js that release does not have.
+run_release_installer() {
+  local status=0
+  info "Running the installer of $VERSION"
+  VERSION="$VERSION" HSI_RELEASE_ARCHIVE="$TARBALL" INSTALL_OPTIONAL="$INSTALL_OPTIONAL" \
+    HSI_ALLOW_UNSIGNED="$ALLOW_UNSIGNED" bash "$DL_DIR/install.sh" </dev/null || status=$?
+  exit "$status"
+}
+
+# has_libatomic: a library, not a command. Node.js 26 does not start without it,
+# and a minimal system does not have it.
+has_libatomic() { [[ "$(ldconfig -p 2>/dev/null)" == *libatomic.so.1* ]]; }
+
 ensure_dependencies() {
   step "Checking host packages"
   local entry cmd pkg missing=()
@@ -978,6 +1007,7 @@ ensure_dependencies() {
     command -v "$cmd" &>/dev/null && continue
     [[ " ${missing[*]} " == *" $pkg "* ]] || missing+=("$pkg")
   done
+  has_libatomic || missing+=(libatomic1)
 
   if (( ${#missing[@]} > 0 )); then
     warn "Missing required packages: ${missing[*]}"
@@ -992,6 +1022,7 @@ ensure_dependencies() {
       cmd=${entry%%:*}
       command -v "$cmd" &>/dev/null || die "'$cmd' is still missing after installing ${entry#*:}."
     done
+    has_libatomic || die "libatomic is still missing after installing libatomic1."
   fi
   success "Required packages present"
 
@@ -1189,8 +1220,16 @@ trap cleanup_install_exit EXIT
 # ── Must run as root ───────────────────────────────────────────────────────────
 [[ $EUID -eq 0 ]] || die "Run as root: sudo $0 (or from a root shell)"
 
-# Also re-checked on every update: new releases may need new host tools.
-ensure_dependencies
+# Without a verified archive, this script only fetches the release, then runs the
+# install.sh published with it (run_release_installer), which checks the rest.
+if [[ "$FROM_SOURCE" -eq 0 && -z "${HSI_RELEASE_ARCHIVE:-}" ]]; then
+  FETCH_ONLY=1
+  ensure_fetch_tools
+else
+  FETCH_ONLY=0
+  # Also re-checked on every update: new releases may need new host tools.
+  ensure_dependencies
+fi
 
 # Release mode: the release is resolved, downloaded, verified, extracted and checked
 # before anything on the host changes (lock dir, legacy migration, user, nvm). A
@@ -1216,6 +1255,11 @@ if [[ "$FROM_SOURCE" -eq 0 ]]; then
   find "/var/lib/${APP_NAME}" -maxdepth 1 -name '.download-*' -mmin +1440 -exec rm -rf -- {} + 2>/dev/null || true
   DL_DIR=$(mktemp -d "/var/lib/${APP_NAME}/.download-XXXXXX")
   stage_release
+  # A release without SHA256SUMS (--allow-unsigned) has no installer to trust.
+  if (( FETCH_ONLY )); then
+    if [[ -f "$DL_DIR/install.sh" ]]; then run_release_installer; fi
+    ensure_dependencies
+  fi
   RELEASE_WORKER_BIN="${RELEASE_APP_NAME}-worker"
   release_stage_complete "$RELEASE_STAGE" "$RELEASE_WORKER_BIN" \
     || die "Release archive is incomplete."
@@ -1448,7 +1492,7 @@ if [[ "$FROM_SOURCE" -eq 1 ]]; then
 
   step "Checking prerequisites"
   check_cmd() { command -v "$1" &>/dev/null || die "'$1' not found. $2"; success "$1 found"; }
-  check_cmd node    "Install Node.js 22.12+ from https://nodejs.org/"
+  check_cmd node    "Install Node.js 24+ from https://nodejs.org/"
   check_cmd pnpm    "Install pnpm: npm install -g pnpm"
   # go.mod is the only place that says which Go the worker needs.
   GO_REQUIRED=$(awk '$1 == "go" { print $2; exit }' "$APP_DIR/apps/root-worker/go.mod")
@@ -1457,9 +1501,8 @@ if [[ "$FROM_SOURCE" -eq 1 ]]; then
 
   NODE_VERSION_RAW=$(node --version)
   NODE_VERSION_RAW="${NODE_VERSION_RAW#v}"
-  IFS=. read -r NODE_MAJOR NODE_MINOR _ <<< "$NODE_VERSION_RAW"
-  if ! (( (NODE_MAJOR == 22 && NODE_MINOR >= 12) || NODE_MAJOR > 22 )); then
-    die "Node.js 22.12+ required, found $(node --version)"
+  if (( ${NODE_VERSION_RAW%%.*} < 24 )); then
+    die "Node.js 24+ required, found $(node --version)"
   fi
   # Asked in the worker's directory: Go 1.21+ fetches the version go.mod asks
   # for, unless GOTOOLCHAIN=local forbids it (go then fails here).
@@ -1482,7 +1525,7 @@ else
 
   INSTALL_DIR="${INSTALL_DIR:-/opt/${APP_NAME}}"
   APP_USER="${APP_USER:-${APP_NAME}}"
-  NODE_VERSION="22"
+  NODE_VERSION="26"
 
   [[ "$APP_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] \
     || die "APP_USER is not a safe Linux account name."
@@ -1557,6 +1600,9 @@ else
 
   app_exec "nvm install $NODE_VERSION && nvm alias default $NODE_VERSION"
   NODE_BIN=$(app_exec "nvm which $NODE_VERSION")
+  # Before anything is stopped or replaced: a Node.js that cannot run here
+  # leaves the installed version as it was.
+  "$NODE_BIN" --version >/dev/null || die "Node.js $NODE_VERSION does not start on this machine."
   success "Node: $NODE_BIN"
 
   # An update killed midway is rolled back before anything else (the recovery takes

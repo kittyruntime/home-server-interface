@@ -77,6 +77,7 @@ installed with `apt-get` (set `SKIP_DEPS_INSTALL=1` to only check them).
 | `smartmontools` | S.M.A.R.T. health |
 | `lvm2` | LVM volumes |
 | `parted`, `e2fsprogs`, `udev` | Partitioning and formatting |
+| `libatomic1` | Running Node.js 26 |
 
 Optional packages each enable a feature. When some are missing, the installer
 lists them and, in a terminal, asks to install them all, to choose one by one,

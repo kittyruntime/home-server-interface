@@ -36,7 +36,7 @@ async function accessiblePlaceIds(
 }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-// Built at runtime: the v flag is newer than the TypeScript target, not than Node 22.
+// Built at runtime: the v flag is newer than the TypeScript target, not than Node 24.
 const RGI_EMOJI = new RegExp('^\\p{RGI_Emoji}$', 'v')
 
 function isSingleEmoji(value: string): boolean {

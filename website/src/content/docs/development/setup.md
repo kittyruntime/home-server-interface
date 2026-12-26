@@ -5,7 +5,7 @@ description: Local setup, dev servers, build and verify, monorepo layout and the
 
 ## Prerequisites
 
-- **Node.js 22.12+** and **pnpm**
+- **Node.js 24+** (CI and releases use 26) and **pnpm**
 - **Go ≥ 1.26.12** (for the root-worker)
 - `curl`, `openssl`
 

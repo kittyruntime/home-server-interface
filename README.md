@@ -172,7 +172,7 @@ cd home-server-interface
 pnpm install
 ```
 
-Development requires Node.js `>=22.12.0`, pnpm `>=10.18.0` and Go
+Development requires Node.js `>=24` (releases run on 26), pnpm `>=10.18.0` and Go
 `>=1.26.12`. Follow the development guide for the database, environment, and three
 application processes. Use a disposable VM: the privileged
 worker performs real operations on its host.

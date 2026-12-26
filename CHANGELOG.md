@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Updating removes the `hsi-nats` service; going back to an earlier version brings it
   back. File and app tasks that have not ended when this update starts are reported as
   failed: start them again.
+- HSI runs on Node.js 26, maintained until April 2029 (22 ends in April 2027). The
+  installer adds it, and the small `libatomic1` package it needs. An install from
+  source needs Node.js 24 or later.
 - `/health` reports `worker` instead of `nats`, and answers 503 when the worker is down.
   `NATS_SERVER_VERSION` is no longer an install option.
 
@@ -25,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   firewall on, an app that used another one by the server's address, such as
   Pi-hole for its DNS, was refused. A firewall already on is updated by itself;
   Settings > Firewall can still block them.
+- The install command runs the installer published, and signed, with the version it
+  installs, instead of the one still in development.
 - Install from source: the installer asks for the Go version the root worker really
   needs (1.26.12) instead of 1.25.
 

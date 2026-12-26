@@ -27,7 +27,7 @@ curl -fsSL https://raw.githubusercontent.com/kittyruntime/home-server-interface/
 The script:
 
 1. Creates a system user
-2. Installs Node.js 22 via nvm (in the app user's home)
+2. Installs Node.js 26 via nvm (in the app user's home)
 3. Installs the privileged worker (`hsi-worker`)
 4. Applies the database schema
 5. Creates a one-time setup link (on a new installation)
