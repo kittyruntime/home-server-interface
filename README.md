@@ -52,9 +52,9 @@ for capabilities and configuration details.
 
 ### Requirements
 
-- **Ubuntu 24.04 on x86-64** is the tested platform. 64-bit ARM machines such as a
-  Raspberry Pi 4 or 5 are supported with a 64-bit OS. Other distributions are not
-  officially supported.
+- **Ubuntu 26.04 LTS on x86-64** is recommended; Ubuntu 24.04 LTS and Debian 13 work
+  too. 64-bit ARM machines such as a Raspberry Pi 4 or 5 are supported with a 64-bit
+  OS. Other distributions are not officially supported.
 - Root access or `sudo`, and `curl`.
 - Network access to download the installer, release, and dependencies.
 - Port **9001** reachable from the devices that will access HSI.
@@ -127,7 +127,7 @@ before updating, and keep backups of your configuration and data.
 ## Project status
 
 HSI is published and actively developed. Features and interfaces may change
-between releases. Each release is tested on Ubuntu 24.04 x86-64 virtual machines
+between releases. Each release is tested on Debian 13 x86-64 virtual machines
 before it ships; the arm64 build is checked in CI but does not go through the full
 install tests.
 

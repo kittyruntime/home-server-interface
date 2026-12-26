@@ -5,8 +5,8 @@ description: Requirements, the install command, safe updates and rollback, versi
 
 ## Requirements
 
-- Ubuntu 24.04 on x86-64 (other distributions are not officially supported), or a
-  64-bit ARM machine such as a Raspberry Pi 4 or 5 with a 64-bit OS. The installer
+- Ubuntu 26.04 LTS on x86-64 (recommended), Ubuntu 24.04 LTS or Debian 13 (other
+  distributions are not officially supported), or a 64-bit ARM machine such as a Raspberry Pi 4 or 5 with a 64-bit OS. The installer
   and updates pick the archive of the machine's architecture (amd64 or arm64); a
   32-bit OS is refused. On ARM, an App Store app installs only if its image is
   published for arm64.
@@ -207,8 +207,9 @@ three services individually.
 
 - **Active development.** New features ship regularly, and some interfaces may
   still change between releases.
-- **Tested on Ubuntu 24.04** (x86-64). The arm64 build is checked on ARM in CI but
-  not run through the full install tests. Other distributions are not officially
-  supported.
+- **Each release is tested on Debian 13 virtual machines** (x86-64). Installing,
+  updating and rolling back were also checked on Ubuntu 26.04 and 24.04. The arm64
+  build is checked on ARM in CI but not run through the full install tests. Other
+  distributions are not officially supported.
 - **Not security-audited.** Keep HSI updated, avoid exposing it directly to the
   internet, and consider network isolation.
