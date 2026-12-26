@@ -15,7 +15,7 @@ export interface JobObservation {
 }
 
 // Backend mutations that dispatch work to the root-worker (fs ops, container
-// actions, ...) return a jobId the instant the job is *queued* on NATS, not
+// actions, ...) return a jobId the instant the job is *queued* by the worker, not
 // when it actually finishes. This polls until the job leaves the
 // pending/running state and reports the terminal outcome so the caller can
 // react to a failure (e.g. surface a worker error like a checksum mismatch). Returns

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { TRPCError } from '@trpc/server'
 import { router, protectedProcedure, userManagerProcedure, adminProcedure, CAPABILITIES } from '../index'
 import { userSelect, changePassword, reLinuxUsername, getIdentityStatus, resetPassword, assertCreatable, createUserRecord } from '../../services/user.service'
-import { requestSync } from '../../nats'
+import { requestSync } from '../../worker'
 import { currentSmbSettings, desiredNfsExports, desiredSftpUsers, desiredShareDefs, syncPlaceAccess, withShareLock } from '../../services/sharing.service'
 import { planAuditMeta } from '../../services/storage-plan'
 import {

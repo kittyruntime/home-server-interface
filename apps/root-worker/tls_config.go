@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── Managed HTTPS (#12): configuration ───────────────────────────────────────
@@ -121,7 +119,7 @@ func issueLocal(c *tlsConfig, now time.Time) error {
 	return saveTLSConfig(*c)
 }
 
-func handleTLSStatus(nc *nats.Conn, msg *nats.Msg) { replyOk(nc, msg.Reply, tlsStatus(time.Now())) }
+func handleTLSStatus(nc *busConn, msg *busMsg) { replyOk(nc, msg.Reply, tlsStatus(time.Now())) }
 
 // tlsIssue renews the local certificate when needed. With force (the backend
 // cannot load the served certificate): in "imported" mode it falls back to the
@@ -150,7 +148,7 @@ func tlsIssue(now time.Time, force bool) (bool, string, error) {
 	return renewLocalIfNeeded(now)
 }
 
-func handleTLSIssue(nc *nats.Conn, msg *nats.Msg) {
+func handleTLSIssue(nc *busConn, msg *busMsg) {
 	var req struct {
 		Force bool `json:"force"`
 	}

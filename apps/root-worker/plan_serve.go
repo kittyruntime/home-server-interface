@@ -6,8 +6,6 @@ import (
 	"os"
 	"strings"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── Preview and apply (#36) ──────────────────────────────────────────────────
@@ -194,7 +192,7 @@ func applyPlan(op string, input json.RawMessage, fingerprint string) (*planApply
 	return out, nil
 }
 
-func handlePlanPreview(nc *nats.Conn, msg *nats.Msg) {
+func handlePlanPreview(nc *busConn, msg *busMsg) {
 	var req struct {
 		Op    string          `json:"op"`
 		Input json.RawMessage `json:"input"`
@@ -211,7 +209,7 @@ func handlePlanPreview(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, prev)
 }
 
-func handlePlanApply(nc *nats.Conn, msg *nats.Msg) {
+func handlePlanApply(nc *busConn, msg *busMsg) {
 	var req struct {
 		Op          string          `json:"op"`
 		Input       json.RawMessage `json:"input"`

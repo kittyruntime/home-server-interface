@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { requestSync, requestThumb } from '../nats'
+import { requestSync, requestThumb } from '../worker'
 import { log } from '../utils/log'
 
 // Thumbnails for the file manager. The worker makes them as the user asking;

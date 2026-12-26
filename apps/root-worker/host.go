@@ -3,14 +3,12 @@ package main
 import (
 	"log"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // handleHostReboot acknowledges the authenticated backend request before
 // rebooting so the browser can enter its reconnect flow. Only the root worker
 // has OS privileges; the web-facing backend cannot execute systemctl itself.
-func handleHostReboot(nc *nats.Conn, msg *nats.Msg) {
+func handleHostReboot(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, map[string]bool{"scheduled": true})
 	_ = nc.Flush()
 

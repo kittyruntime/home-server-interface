@@ -14,8 +14,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── Log streaming sessions ────────────────────────────────────────────────────
@@ -90,7 +88,7 @@ func runCompose(name string, args ...string) error {
 // handleDockerComposeValidate handles root.container.composeValidate (request-reply):
 // docker compose -f <path> config -q. A nonzero exit means the file is invalid;
 // the combined output is surfaced as the error message.
-func handleDockerComposeValidate(nc *nats.Conn, msg *nats.Msg) {
+func handleDockerComposeValidate(nc *busConn, msg *busMsg) {
 	var req struct {
 		Name string `json:"name"`
 	}
@@ -128,7 +126,7 @@ func runDocker(args ...string) (string, error) {
 
 // handleDockerListAll handles root.container.listAll (request-reply).
 // Returns all Docker containers with name, image, status, ports, labels, volumes, networkNames.
-func handleDockerListAll(nc *nats.Conn, msg *nats.Msg) {
+func handleDockerListAll(nc *busConn, msg *busMsg) {
 	idsOut, err := runDocker("ps", "-aq")
 	if err != nil {
 		// Never "no container": an app would look removed, its alert solved.
@@ -333,7 +331,7 @@ func parseDockerStats(out string, cpus int) []containerStats {
 
 // handleDockerStats answers what each running container uses. Docker measures
 // for a second or two before it replies.
-func handleDockerStats(nc *nats.Conn, msg *nats.Msg) {
+func handleDockerStats(nc *busConn, msg *busMsg) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	out, err := commandContext(ctx, "docker", "stats", "--no-stream", "--format", "{{json .}}").Output()
@@ -346,10 +344,10 @@ func handleDockerStats(nc *nats.Conn, msg *nats.Msg) {
 
 // ── Log streaming ─────────────────────────────────────────────────────────────
 
-// handleDockerLogs starts streaming docker logs for a container to a NATS inbox.
-// The caller subscribes to inbox before sending this request to avoid missing early lines.
+// handleDockerLogs starts streaming docker logs for a container to an inbox (GET /events?subject=<inbox>).
+// The caller listens on inbox before sending this request to avoid missing early lines.
 // Each published message is JSON: {"line":"..."} or {"done":true} at the end.
-func handleDockerLogs(nc *nats.Conn, msg *nats.Msg) {
+func handleDockerLogs(nc *busConn, msg *busMsg) {
 	var req struct {
 		ContainerName string `json:"containerName"`
 		Tail          int    `json:"tail"`
@@ -434,7 +432,7 @@ func handleDockerLogs(nc *nats.Conn, msg *nats.Msg) {
 }
 
 // handleDockerLogsStop cancels an active log stream started by handleDockerLogs.
-func handleDockerLogsStop(nc *nats.Conn, msg *nats.Msg) {
+func handleDockerLogsStop(nc *busConn, msg *busMsg) {
 	var req struct {
 		Inbox string `json:"inbox"`
 	}
@@ -456,7 +454,7 @@ func handleDockerLogsStop(nc *nats.Conn, msg *nats.Msg) {
 
 // ── Async task dispatcher ─────────────────────────────────────────────────────
 
-func handleDockerTask(nc *nats.Conn, msg *nats.Msg, subject string) {
+func handleDockerTask(nc *busConn, msg *busMsg, subject string) {
 	var task dockerTaskMsg
 	if err := json.Unmarshal(msg.Data, &task); err != nil {
 		log.Printf("docker task: malformed payload on %s: %v", subject, err)

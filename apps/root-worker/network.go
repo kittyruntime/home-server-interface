@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── Network settings (#11) ───────────────────────────────────────────────────
@@ -186,7 +184,7 @@ func readNetworkStatus() networkStatus {
 	return st
 }
 
-func handleNetworkStatus(nc *nats.Conn, msg *nats.Msg) {
+func handleNetworkStatus(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, readNetworkStatus())
 }
 
@@ -344,8 +342,8 @@ func planNetworkIPv4(raw json.RawMessage) (*opPlan, *fsError) {
 }
 
 // Keep (Destroy) or undo (Rollback) the change a checkpoint guards.
-func handleNetworkCheckpoint(method string) func(nc *nats.Conn, msg *nats.Msg) {
-	return func(nc *nats.Conn, msg *nats.Msg) {
+func handleNetworkCheckpoint(method string) func(nc *busConn, msg *busMsg) {
+	return func(nc *busConn, msg *busMsg) {
 		var req struct {
 			Checkpoint string `json:"checkpoint"`
 		}

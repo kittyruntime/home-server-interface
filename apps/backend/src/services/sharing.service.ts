@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@app/database'
 import { holdFor } from './volume-guard'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 import { log } from '../utils/log'
 import { overlayShares, type ShareChange } from './sharing-plan'
 import { parseNfsClients } from './nfs'

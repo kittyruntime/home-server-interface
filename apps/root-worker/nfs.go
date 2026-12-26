@@ -11,8 +11,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-
-	"github.com/nats-io/nats.go"
 )
 
 // ── NFS exports ──────────────────────────────────────────────────────────────
@@ -179,7 +177,7 @@ func nfsClients(dir string) []string {
 	return out
 }
 
-func handleSharingNfs(nc *nats.Conn, msg *nats.Msg) {
+func handleSharingNfs(nc *busConn, msg *busMsg) {
 	installed := hostLookPath("exportfs")
 	res := map[string]any{"installed": installed, "active": false, "clients": []string{}}
 	if installed {

@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@app/database'
 import { isIP } from 'node:net'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 
 // SMB service settings, the connection journal pulled from the root worker,
 // its 30-day retention and the automatic blocking of addresses that keep

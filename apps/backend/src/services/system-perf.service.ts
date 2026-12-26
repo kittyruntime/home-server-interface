@@ -1,6 +1,6 @@
 import * as os from 'os'
 import * as fs from 'fs'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 import { readSensors, type Sensor } from './hw-sensors'
 
 // Live performance for the Monitor app: per core CPU, memory detail, each disk

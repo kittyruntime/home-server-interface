@@ -13,7 +13,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/nats-io/nats.go"
 	"golang.org/x/sys/unix"
 )
 
@@ -682,11 +681,11 @@ func runZfsSnapshotRules() []taskResult {
 	return results
 }
 
-func handleZfsSnapshots(nc *nats.Conn, msg *nats.Msg) {
+func handleZfsSnapshots(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, map[string]any{"snapshots": listZfsSnapshots(), "rules": loadSnapRules()})
 }
 
-func handleZfsSnapshotLs(nc *nats.Conn, msg *nats.Msg) {
+func handleZfsSnapshotLs(nc *busConn, msg *busMsg) {
 	var req struct {
 		Snapshot string `json:"snapshot"`
 		Path     string `json:"path"`

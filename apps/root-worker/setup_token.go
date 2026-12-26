@@ -12,8 +12,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── First-run setup token (#12) ───────────────────────────────────────────────
@@ -119,7 +117,7 @@ func runSetupTokenCLI(args []string) int {
 	return 0
 }
 
-func handleSetupVerify(nc *nats.Conn, msg *nats.Msg) {
+func handleSetupVerify(nc *busConn, msg *busMsg) {
 	var req struct {
 		Token string `json:"token"`
 	}
@@ -127,7 +125,7 @@ func handleSetupVerify(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]any{"ok": verifySetupToken(req.Token)})
 }
 
-func handleSetupConsume(nc *nats.Conn, msg *nats.Msg) {
+func handleSetupConsume(nc *busConn, msg *busMsg) {
 	if err := consumeSetupToken(); err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})
 		return

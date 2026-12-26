@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { router, publicProcedure, adminProcedure } from '../index'
-import { requestSync } from '../../nats'
+import { requestSync } from '../../worker'
 import { signToken } from '../auth'
 import { reLinuxUsername } from '../../services/user.service'
 import { setupStatus, checkSetupToken, recordProgress, createFirstAdmin, SETUP_STEPS, type SetupDeps, type SetupStep } from '../../services/setup'

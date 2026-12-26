@@ -9,8 +9,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // SMB service state, sessions, disconnect and network discovery. Commands go
@@ -219,7 +217,7 @@ func applySmbDiscovery(wsd, mdns *bool, name string, timeMachine []string) *fsEr
 	return nil
 }
 
-func handleSharingService(nc *nats.Conn, msg *nats.Msg) {
+func handleSharingService(nc *busConn, msg *busMsg) {
 	res := map[string]any{"installed": smbdInstalled(), "active": false, "version": "", "audit": false,
 		"wsdd": wsddUnit(), "avahi": hostLookPath("avahi-daemon"), "wsddOn": false, "avahiOn": false, "timeMachine": false}
 	if unit := res["wsdd"].(string); unit != "" {
@@ -240,7 +238,7 @@ func handleSharingService(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, res)
 }
 
-func handleSharingServiceAction(nc *nats.Conn, msg *nats.Msg) {
+func handleSharingServiceAction(nc *busConn, msg *busMsg) {
 	var req struct {
 		Action string `json:"action"`
 	}
@@ -255,7 +253,7 @@ func handleSharingServiceAction(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]any{"ok": true})
 }
 
-func handleSharingDisconnect(nc *nats.Conn, msg *nats.Msg) {
+func handleSharingDisconnect(nc *busConn, msg *busMsg) {
 	var req struct {
 		Pid string `json:"pid"`
 	}
@@ -270,7 +268,7 @@ func handleSharingDisconnect(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]any{"ok": true})
 }
 
-func handleSharingDiscovery(nc *nats.Conn, msg *nats.Msg) {
+func handleSharingDiscovery(nc *busConn, msg *busMsg) {
 	var req struct {
 		Wsd  *bool  `json:"wsd"`
 		Mdns *bool  `json:"mdns"`

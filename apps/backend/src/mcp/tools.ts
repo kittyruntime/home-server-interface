@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import { z, type ZodRawShape } from 'zod'
 import type { appRouter } from '../trpc/routers/index'
 import type { ApiScope, TokenUser } from '../services/api-tokens'
-import { natsSubscribe, requestSync } from '../nats'
+import { workerStream, requestSync } from '../worker'
 import { redactForAudit } from '../trpc/index'
 import { maskSecrets } from '../services/app-plan'
 
@@ -74,7 +74,7 @@ export function truncateText(content: string, max = MAX_READ_CHARS) {
 // it is told to stop, as for the dashboard's log viewer.
 async function recentLogs(container: string, lines: number): Promise<string[]> {
   const inbox = `_INBOX.logs.${crypto.randomUUID()}`
-  const sub = natsSubscribe(inbox)
+  const sub = await workerStream(inbox)
   const out: string[] = []
   const stop = () => {
     sub.unsubscribe()
@@ -89,7 +89,7 @@ async function recentLogs(container: string, lines: number): Promise<string[]> {
   const timer = setTimeout(stop, 2_000)
   try {
     for await (const msg of sub) {
-      const m = JSON.parse(msg.string()) as { line?: string; done?: boolean }
+      const m = msg.data as { line?: string; done?: boolean }
       if (m.done) break
       if (m.line != null) out.push(m.line)
       if (out.length >= lines) break

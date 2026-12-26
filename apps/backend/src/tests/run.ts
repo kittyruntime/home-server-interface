@@ -38,6 +38,7 @@ const FILES = {
   'sharing': () => import('./sharing'),
   'monitor': () => import('./monitor'),
   'widgets': () => import('./widgets'),
+  'worker': () => import('./worker'),
   'places': () => import('./places'),
   'sensors-snapshot': () => import('./sensors-snapshot'),
   'zfs': () => import('./zfs'),

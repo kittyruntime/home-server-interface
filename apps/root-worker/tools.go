@@ -2,8 +2,6 @@ package main
 
 import (
 	"os/exec"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // hostTool is an external command a dashboard feature depends on.
@@ -40,6 +38,6 @@ func checkHostTools(lookPath func(string) (string, error)) []hostTool {
 	return out
 }
 
-func handleHostTools(nc *nats.Conn, msg *nats.Msg) {
+func handleHostTools(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, map[string]any{"tools": checkHostTools(exec.LookPath)})
 }

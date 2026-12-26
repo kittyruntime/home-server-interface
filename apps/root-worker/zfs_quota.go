@@ -7,8 +7,6 @@ import (
 	"os/user"
 	"strconv"
 	"strings"
-
-	"github.com/nats-io/nats.go"
 )
 
 // ── ZFS quotas per user ──────────────────────────────────────────────────────
@@ -102,7 +100,7 @@ func fmtBytesShort(b int64) string {
 }
 
 // handleZfsUserspace: each account's usage and quota on a dataset.
-func handleZfsUserspace(nc *nats.Conn, msg *nats.Msg) {
+func handleZfsUserspace(nc *busConn, msg *busMsg) {
 	var req struct {
 		Dataset string `json:"dataset"`
 	}
@@ -128,7 +126,7 @@ func handleZfsUserspace(nc *nats.Conn, msg *nats.Msg) {
 
 // handleFsQuota: the account's own quota in a folder, on a ZFS dataset
 // (userquota@) or on an ext4/XFS volume with quotas on.
-func handleFsQuota(nc *nats.Conn, msg *nats.Msg) {
+func handleFsQuota(nc *busConn, msg *busMsg) {
 	var req struct {
 		Path          string `json:"path"`
 		LinuxUsername string `json:"linuxUsername"`

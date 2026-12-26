@@ -10,8 +10,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // USB drives: detected when plugged in, mounted in one click (or on their own
@@ -255,7 +253,7 @@ var (
 		}
 		return out
 	}
-	// removablePublish announces a drive event; main sets it once NATS is up.
+	// removablePublish announces a drive event; main sets it once the bus is up.
 	removablePublish = func(subject string, payload any) {}
 )
 
@@ -539,7 +537,7 @@ func watchRemovable(every time.Duration) {
 
 // ── Handlers ─────────────────────────────────────────────────────────────────
 
-func handleRemovableList(nc *nats.Conn, msg *nats.Msg) {
+func handleRemovableList(nc *busConn, msg *busMsg) {
 	drives, fe := currentUsbDrives()
 	if fe != nil {
 		replyErr(nc, msg.Reply, fe)
@@ -548,7 +546,7 @@ func handleRemovableList(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]any{"drives": drives, "automount": loadRemovableSettings().Automount, "root": usbMountRoot})
 }
 
-func handleRemovableSettings(nc *nats.Conn, msg *nats.Msg) {
+func handleRemovableSettings(nc *busConn, msg *busMsg) {
 	var req struct {
 		Automount *bool `json:"automount"`
 	}

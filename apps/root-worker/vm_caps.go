@@ -3,8 +3,6 @@ package main
 import (
 	"encoding/xml"
 	"strings"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── What the server can run ──────────────────────────────────────────────────
@@ -101,7 +99,7 @@ func vmCapsProblem(s vmSpec, c vmCaps) string {
 
 // handleVMCaps: what the VMs page shows about the server, each missing piece
 // with what to install.
-func handleVMCaps(nc *nats.Conn, msg *nats.Msg) {
+func handleVMCaps(nc *busConn, msg *busMsg) {
 	avail := vmAvailable()
 	caps := vmCaps{Buses: []string{}}
 	net := vmNetwork{}

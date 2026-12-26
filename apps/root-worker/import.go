@@ -5,8 +5,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // Importing existing storage (after reinstalling, or with disks from another
@@ -140,7 +138,7 @@ var hostExamineScan = func() string {
 	return string(out)
 }
 
-func handleImportScan(nc *nats.Conn, msg *nats.Msg) {
+func handleImportScan(nc *busConn, msg *busMsg) {
 	arrays := unassembledArrays(parseExamineScan(hostExamineScan()), activeArrayUUIDs())
 	vgs := []foundVG{}
 	if _, err := exec.LookPath("lvs"); err == nil {

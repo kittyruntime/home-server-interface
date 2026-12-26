@@ -4,7 +4,7 @@ import crypto from 'node:crypto'
 import { TRPCError } from '@trpc/server'
 import { composeProjectName, parseComposeYaml, STACK_NAME_RE, type AppInput } from '@app/compose'
 import { scheduleProxySync } from './proxy-routes'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 
 export const STACKS_DIR = process.env.HSI_CONTAINERS_DIR ?? '/opt/containers'
 

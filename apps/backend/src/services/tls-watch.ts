@@ -1,4 +1,4 @@
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 import { log } from '../utils/log'
 import { dispatchEvent, type NotificationEvent } from './notifications'
 import { readTlsConfig } from './tls-config'

@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { requestSync } from '../../nats'
+import { requestSync } from '../../worker'
 import { log } from '../../utils/log'
 import { compareVersions } from '../../utils/version'
 import { readWorkerUpdateStatus } from '../../services/update-watch'
@@ -224,7 +224,7 @@ export const updateRouter = router({
     // 2. HSI services are up (so the update can actually restart into the new
     //    version). Checked one by one: an active hsi.target does not mean every
     //    component is running.
-    const units = ['hsi-server', 'hsi-worker', 'hsi-nats'] as const
+    const units = ['hsi-server', 'hsi-worker'] as const
     const states = await Promise.all(units.map(u => systemdActive(u)))
     const down = units.filter((_, i) => !states[i])
     if (down.length === 0) {

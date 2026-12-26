@@ -7,8 +7,6 @@ import (
 	"io"
 	"sync"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // Cancelling a file job (copy, move, zip, unzip) from the Activity panel. The
@@ -105,7 +103,7 @@ func asFsErr(err error) *fsError {
 }
 
 // serveCancel answers root.jobs.cancel {"jobId"}: {"running": bool}.
-func serveCancel(nc *nats.Conn, msg *nats.Msg) {
+func serveCancel(nc *busConn, msg *busMsg) {
 	var req struct {
 		JobID string `json:"jobId"`
 	}

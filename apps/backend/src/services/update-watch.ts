@@ -1,7 +1,7 @@
 import { readFile, rm, access, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { log } from '../utils/log'
-import { requestSync, natsSubscribe } from '../nats'
+import { requestSync, workerEvents } from '../worker'
 import { dispatchEvent, type NotificationEvent } from './notifications'
 
 // Detects HSI updates that did not land. update.apply records the attempt next
@@ -92,7 +92,7 @@ export async function checkUpdateAttempt(
 }
 
 // Shapes of the worker's root.update.status reply. The worker's state dir is
-// root-only, so the backend asks over NATS instead of reading last.json.
+// root-only, so the backend asks the worker instead of reading last.json.
 export interface SkippedComposeSetting { application: string; setting: string; reason: string; remediation: string }
 export interface UpdateResult { from: string; to: string; status: string; step: string; reason: string; at: string; skippedSettings?: SkippedComposeSetting[] }
 // snapshot and snapshotCreated are null when the version has no database snapshot.
@@ -200,7 +200,7 @@ export function startUpdateWatch(opts: { dir: () => string; currentVersion: () =
     subscribe: onResult => {
       void (async () => {
         try {
-          for await (const _msg of natsSubscribe(UPDATE_RESULT_SUBJECT)) onResult()
+          for await (const _msg of workerEvents(UPDATE_RESULT_SUBJECT)) onResult()
         } catch (err) {
           log.error({ err }, 'update-watch: the result subscription ended')
         }

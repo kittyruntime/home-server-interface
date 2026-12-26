@@ -60,10 +60,10 @@ expect_running() {
   local want="$1" health
   # A fresh install serves HTTPS on the backend port; older installs may use 443.
   health=$(vm_ssh 'for i in $(seq 1 90); do for p in 9001 443; do curl -sfk "https://127.0.0.1:$p/health" && exit 0; done; sleep 2; done; exit 1') \
-    || { vm_ssh 'systemctl --no-pager status hsi-server hsi-worker hsi-nats | grep -E "^. |Active:"; ss -ltnp | grep -E ":(9001|443) "; journalctl -b -u hsi-server -u hsi-worker -n 40 --no-pager; tail -n 60 /var/log/hsi/app.log /var/log/hsi/root-worker.log'; fail "health endpoint never answered (expected $want)"; }
-  python3 -c 'import json,sys; h=json.loads(sys.argv[1]); assert h["status"]=="ok" and h["db"] and h["nats"], h; assert h["version"]==sys.argv[2], (h["version"], sys.argv[2])' "$health" "$want" \
+    || { vm_ssh 'systemctl --no-pager status hsi-server hsi-worker | grep -E "^. |Active:"; ss -ltnp | grep -E ":(9001|443) "; journalctl -b -u hsi-server -u hsi-worker -n 40 --no-pager; tail -n 60 /var/log/hsi/app.log /var/log/hsi/root-worker.log'; fail "health endpoint never answered (expected $want)"; }
+  python3 -c 'import json,sys; h=json.loads(sys.argv[1]); assert h["status"]=="ok" and h["db"] and h.get("worker", h.get("nats")), h; assert h["version"]==sys.argv[2], (h["version"], sys.argv[2])' "$health" "$want" \
     || fail "unexpected health: $health"
-  vm_ssh 'systemctl is-active --quiet hsi-server hsi-worker hsi-nats' || fail "a service is not active"
+  vm_ssh 'systemctl is-active --quiet hsi-server hsi-worker' || fail "a service is not active"
   log "Running $want: $health"
 }
 
@@ -713,7 +713,7 @@ firewall_feature() {
   log "Firewall through HSI"
   vm_apt_install nftables || fail "could not install nftables"
   vm_ssh 'mkdir -p /etc/systemd/system/hsi-worker.service.d && printf "[Service]\nEnvironment=HSI_FIREWALL_CONFIRM_SECONDS=15\n" > /etc/systemd/system/hsi-worker.service.d/firewall-test.conf && systemctl daemon-reload && systemctl restart hsi-worker.service'
-  vm_until 30 "the worker did not come back" 'curl -sk https://127.0.0.1:9001/health | grep -q "\"nats\":true"'
+  vm_until 30 "the worker did not come back" 'curl -sk https://127.0.0.1:9001/health | grep -q "\"worker\":true"'
   vm_ssh 'ip netns add fwpeer && ip link add fwhost type veth peer name fwpeer netns fwpeer && ip addr add 10.77.0.1/24 dev fwhost && ip link set fwhost up && ip netns exec fwpeer ip addr add 10.77.0.2/24 dev fwpeer && ip netns exec fwpeer ip link set fwpeer up && ip netns exec fwpeer ip link set lo up' \
     || fail "could not set up the test client"
   vm_ssh 'mkdir -p /tmp/fwsrv && echo ok > /tmp/fwsrv/index.html && (setsid python3 -m http.server 8098 -d /tmp/fwsrv >/dev/null 2>&1 &) && sleep 1'
@@ -754,7 +754,7 @@ firewall_feature() {
   vm_ssh '! nft list table inet hsi >/dev/null 2>&1 && ! systemctl is-enabled hsi-firewall.service >/dev/null 2>&1' || fail "the firewall did not turn off"
   # [h]ttp: the pattern must not match this very shell's command line.
   vm_ssh 'pkill -f "[h]ttp.server 8098"; ip netns del fwpeer; ip link del fwhost 2>/dev/null; rm -f /etc/systemd/system/hsi-worker.service.d/firewall-test.conf; systemctl daemon-reload; systemctl restart hsi-worker.service'
-  vm_until 30 "the worker did not come back" 'curl -sk https://127.0.0.1:9001/health | grep -q "\"nats\":true"'
+  vm_until 30 "the worker did not come back" 'curl -sk https://127.0.0.1:9001/health | grep -q "\"worker\":true"'
   log "Firewall: refused, reverted when not kept, a rule kept and saved, turned off"
 }
 
@@ -1716,8 +1716,11 @@ case "$scenario" in
     expect_running "$version"; expect_ledger
     [[ $(vm_ssh 'getent passwd hsi | cut -d: -f6; stat -c "%U %a" /opt/hsi/home; if test -e /home/hsi; then echo home-exists; fi') == $'/opt/hsi/home\nhsi 700' ]] \
       || fail "the hsi account's home is not /opt/hsi/home (hsi's, 0700), or /home/hsi exists"
-    [[ $(vm_ssh "ss -ltnH 'sport = :4222' | awk '{print \$4}'") == "127.0.0.1:4222" ]] \
-      || fail "NATS is not bound to 127.0.0.1:4222 only"
+    [[ $(vm_ssh 'stat -c "%U %a %F" /run/hsi-worker.sock') == "hsi 600 socket" ]] \
+      || fail "the worker's socket is not hsi's alone"
+    vm_ssh 'useradd -m prober; ! runuser -u prober -- curl -s --unix-socket /run/hsi-worker.sock http://worker/jobs; rc=$?; userdel -r prober 2>/dev/null; exit $rc' \
+      || fail "another account can talk to the worker"
+    vm_ssh '! systemctl cat hsi-nats.service >/dev/null 2>&1 && ! command -v nats-server >/dev/null' || fail "NATS is installed"
     vm_ssh 'getent hosts hsi-telemetry.theo-labs.dev | grep -q "^0\.0\.0\.0 "' \
       || fail "the test VM can reach the telemetry service"
     add_data
@@ -1732,12 +1735,16 @@ case "$scenario" in
     add_data
     seed_preferences
     installation=$(telemetry_id) || fail "could not read the telemetry identifier"
+    # The releases before the worker's socket ran NATS: gone, and back with a rollback.
+    with_nats=$(vm_ssh 'systemctl is-active hsi-nats.service' || true)
     install_build
+    vm_ssh '! systemctl is-active --quiet hsi-nats.service && ! systemctl cat hsi-nats.service >/dev/null 2>&1' || fail "NATS still runs after the update"
     expect_running "$version"; expect_ledger; expect_data; expect_preferences; expect_telemetry_id "$installation"
     api user.updatePreferences '{"appearance":{"theme":"dracula","accent":"red","radius":0,"density":"roomy"}}' >/dev/null
     log "Rolling back to $published"
     vm_ssh "echo $published | hsi-worker update rollback" > "$VM_DIR/rollback.log" 2>&1 || { tail -30 "$VM_DIR/rollback.log"; fail "rollback failed"; }
     expect_running "$published"; expect_data; expect_preferences; expect_telemetry_id "$installation"
+    [[ $with_nats != active ]] || vm_ssh 'systemctl is-active --quiet hsi-nats.service' || fail "NATS did not come back with the rollback"
     install_build
     expect_running "$version"; expect_ledger; expect_data; expect_preferences; expect_telemetry_id "$installation"
     ;;
@@ -2144,7 +2151,7 @@ case "$scenario" in
       || fail "the key of tank/secret is not kept"
     vm_ssh 'zfs unmount tank/secret && zfs unload-key tank/secret && systemctl restart hsi-worker.service'
     vm_until 60 "the worker did not unlock tank/secret with its kept key" '[ "$(zfs get -H -o value mounted tank/secret)" = yes ]'
-    # The worker reconnects to NATS on its own time after the restart.
+    # The server connects to the worker again on its own time after the restart.
     for i in $(seq 1 30); do
       api_query storage.zfs.list 2>/dev/null | python3 -c 'import json,sys; d=[x for x in json.load(sys.stdin)["datasets"] if x["name"]=="tank/secret"]; assert d and d[0]["encrypted"] and d[0]["keyKept"] and d[0]["keyStatus"]=="available", d' 2>/dev/null && break
       [[ $i == 30 ]] && fail "the dataset list does not show tank/secret as encrypted with a kept key"

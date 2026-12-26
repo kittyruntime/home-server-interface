@@ -29,7 +29,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nats-io/nats.go"
 	"golang.org/x/sys/unix"
 )
 
@@ -665,7 +664,7 @@ func restoreAsOwner(placeRoot, id, target string) (string, *fsError) {
 	return dst, fe
 }
 
-// ── NATS handler ─────────────────────────────────────────────────────────────
+// ── Request handler ─────────────────────────────────────────────────────────────
 
 type trashReq struct {
 	LinuxUsername string   `json:"linuxUsername"`
@@ -682,7 +681,7 @@ type trashReq struct {
 // time: emptying a large trash must not hold up a move into another one.
 var trashSlots = make(chan struct{}, 4)
 
-func handleTrash(nc *nats.Conn, msg *nats.Msg) {
+func handleTrash(nc *busConn, msg *busMsg) {
 	trashSlots <- struct{}{}
 	go func() {
 		defer func() { <-trashSlots }()
@@ -690,7 +689,7 @@ func handleTrash(nc *nats.Conn, msg *nats.Msg) {
 	}()
 }
 
-func runTrash(nc *nats.Conn, msg *nats.Msg) {
+func runTrash(nc *busConn, msg *busMsg) {
 	var req trashReq
 	if err := json.Unmarshal(msg.Data, &req); err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})

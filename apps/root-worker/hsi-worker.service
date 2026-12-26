@@ -2,18 +2,15 @@
 [Unit]
 Description=hsi worker (root)
 Documentation=https://github.com/kittyruntime/home-server-interface
-After=network.target hsi-nats.service
-Requires=hsi-nats.service
+After=network.target
 PartOf=hsi.target
 
 [Service]
 ExecStart=/usr/local/bin/hsi-worker
 User=root
-# Credentials are read from this file at runtime.
-# Create /etc/hsi/worker.env with:
-#   NATS_URL=nats://127.0.0.1:4222
-#   NATS_USER=worker
-#   NATS_PASS=<password matching nats.conf>
+# Settings are read from this file at runtime. /etc/hsi/worker.env holds at least:
+#   HSI_WORKER_SOCKET=/run/hsi-worker.sock
+#   HSI_SOCKET_USER=hsi    # the backend's user, the only one let in besides root
 EnvironmentFile=/etc/hsi/worker.env
 # NoNewPrivileges must be off: the worker uses setresuid to impersonate users.
 NoNewPrivileges=no

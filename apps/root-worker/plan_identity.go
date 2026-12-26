@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── Plan builder: server identity (#12) ──────────────────────────────────────
@@ -127,6 +125,6 @@ func systemIdentity() identityStatus {
 	return identityStatus{Hostname: hostHostname(), Timezone: hostTimezone(), Timezones: hostTimezones()}
 }
 
-func handleSystemIdentity(nc *nats.Conn, msg *nats.Msg) {
+func handleSystemIdentity(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, systemIdentity())
 }

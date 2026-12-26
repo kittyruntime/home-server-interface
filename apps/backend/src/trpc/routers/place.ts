@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { TRPCError } from '@trpc/server'
 import { router, protectedProcedure, adminProcedure } from '../index'
-import { requestSync } from '../../nats'
+import { requestSync } from '../../worker'
 import { setUpNewPlace, syncSharesBestEffort } from '../../services/sharing.service'
 import { trashRequest } from '../../services/trash'
 

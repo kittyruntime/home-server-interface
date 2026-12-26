@@ -17,8 +17,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── Configuration backup v2 (#1) ─────────────────────────────────────────────
@@ -343,7 +341,7 @@ func chownTree(dir string, uid int) {
 	})
 }
 
-func handleConfigExport(nc *nats.Conn, msg *nats.Msg) {
+func handleConfigExport(nc *busConn, msg *busMsg) {
 	var req struct {
 		Dir        string   `json:"dir"`
 		Usernames  []string `json:"usernames"`
@@ -365,7 +363,7 @@ func handleConfigExport(nc *nats.Conn, msg *nats.Msg) {
 // handleConfigStaging creates the staging root for the backend user and
 // replies its path, so the backend can stage files before an export or a
 // restore.
-func handleConfigStaging(nc *nats.Conn, msg *nats.Msg) {
+func handleConfigStaging(nc *busConn, msg *busMsg) {
 	var req struct {
 		OwnerUID int `json:"ownerUid"`
 	}

@@ -4,7 +4,7 @@ import { mkdir, writeFile, unlink } from 'node:fs/promises'
 
 // Plain local app-data storage: these are small UI-setting images, not
 // NAS-browsable user files, so they deliberately skip the
-// NATS/root-worker pipeline used for everything under fs.ts.
+// root-worker pipeline used for everything under fs.ts.
 //
 // Production runs the backend as a single esbuild bundle (server.js) sitting
 // directly at INSTALL_DIR's root (see scripts/install.sh), so import.meta.url

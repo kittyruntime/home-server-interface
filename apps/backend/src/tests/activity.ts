@@ -35,7 +35,7 @@ async function testJobMeta() {
 await testJobMeta()
 
 async function testJobEventUpdate() {
-  const { jobEventUpdate } = await import('../nats')
+  const { jobEventUpdate } = await import('../worker')
   const d = new Date('2026-11-09T12:00:00Z')
   assert.deepEqual(jobEventUpdate({ jobId: 'j', status: 'running' }, d), { status: 'running', startedAt: d })
   assert.deepEqual(jobEventUpdate({ jobId: 'j', status: 'failed', error: 'x' }, d), { status: 'failed', result: null, error: 'x', finishedAt: d })
@@ -46,10 +46,9 @@ await testJobEventUpdate()
 async function testStaleJobIds() {
   const { staleJobIds } = await import('../services/job-reconcile')
   const now = new Date('2026-11-09T12:00:00Z'); const old = new Date('2026-11-09T11:00:00Z'); const fresh = new Date('2026-11-09T11:59:50Z')
-  // staleJobIds keeps jobs while the worker still holds messages
-  assert.deepEqual(staleJobIds([{ id: 'a', createdAt: old }], { numPending: 0, numAckPending: 1 }, now), [])
-  assert.deepEqual(staleJobIds([{ id: 'a', createdAt: old }], { numPending: 2, numAckPending: 0 }, now), [])
-  assert.deepEqual(staleJobIds([{ id: 'a', createdAt: old }, { id: 'b', createdAt: fresh }], { numPending: 0, numAckPending: 0 }, now), ['a'])
+  // a job the worker still holds is kept, whatever its age
+  assert.deepEqual(staleJobIds([{ id: 'a', createdAt: old }], new Set(['a']), now), [])
+  assert.deepEqual(staleJobIds([{ id: 'a', createdAt: old }, { id: 'b', createdAt: fresh }], new Set(['other']), now), ['a'])
 }
 await testStaleJobIds()
 
@@ -192,8 +191,8 @@ async function testReconcileAnnouncesLostJobs() {
   const failed: string[] = []
   const ended: string[] = []
   const count = await reconcileJobs({
-    unfinished: async () => [{ id: 'a', createdAt: old }, { id: 'b', createdAt: new Date() }],
-    consumer: async () => ({ numPending: 0, numAckPending: 0 }),
+    unfinished: async () => [{ id: 'a', createdAt: old }, { id: 'b', createdAt: new Date() }, { id: 'c', createdAt: old }],
+    held: async () => new Set(['c']),
     fail: async (ids, error) => { assert.equal(error, LOST_JOB_ERROR); failed.push(...ids); return ids },
     ended: id => { ended.push(id) },
   })

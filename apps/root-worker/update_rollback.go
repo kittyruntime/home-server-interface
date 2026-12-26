@@ -53,6 +53,13 @@ func rollback(snapshotDir, step, reason string) error {
 	if len(errs) > 0 {
 		return failed(m.From, m.To, fmt.Errorf("%s; the services are left stopped", strings.Join(errs, "; ")))
 	}
+	// A release that uses NATS never reads these jobs: left there, they would run
+	// at a later update, long after the user forgot them.
+	if installedUsesBroker() {
+		if err := os.RemoveAll(jobsDir()); err != nil {
+			logger.Warn("update: could not clear the jobs waiting", "error", err.Error())
+		}
+	}
 	if out, err := systemctl("daemon-reload"); err != nil {
 		errs = append(errs, "daemon-reload: "+cmdErrMessage(out, err))
 	}

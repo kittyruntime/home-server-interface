@@ -11,8 +11,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-
-	"github.com/nats-io/nats.go"
 )
 
 // ── Disk standby (spin-down) ─────────────────────────────────────────────────
@@ -234,7 +232,7 @@ func planDiskSpindown(raw json.RawMessage) (*opPlan, *fsError) {
 
 // handleDiskPower: each whole disk, its standby delay and whether it spins now
 // (hdparm -C, which never wakes a disk).
-func handleDiskPower(nc *nats.Conn, msg *nats.Msg) {
+func handleDiskPower(nc *busConn, msg *busMsg) {
 	disks, err := spindownDisks()
 	if err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})

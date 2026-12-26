@@ -8,8 +8,6 @@ import (
 	"os/user"
 	"strconv"
 	"strings"
-
-	"github.com/nats-io/nats.go"
 )
 
 // ── Quotas per account on an ext4 or XFS volume ──────────────────────────────
@@ -222,7 +220,7 @@ func volumeQuotas(mp string) ([]userQuota, error) {
 
 // handleVolumeQuotas: whether quotas are on for a volume, and each account's
 // usage and limit when they are.
-func handleVolumeQuotas(nc *nats.Conn, msg *nats.Msg) {
+func handleVolumeQuotas(nc *busConn, msg *busMsg) {
 	var req struct {
 		MountPoint string `json:"mountpoint"`
 	}

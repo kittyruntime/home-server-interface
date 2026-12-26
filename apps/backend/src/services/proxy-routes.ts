@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { parseComposeYaml } from '@app/compose'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 import { scanStacks } from './containerStacks'
 import { log } from '../utils/log'
 

@@ -12,8 +12,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // Processes for the Monitor app. The worker reads them because only root can
@@ -187,9 +185,9 @@ func isKernel(s procStat) bool {
 	return s.pid <= 2 || s.ppid == 2 || s.flags&pfKthread != 0
 }
 
-// isHSI: this worker, the backend under the install directory, its message bus.
+// isHSI: this worker, the backend under the install directory.
 func (pr procReader) isHSI(s procStat, cmd []string) bool {
-	if s.pid == pr.self || s.name == "nats-server" {
+	if s.pid == pr.self {
 		return true
 	}
 	prefix := strings.TrimRight(pr.install, "/") + "/"
@@ -198,7 +196,7 @@ func (pr procReader) isHSI(s procStat, cmd []string) bool {
 			return true
 		}
 	}
-	return len(cmd) > 0 && filepath.Base(cmd[0]) == "nats-server"
+	return false
 }
 
 // protected: init, kernel threads, and what runs HSI.
@@ -308,11 +306,11 @@ func (pr procReader) kill(pid int, start string, force bool) *fsError {
 	return nil
 }
 
-func handleProcessList(nc *nats.Conn, msg *nats.Msg) {
+func handleProcessList(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, newProcReader().list())
 }
 
-func handleProcessKill(nc *nats.Conn, msg *nats.Msg) {
+func handleProcessKill(nc *busConn, msg *busMsg) {
 	var req struct {
 		Pid   int    `json:"pid"`
 		Start string `json:"start"`

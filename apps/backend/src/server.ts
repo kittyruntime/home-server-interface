@@ -1,4 +1,4 @@
-import { buildApp, connectNats, startEventSubscriber } from './app'
+import { buildApp, connectWorker, startEventSubscriber } from './app'
 import { scheduleProxySync } from './services/proxy-routes'
 import { startJobReconcile } from './services/job-reconcile'
 import { startMetricsSampler } from './services/metrics-sampler'
@@ -24,7 +24,7 @@ import { startVmEvents } from './services/vm-events'
 import { updateStateDir, readCurrentVersion } from './trpc/routers/update'
 import { log } from './utils/log'
 import type { Server as HttpsServer } from 'node:https'
-import { requestSync } from './nats'
+import { requestSync } from './worker'
 import { prisma } from '@app/database'
 import { readTlsConfig, servesHttps, trustProxyFn, tlsDir } from './services/tls-config'
 import { certificateLostEvent, resolveCertificate, startHttps, watchCertificate, type Certificate, type CertificateLoss } from './services/tls-server'
@@ -64,7 +64,7 @@ const start = async () => {
 
   try {
     let tlsCfg = readTlsConfig(tlsDir(), backendPort())
-    await connectNats()
+    await connectWorker()
     scheduleProxySync()
     let ctx: Certificate | null = null
     let lost: CertificateLoss = null
@@ -100,7 +100,7 @@ const start = async () => {
     startJobReconcile()
     startSmbJournal(prisma, () => syncSharesBestEffort(prisma), log)
     void startEventSubscriber(app.log).catch(err => {
-      app.log.error(err, 'nats: event subscriber fatal error')
+      app.log.error(err, 'worker: event subscriber fatal error')
       process.exit(1)
     })
 

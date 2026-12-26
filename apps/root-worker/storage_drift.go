@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── Drift from storage descriptions (#37) ────────────────────────────────────
@@ -295,7 +293,7 @@ func descriptionStatuses() []descriptionStatus {
 	return out
 }
 
-func handleStorageDescriptions(nc *nats.Conn, msg *nats.Msg) {
+func handleStorageDescriptions(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, map[string]any{"descriptions": descriptionStatuses()})
 }
 

@@ -13,8 +13,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // Connections and refusals read from smbd's log (smbLogPath), which the
@@ -257,7 +255,7 @@ func readSmbLogLine(br *bufio.Reader) ([]byte, int64, error) {
 	}
 }
 
-func handleSharingEvents(nc *nats.Conn, msg *nats.Msg) {
+func handleSharingEvents(nc *busConn, msg *busMsg) {
 	var req struct {
 		Cursor smbCursor `json:"cursor"`
 	}

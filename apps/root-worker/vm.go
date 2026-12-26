@@ -11,8 +11,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── Virtual machines ─────────────────────────────────────────────────────────
@@ -305,7 +303,7 @@ func hostMemoryMiB() int {
 	return 0
 }
 
-func handleVMList(nc *nats.Conn, msg *nats.Msg) {
+func handleVMList(nc *busConn, msg *busMsg) {
 	avail := vmAvailable()
 	vms := []vmInfo{}
 	if avail.Available {
@@ -345,7 +343,7 @@ func vncPort(name string) (int, *fsError) {
 	return 5900 + disp, nil
 }
 
-func handleVMVNC(nc *nats.Conn, msg *nats.Msg) {
+func handleVMVNC(nc *busConn, msg *busMsg) {
 	var req struct {
 		Name string `json:"name"`
 	}
@@ -506,7 +504,7 @@ func filepathExt(name string) string {
 	return ""
 }
 
-func handleVMISOs(nc *nats.Conn, msg *nats.Msg) {
+func handleVMISOs(nc *busConn, msg *busMsg) {
 	free := uint64(0)
 	for _, dir := range []string{vmSystemImages, "/var/lib", "/"} {
 		var st syscall.Statfs_t

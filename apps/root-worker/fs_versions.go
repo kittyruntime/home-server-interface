@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nats-io/nats.go"
 	"golang.org/x/sys/unix"
 )
 
@@ -394,7 +393,7 @@ func restoreVersion(user, p, snapshot, allowedRoot string) (string, *fsError) {
 	return restored, nil
 }
 
-// ── NATS ──────────────────────────────────────────────────────────────────────
+// ── Requests ──────────────────────────────────────────────────────────────────────
 
 // versionSlots bounds the lookups running at once (an LVM one mounts every
 // snapshot of the volume).
@@ -407,8 +406,8 @@ type versionReq struct {
 	AllowedRoot   string `json:"allowedRoot"`
 }
 
-func versionHandler(run func(req versionReq) (any, *fsError)) func(nc *nats.Conn, msg *nats.Msg) {
-	return func(nc *nats.Conn, msg *nats.Msg) {
+func versionHandler(run func(req versionReq) (any, *fsError)) func(nc *busConn, msg *busMsg) {
+	return func(nc *busConn, msg *busMsg) {
 		var req versionReq
 		if err := json.Unmarshal(msg.Data, &req); err != nil {
 			replyErr(nc, msg.Reply, badRequest(err))
@@ -435,7 +434,7 @@ func versionHandler(run func(req versionReq) (any, *fsError)) func(nc *nats.Conn
 // handleFsVersionsAvailable: whether the volume of a folder has any snapshot
 // to show previous versions from; the menu only offers them then. Lists the
 // snapshots, mounts none.
-func handleFsVersionsAvailable(nc *nats.Conn, msg *nats.Msg) {
+func handleFsVersionsAvailable(nc *busConn, msg *busMsg) {
 	var req versionReq
 	if err := json.Unmarshal(msg.Data, &req); err != nil {
 		replyErr(nc, msg.Reply, badRequest(err))

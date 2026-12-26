@@ -28,12 +28,11 @@ The script:
 
 1. Creates a system user
 2. Installs Node.js 22 via nvm (in the app user's home)
-3. Downloads and installs the [NATS](https://nats.io) message broker
-4. Installs the privileged worker (`hsi-worker`)
-5. Applies the database schema
-6. Creates a one-time setup link (on a new installation)
-7. Registers three systemd services (`hsi-nats`, `hsi-worker`, `hsi-server`) grouped under `hsi.target`, and starts them
-8. Creates the local certificate authority and the server certificate (new installations), so HSI is served over HTTPS
+3. Installs the privileged worker (`hsi-worker`)
+4. Applies the database schema
+5. Creates a one-time setup link (on a new installation)
+6. Registers two systemd services (`hsi-worker`, `hsi-server`) grouped under `hsi.target`, and starts them
+7. Creates the local certificate authority and the server certificate (new installations), so HSI is served over HTTPS
 
 Other options (install directory, port, skipping the seed account) are listed in
 [Install / update options](/home-server-interface/reference/configuration/#install--update-options).
@@ -183,25 +182,23 @@ previous layout, with no signing, no versions directory and no health gate.
 
 ## Services
 
-HSI runs as three systemd services grouped under `hsi.target`:
+HSI runs as two systemd services grouped under `hsi.target`:
 
 | Unit | Role |
 |---|---|
 | `hsi.target` | The whole stack: start, stop or restart everything at once. Enabled at boot. |
 | `hsi-server` | Backend API + static file server (unprivileged user) |
 | `hsi-worker` | Privileged filesystem and disk worker (runs as root) |
-| `hsi-nats` | NATS JetStream message broker |
 
 ```bash
 sudo systemctl restart hsi.target      # whole stack
 sudo systemctl restart hsi-worker      # one component
-systemctl status hsi-server hsi-worker hsi-nats
+systemctl status hsi-server hsi-worker
 tail -f /var/log/hsi/app.log /var/log/hsi/root-worker.log
-journalctl -u hsi-nats -f
 ```
 
 An active `hsi.target` does not mean every component is healthy: check the
-three services individually.
+two services individually.
 
 ## Project status
 

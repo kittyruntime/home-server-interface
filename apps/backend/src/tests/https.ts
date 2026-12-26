@@ -75,7 +75,7 @@ async function testManagedHttps() {
   assert.equal(plain.status, 308)
   assert.equal(plain.headers.get('location'), `https://127.0.0.1:${port}/health`)
   // Over TLS, the public authority download (/health would answer 503 here:
-  // no NATS in tests).
+  // no worker in tests).
   const https = await import('node:https')
   const get = (path: string) => new Promise<{ status: number; type: string; disposition: string; body: string }>((resolve, reject) => {
     https.get({ host: '127.0.0.1', port, path, ca: TEST_CERT }, r => {

@@ -63,8 +63,7 @@ for capabilities and configuration details.
   ZFS is used when the server already has it.
 
 The installer checks and installs required host packages, creates the system
-user, and configures the backend, privileged worker, and NATS broker as systemd
-services.
+user, and configures the backend and the privileged worker as systemd services.
 
 Run on the server:
 
@@ -118,7 +117,7 @@ for details and recovery commands.
 Check the services on the host:
 
 ```bash
-systemctl status hsi-server hsi-worker hsi-nats
+systemctl status hsi-server hsi-worker
 ```
 
 Review [release notes](https://github.com/kittyruntime/home-server-interface/releases)
@@ -136,7 +135,8 @@ it directly to the internet. Storage operations affect real disks; maintain
 backups of important data.
 
 The web backend runs as an unprivileged user. A separate Go worker handles
-privileged host operations through NATS. Read the
+privileged host operations, reached through a Unix socket that only the backend's
+user can open. Read the
 [architecture documentation](https://kittyruntime.github.io/home-server-interface/development/architecture/)
 for the process model and privilege boundaries.
 
@@ -172,9 +172,9 @@ cd home-server-interface
 pnpm install
 ```
 
-Development requires Node.js `>=22.12.0`, pnpm `>=10.18.0`, Go
-`>=1.26.12`, and a local NATS service. Follow the development guide for the database,
-environment, and four application processes. Use a disposable VM: the privileged
+Development requires Node.js `>=22.12.0`, pnpm `>=10.18.0` and Go
+`>=1.26.12`. Follow the development guide for the database, environment, and three
+application processes. Use a disposable VM: the privileged
 worker performs real operations on its host.
 
 Run the repository checks after setting up the development environment:

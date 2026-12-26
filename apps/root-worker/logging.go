@@ -7,8 +7,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // Structured JSON logs on stderr (appended to root-worker.log by systemd), in
@@ -54,7 +52,7 @@ var inflight sync.Map
 // serveSync runs a synchronous request handler with logging and panic
 // recovery: a panicking handler replies with an error instead of crashing the
 // worker.
-func serveSync(nc *nats.Conn, subject string, h func(*nats.Conn, *nats.Msg), msg *nats.Msg) {
+func serveSync(nc *busConn, subject string, h func(*busConn, *busMsg), msg *busMsg) {
 	start := time.Now()
 	if msg.Reply != "" {
 		inflight.Store(msg.Reply, subject)

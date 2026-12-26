@@ -7,8 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- HSI no longer needs NATS: the server and its worker talk through a Unix socket that
+  only HSI's own user can open. One service and one download less, nothing left on
+  port 4222, and the worker starts, and repairs an interrupted update, on its own.
+  Updating removes the `hsi-nats` service; going back to an earlier version brings it
+  back. File and app tasks that have not ended when this update starts are reported as
+  failed: start them again.
+- `/health` reports `worker` instead of `nats`, and answers 503 when the worker is down.
+  `NATS_SERVER_VERSION` is no longer an install option.
+
 ### Fixed
 
+- A task that ended while the server was restarting is no longer reported as lost.
 - Firewall: apps can reach the ports of the server they run on again. With HSI's
   firewall on, an app that used another one by the server's address, such as
   Pi-hole for its DNS, was refused. A firewall already on is updated by itself;

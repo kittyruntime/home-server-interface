@@ -3,7 +3,7 @@ import { parse } from 'smol-toml'
 import { log } from '../utils/log'
 
 // Server settings an administrator edits by hand, in HSI's configuration
-// folder next to nats.conf and worker.env (kept across updates). A missing
+// folder next to worker.env (kept across updates). A missing
 // file or key means the default; an invalid value is ignored, with a warning.
 export const HSI_CONFIG_FILE = process.env.HSI_CONFIG_FILE ?? '/etc/hsi/hsi.toml'
 

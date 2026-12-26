@@ -8,8 +8,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── What VMs use ─────────────────────────────────────────────────────────────
@@ -229,7 +227,7 @@ func vmUses() ([]vmUse, *fsError) {
 	return uses, nil
 }
 
-func handleVMStats(nc *nats.Conn, msg *nats.Msg) {
+func handleVMStats(nc *busConn, msg *busMsg) {
 	if !vmAvailable().Available {
 		replyOk(nc, msg.Reply, map[string]any{"vms": []vmUse{}})
 		return

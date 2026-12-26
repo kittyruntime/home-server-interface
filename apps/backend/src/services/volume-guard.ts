@@ -1,7 +1,7 @@
 import { TRPCError } from '@trpc/server'
 import { prisma } from '@app/database'
 import { composeBindSources } from '@app/compose'
-import { requestSync, publishJob } from '../nats'
+import { requestSync, publishJob } from '../worker'
 import { log } from '../utils/log'
 import { listStacks } from './containerStacks'
 import { reconcileSource } from './alert-sampler'

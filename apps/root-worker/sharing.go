@@ -16,7 +16,6 @@ import (
 	"strings"
 	"syscall"
 
-	nats "github.com/nats-io/nats.go"
 	"golang.org/x/sys/unix"
 )
 
@@ -260,7 +259,7 @@ func prepareShareDir(path string) error {
 	return os.Chmod(path, 0o775|os.ModeSetgid)
 }
 
-func handleSharingCheckPrereqs(nc *nats.Conn, msg *nats.Msg) {
+func handleSharingCheckPrereqs(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, map[string]any{"smbdInstalled": smbdInstalled()})
 }
 
@@ -389,7 +388,7 @@ func placesHaveWriters(places []placeAccessDef) bool {
 	return false
 }
 
-func handleSharingPlaceAccess(nc *nats.Conn, msg *nats.Msg) {
+func handleSharingPlaceAccess(nc *busConn, msg *busMsg) {
 	var req struct {
 		Places []placeAccessDef `json:"places"`
 	}
@@ -437,7 +436,7 @@ func handleSharingPlaceAccess(nc *nats.Conn, msg *nats.Msg) {
 // setgid and group-writable, like the Places that have writers. The folder is
 // opened once without following any symlink, on any part of the path, and
 // changed through that handle: what is changed is what was checked.
-func handleSharingPreparePlace(nc *nats.Conn, msg *nats.Msg) {
+func handleSharingPreparePlace(nc *busConn, msg *busMsg) {
 	var req struct {
 		Path string `json:"path"`
 	}
@@ -531,7 +530,7 @@ func sambaAccountNames() []string {
 // handleSharingDiag returns read-only facts for the sharing diagnostics UI: the
 // accounts that have a Samba password (pdbedit -L) and the on-disk state of each
 // share/place directory (group, mode, setgid, group-writable).
-func handleSharingDiag(nc *nats.Conn, msg *nats.Msg) {
+func handleSharingDiag(nc *busConn, msg *busMsg) {
 	var req struct {
 		Paths []string `json:"paths"`
 	}
@@ -570,7 +569,7 @@ func handleSharingDiag(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]any{"sambaUsers": sambaUsers, "dirs": dirs})
 }
 
-func handleSharingSync(nc *nats.Conn, msg *nats.Msg) {
+func handleSharingSync(nc *busConn, msg *busMsg) {
 	smbMu.Lock()
 	defer smbMu.Unlock()
 	p, fe := planSmbSync(msg.Data)
@@ -590,7 +589,7 @@ func handleSharingSync(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]any{"ok": true})
 }
 
-func handleSharingSetPassword(nc *nats.Conn, msg *nats.Msg) {
+func handleSharingSetPassword(nc *busConn, msg *busMsg) {
 	var req struct {
 		LinuxUsername string `json:"linuxUsername"`
 		Password      string `json:"password"`
@@ -636,7 +635,7 @@ func handleSharingSetPassword(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]any{"linuxOk": linuxOk, "smbOk": smbOk, "smbSkipped": req.SkipSamba})
 }
 
-func handleSharingStatus(nc *nats.Conn, msg *nats.Msg) {
+func handleSharingStatus(nc *busConn, msg *busMsg) {
 	if _, err := exec.LookPath("smbstatus"); err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "SMBD_MISSING", Message: "samba is not installed"})
 		return

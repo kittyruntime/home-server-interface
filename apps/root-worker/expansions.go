@@ -9,8 +9,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // Finishing expansions (#7): once an array's reshape or resync is over, the
@@ -155,11 +153,11 @@ func ackExpansion(uuid string) error {
 	})
 }
 
-func handleExpansions(nc *nats.Conn, msg *nats.Msg) {
+func handleExpansions(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, map[string]any{"expansions": loadExpansions()})
 }
 
-func handleExpansionRetry(nc *nats.Conn, msg *nats.Msg) {
+func handleExpansionRetry(nc *busConn, msg *busMsg) {
 	var req struct {
 		UUID string `json:"uuid"`
 	}
@@ -172,7 +170,7 @@ func handleExpansionRetry(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]any{"ok": true})
 }
 
-func handleExpansionAck(nc *nats.Conn, msg *nats.Msg) {
+func handleExpansionAck(nc *busConn, msg *busMsg) {
 	var req struct {
 		UUID string `json:"uuid"`
 	}

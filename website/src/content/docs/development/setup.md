@@ -7,7 +7,6 @@ description: Local setup, dev servers, build and verify, monorepo layout and the
 
 - **Node.js 22.12+** and **pnpm**
 - **Go ≥ 1.26.12** (for the root-worker)
-- **Docker**, to run the local NATS server (or a `nats-server` binary with JetStream)
 - `curl`, `openssl`
 
 ## Install dependencies
@@ -29,8 +28,7 @@ Other database scripts (from `packages/database`): `db:push`, `db:migrate`,
 
 ## Run the dev servers
 
-A local stack has four processes: NATS, the root worker, the backend and the
-dashboard.
+A local stack has three processes: the root worker, the backend and the dashboard.
 
 ### 1. Database
 
@@ -44,9 +42,6 @@ pnpm --filter @app/database db:seed   # no account: the setup assistant creates 
 ```bash
 cat > apps/backend/.env << 'END'
 JWT_SECRET=dev-secret
-NATS_URL=nats://127.0.0.1:4222
-NATS_USER=backend
-NATS_PASS=backend-dev
 END
 # Encrypts notification connector secrets (webhook URLs, SMTP passwords)
 echo "HSI_SECRETS_KEY=$(openssl rand -hex 32)" >> apps/backend/.env
@@ -55,34 +50,28 @@ echo "HSI_SECRETS_KEY=$(openssl rand -hex 32)" >> apps/backend/.env
 `apps/backend/.env` is git-ignored. See [Configuration](/home-server-interface/reference/configuration/) for
 every environment variable.
 
-### 3. NATS (terminal 1)
-
-```bash
-docker compose up
-```
-
-`docker-compose.yaml` starts NATS with JetStream using the repository's
-`nats.conf`, which defines the development accounts `backend` / `backend-dev`
-and `worker` / `worker-dev`. It listens on `127.0.0.1:4222` only.
-
-### 4. Root worker (terminal 2, needs root)
+### 3. Root worker (terminal 1, needs root)
 
 ```bash
 cd apps/root-worker
 go build -o root-worker .
-sudo NATS_URL=nats://127.0.0.1:4222 NATS_USER=worker NATS_PASS=worker-dev ./root-worker
+sudo ./root-worker
 ```
+
+It listens on `/run/hsi-worker.sock`, open to the user who ran `sudo`. Set
+`HSI_WORKER_SOCKET` for both the worker and the backend to use another path, for
+example next to an installed HSI.
 
 The worker performs privileged operations (disks, users, Samba) on the machine
 it runs on. Prefer a disposable VM over your workstation.
 
-### 5. Backend (terminal 3)
+### 4. Backend (terminal 2)
 
 ```bash
 pnpm --filter @app/backend dev      # vite-node, serves the API on :9001
 ```
 
-### 6. Dashboard (terminal 4)
+### 5. Dashboard (terminal 3)
 
 ```bash
 pnpm --filter @app/dashboard dev    # Vite dev server with hot reload on :5173
@@ -135,7 +124,7 @@ cd apps/backend && DASHBOARD_PATH=../dashboard/dist pnpm dev
 apps/
   backend/       Fastify + tRPC API, serves the dashboard      (@app/backend)
   dashboard/     Vue 3 + Tailwind v4 SPA                        (@app/dashboard)
-  root-worker/   Go privileged worker (NATS request/reply)
+  root-worker/   Go privileged worker (HTTP on a Unix socket)
 packages/
   database/      Prisma schema + generated client              (@app/database)
   shared-types/  Types shared backend ↔ dashboard              (@app/shared-types)

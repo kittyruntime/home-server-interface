@@ -21,8 +21,6 @@
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "11.3.8",
     "@modelcontextprotocol/sdk": "1.32.3",
-    "@nats-io/jetstream": "^3.5.0",
-    "@nats-io/transport-node": "^3.5.0",
     "@prisma/client": "7.10.1",
     "@trpc/server": "^11.37.1",
     "bcryptjs": "^3.0.3",

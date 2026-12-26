@@ -13,8 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-
-	"github.com/nats-io/nats.go"
 )
 
 // ── SFTP through the host's OpenSSH ──────────────────────────────────────────
@@ -593,7 +591,7 @@ func sftpSessions(ps string) []string {
 	return out
 }
 
-func handleSharingSftp(nc *nats.Conn, msg *nats.Msg) {
+func handleSharingSftp(nc *busConn, msg *busMsg) {
 	var req struct {
 		Users []string `json:"users"`
 	}

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import os from 'node:os'
 import { promisify } from 'node:util'
 import { prisma } from '@app/database'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 import { publicCatalogApps } from './catalog-source'
 import { scanStacks } from './containerStacks'
 

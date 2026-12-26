@@ -9,11 +9,9 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/nats-io/nats.go"
 )
 
-// ── NATS reads and actions for versioned backups (#15) ──────────────────────
+// ── Reads and actions for versioned backups (#15) ──────────────────────
 
 type planStatus struct {
 	backupPlanCfg
@@ -469,7 +467,7 @@ func writeAllTimers(cfg backupConfig, reload bool) error {
 
 // ── Handlers ────────────────────────────────────────────────────────────────
 
-func decodeBackupRequest(nc *nats.Conn, msg *nats.Msg, req any) bool {
+func decodeBackupRequest(nc *busConn, msg *busMsg, req any) bool {
 	if err := json.Unmarshal(msg.Data, req); err != nil {
 		replyErr(nc, msg.Reply, invalidInput("Invalid request"))
 		return false
@@ -477,7 +475,7 @@ func decodeBackupRequest(nc *nats.Conn, msg *nats.Msg, req any) bool {
 	return true
 }
 
-func replyResult(nc *nats.Conn, msg *nats.Msg, result any, fe *fsError) {
+func replyResult(nc *busConn, msg *busMsg, result any, fe *fsError) {
 	if fe != nil {
 		replyErr(nc, msg.Reply, fe)
 		return
@@ -485,9 +483,9 @@ func replyResult(nc *nats.Conn, msg *nats.Msg, result any, fe *fsError) {
 	replyOk(nc, msg.Reply, result)
 }
 
-func handleBackupStatus(nc *nats.Conn, msg *nats.Msg) { replyOk(nc, msg.Reply, backupStatus()) }
+func handleBackupStatus(nc *busConn, msg *busMsg) { replyOk(nc, msg.Reply, backupStatus()) }
 
-func handleBackupRuns(nc *nats.Conn, msg *nats.Msg) {
+func handleBackupRuns(nc *busConn, msg *busMsg) {
 	var req struct {
 		Kind  string `json:"kind"`
 		ID    string `json:"id"`
@@ -511,7 +509,7 @@ func handleBackupRuns(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, runs)
 }
 
-func handleBackupRunNow(nc *nats.Conn, msg *nats.Msg) {
+func handleBackupRunNow(nc *busConn, msg *busMsg) {
 	var req struct {
 		ID string `json:"id"`
 	}
@@ -521,7 +519,7 @@ func handleBackupRunNow(nc *nats.Conn, msg *nats.Msg) {
 	replyResult(nc, msg, map[string]any{"ok": true}, backupRunNow(req.ID))
 }
 
-func handleBackupCheckNow(nc *nats.Conn, msg *nats.Msg) {
+func handleBackupCheckNow(nc *busConn, msg *busMsg) {
 	var req struct {
 		ID   string `json:"id"`
 		Full bool   `json:"full"`
@@ -532,7 +530,7 @@ func handleBackupCheckNow(nc *nats.Conn, msg *nats.Msg) {
 	replyResult(nc, msg, map[string]any{"ok": true}, backupCheckNow(req.ID, req.Full))
 }
 
-func handleBackupSnapshots(nc *nats.Conn, msg *nats.Msg) {
+func handleBackupSnapshots(nc *busConn, msg *busMsg) {
 	var req struct {
 		Repository string `json:"repository"`
 	}
@@ -543,7 +541,7 @@ func handleBackupSnapshots(nc *nats.Conn, msg *nats.Msg) {
 	replyResult(nc, msg, list, fe)
 }
 
-func handleBackupLs(nc *nats.Conn, msg *nats.Msg) {
+func handleBackupLs(nc *busConn, msg *busMsg) {
 	var req struct {
 		Repository string `json:"repository"`
 		Snapshot   string `json:"snapshot"`
@@ -558,7 +556,7 @@ func handleBackupLs(nc *nats.Conn, msg *nats.Msg) {
 
 // handleBackupPassword returns the stored password only; the backend asks the
 // user to re-authenticate before it calls this.
-func handleBackupPassword(nc *nats.Conn, msg *nats.Msg) {
+func handleBackupPassword(nc *busConn, msg *busMsg) {
 	var req struct {
 		Repository string `json:"repository"`
 	}
@@ -610,7 +608,7 @@ func backupRestoreStatus(runID string) map[string]any {
 	return out
 }
 
-func handleBackupRestoreStatus(nc *nats.Conn, msg *nats.Msg) {
+func handleBackupRestoreStatus(nc *busConn, msg *busMsg) {
 	var req struct {
 		RunID string `json:"runId"`
 	}
@@ -624,7 +622,7 @@ func handleBackupRestoreStatus(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, backupRestoreStatus(req.RunID))
 }
 
-func handleBackupMigrate(nc *nats.Conn, msg *nats.Msg) {
+func handleBackupMigrate(nc *busConn, msg *busMsg) {
 	var req struct {
 		Plans []map[string]any `json:"plans"`
 	}
@@ -639,7 +637,7 @@ func handleBackupMigrate(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]any{"migrated": n, "skipped": skipped})
 }
 
-func handleBackupMigrationDismiss(nc *nats.Conn, msg *nats.Msg) {
+func handleBackupMigrationDismiss(nc *busConn, msg *busMsg) {
 	if err := dismissMigrationSkipped(); err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})
 		return

@@ -2,11 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
 
-	nats "github.com/nats-io/nats.go"
 	"golang.org/x/sys/unix"
 )
 
@@ -21,9 +21,8 @@ func sendUploadChunkForTest(t *testing.T, destDir, uploadID string, offset int64
 	if err != nil {
 		t.Fatal(err)
 	}
-	msg := &nats.Msg{Header: nats.Header{"X-Meta": []string{string(meta)}}, Data: data}
-	// nats.Conn.Publish returns ErrInvalidConnection for a nil connection, so
-	// filesystem behavior is exercised without needing a running NATS server.
+	msg := &busMsg{Header: http.Header{"X-Meta": []string{string(meta)}}, Data: data}
+	// A nil connection drops the answer: only what happens on disk matters here.
 	handleWriteChunk(nil, msg)
 }
 

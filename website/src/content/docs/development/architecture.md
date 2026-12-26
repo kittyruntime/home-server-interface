@@ -6,7 +6,7 @@ description: Runtime processes, privilege isolation, request and data flow, and 
 Home Server Interface is a pnpm monorepo split into a few small, single-purpose
 pieces. The guiding principle is **privilege isolation**: the process exposed to
 the network holds no special rights, and anything requiring root is delegated to
-an isolated worker over a message broker.
+an isolated worker over a Unix socket.
 
 ## Declarative configuration
 
@@ -34,12 +34,12 @@ Current file locations:
 
 ## Runtime processes
 
-Three long-running processes, each a systemd unit in production:
+Two long-running processes, each a systemd unit in production:
 
 ```
-        HTTP (9001)                 NATS JetStream                syscalls
+        HTTP (9001)               HTTP on a Unix socket           syscalls
 Browser ───────────▶  backend  ◀──────────────────────▶  root-worker  ───────▶ OS
-                      (app user)      request/reply         (root)
+                      (app user)                            (root)
                          │
                          ▼
                     SQLite (Prisma)
@@ -49,12 +49,21 @@ Browser ───────────▶  backend  ◀───────�
 |---|---|---|---|
 | **backend** (`apps/backend`) | `hsi-server` | unprivileged app user | Serves the API and the built dashboard. Owns auth, the database, and business logic. Holds **no** root rights. |
 | **root-worker** (`apps/root-worker`, Go) | `hsi-worker` | `root` | Executes privileged operations only: ownership-preserving file ops, `chmod`/`chown`, user-impersonated writes, disk/RAID/LVM/mount management, and Samba config. |
-| **NATS** | `hsi-nats` | service user | JetStream message broker linking backend ↔ root-worker via request/reply. |
 
 The backend never shells out as root. When it needs a privileged action it
-publishes a request on NATS; the root-worker consumes it, performs the syscall,
-and replies. Heavy work (large copies/moves, upload assembly) is run as a
+asks the root-worker, which performs the syscall and replies. Heavy work (large copies/moves, upload assembly) is run as a
 **background job** the UI polls to completion; no browser tab needs to stay open.
+
+The two talk over `/run/hsi-worker.sock`, which belongs to the app user with mode
+`0600`: no other account can reach the worker, and nothing listens on the network
+for it.
+
+| Route | Purpose |
+|---|---|
+| `POST /rpc/<subject>` | A request and its answer. Requests of one subject run one at a time, in order. |
+| `POST /jobs/<subject>` | Queues a background job. It is written to `/var/lib/hsi/jobs` before the answer, so it survives a restart of the worker. |
+| `GET /jobs` | The jobs the worker holds; the backend reports the others as lost. |
+| `GET /events` | Job results and progress, USB drives, virtual machines, container logs. |
 
 ## Tech stack
 
@@ -63,11 +72,11 @@ and replies. Heavy work (large copies/moves, upload assembly) is run as a
 - [tRPC](https://trpc.io) for end-to-end typed RPC (routers in `src/trpc/routers/`)
 - [Prisma](https://www.prisma.io) ORM over **SQLite**
 - `jsonwebtoken` (auth) + `bcryptjs` (password hashing)
-- [NATS](https://nats.io) client for talking to the root-worker
+- `worker.ts`, the client of the root-worker's socket
 
 **Root worker** (`apps/root-worker`, Go ≥ 1.26.12)
 - One file per domain: `fs.go`, `disk.go`, `docker.go`, `sharing.go`, `userctx.go`
-- Subscribes to NATS subjects and performs the actual privileged syscalls
+- `socket.go` serves the requests, `jobqueue.go` holds the background jobs
 
 **Dashboard** (`apps/dashboard`)
 - [Vue 3.5](https://vuejs.org) (`<script setup>` SFCs) + [vue-router](https://router.vuejs.org)
@@ -129,7 +138,7 @@ the HSI-side registration (permissions, share); it never touches the files at th
 1. Dashboard calls `fs.copy` over tRPC.
 2. Backend authenticates the JWT, checks the caller's permissions, and enqueues a
    background **task**, returning a job id.
-3. Backend publishes a copy request to NATS; the root-worker performs the
+3. Backend queues the copy with the root-worker, which performs the
    ownership-preserving copy as root.
 4. The dashboard polls `tasks` for progress and shows a notification on
    completion, no open tab required.

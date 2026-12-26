@@ -109,7 +109,6 @@ func TestProtectedProcesses(t *testing.T) {
 		{"child of kthreadd", procStat{pid: 31, ppid: 2}, nil, true},
 		{"the worker", procStat{pid: 77}, []string{"/usr/local/bin/hsi-worker"}, true},
 		{"the backend", procStat{pid: 90}, []string{"/usr/bin/node", "/opt/hsi/current/backend/dist/index.js"}, true},
-		{"nats", procStat{pid: 91, name: "nats-server"}, []string{"/usr/local/bin/nats-server"}, true},
 		{"a user program", procStat{pid: 92, name: "rsync"}, []string{"rsync", "-a", "/srv"}, false},
 		{"lookalike path", procStat{pid: 93, name: "cat"}, []string{"cat", "/opt/hsi-old/x"}, false},
 	}
@@ -123,7 +122,7 @@ func TestProtectedProcesses(t *testing.T) {
 func TestKillChecksTheProcessIsTheSameOne(t *testing.T) {
 	root := t.TempDir()
 	fakeProc(t, root, 500, statLine(500, "rsync", "R", 1, 0, 1, 1, 1, 7000, 10), "Uid:\t0\t0\t0\t0\n", "rsync\x00", "")
-	fakeProc(t, root, 600, statLine(600, "nats-server", "S", 1, 0, 1, 1, 1, 7100, 10), "Uid:\t0\t0\t0\t0\n", "/usr/local/bin/nats-server\x00", "")
+	fakeProc(t, root, 600, statLine(600, "node", "S", 1, 0, 1, 1, 1, 7100, 10), "Uid:\t0\t0\t0\t0\n", "/usr/bin/node\x00/opt/hsi/current/server.js\x00", "")
 	var sent []string
 	pr := procReader{root: root, self: 1, install: "/opt/hsi", signal: func(pid int, force bool) error {
 		sent = append(sent, strconv.Itoa(pid)+":"+strconv.FormatBool(force))
@@ -136,7 +135,7 @@ func TestKillChecksTheProcessIsTheSameOne(t *testing.T) {
 		t.Fatalf("a gone process must be NOT_FOUND, got %+v", fe)
 	}
 	if fe := pr.kill(600, "7100", true); fe == nil || fe.Code != "PROTECTED" {
-		t.Fatalf("nats must be protected, got %+v", fe)
+		t.Fatalf("the backend must be protected, got %+v", fe)
 	}
 	if fe := pr.kill(500, "7000", true); fe != nil {
 		t.Fatalf("kill: %+v", fe)

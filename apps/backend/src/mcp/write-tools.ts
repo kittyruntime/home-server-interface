@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { ApiScope } from '../services/api-tokens'
 import { MAX_DELETE_PATHS, MAX_OVERWRITE_CHARS, fileSignature } from '../services/agent-actions'
 import type { Caller, ToolContext, ToolDef } from './tools'
-import { jobEndSignal } from '../nats'
+import { jobEndSignal } from '../worker'
 
 // The tools that change something (#138). Reversible changes run at once,
 // with the user's rights: making a folder or a new file, renaming, moving and

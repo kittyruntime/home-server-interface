@@ -58,3 +58,6 @@ export function decodeJobMeta(raw: string | null, action: string): JobMeta {
     return fallback
   }
 }
+
+/** The error of a job given up because the worker does not hold it. */
+export const LOST_JOB_ERROR = 'The worker no longer has this job (it was restarted)'

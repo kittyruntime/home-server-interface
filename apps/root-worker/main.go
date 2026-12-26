@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -16,7 +17,6 @@ import (
 	"syscall"
 	"time"
 
-	nats "github.com/nats-io/nats.go"
 	"golang.org/x/sys/unix"
 )
 
@@ -98,12 +98,12 @@ type jobEvent struct {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-func replyOk(nc *nats.Conn, replySubject string, result interface{}) {
+func replyOk(nc *busConn, replySubject string, result interface{}) {
 	data, _ := json.Marshal(syncResponse{Ok: true, Result: result})
 	_ = nc.Publish(replySubject, data)
 }
 
-func replyErr(nc *nats.Conn, replySubject string, e *fsError) {
+func replyErr(nc *busConn, replySubject string, e *fsError) {
 	logReplyError(replySubject, e)
 	data, _ := json.Marshal(syncResponse{Ok: false, Error: e.Message, Code: e.Code})
 	_ = nc.Publish(replySubject, data)
@@ -113,13 +113,13 @@ func replyErr(nc *nats.Conn, replySubject string, e *fsError) {
 var jobStarts sync.Map
 
 // publishEvent sends a job event; tests swap it to record what is sent.
-var publishEvent = func(nc *nats.Conn, subject string, data []byte) error {
+var publishEvent = func(nc *busConn, subject string, data []byte) error {
 	return nc.Publish(subject, data)
 }
 
 // jobStarted logs an async job, remembers its start time and tells the
 // backend it is running, so the Activity panel can tell it from a queued one.
-func jobStarted(nc *nats.Conn, subject, jobID, linuxUser string) {
+func jobStarted(nc *busConn, subject, jobID, linuxUser string) {
 	jobStarts.Store(jobID, time.Now())
 	logger.Info("job received", "subject", subject, "jobId", jobID, "linuxUser", linuxUser)
 	data, _ := json.Marshal(jobEvent{JobID: jobID, Status: "running"})
@@ -128,7 +128,7 @@ func jobStarted(nc *nats.Conn, subject, jobID, linuxUser string) {
 	}
 }
 
-func publishJobResult(nc *nats.Conn, jobID, status string, result interface{}, errMsg string) {
+func publishJobResult(nc *busConn, jobID, status string, result interface{}, errMsg string) {
 	attrs := []any{"jobId", jobID, "status", status}
 	if start, ok := jobStarts.LoadAndDelete(jobID); ok {
 		attrs = append(attrs, "durationMs", time.Since(start.(time.Time)).Milliseconds())
@@ -167,160 +167,6 @@ func withUser(username string, fn func() error) error {
 	return runAsUser(ctx, fn)
 }
 
-// ── JetStream stream setup ────────────────────────────────────────────────────
-
-var taskSubjects = []string{
-	// Filesystem operations
-	"root.fs.mkdir",
-	"root.fs.touch",
-	"root.fs.copy",
-	"root.fs.move",
-	"root.fs.rename",
-	"root.fs.delete",
-	"root.fs.finalize",
-	"root.fs.chmod",
-	"root.fs.chown",
-	"root.fs.zip",
-	"root.fs.unzip",
-	// Container (Docker) operations
-	"root.container.composeUp",
-	"root.container.composeStop",
-	"root.container.composeRestart",
-	"root.container.composeDown",
-}
-
-func ensureStream(js nats.JetStreamContext) error {
-	cfg := &nats.StreamConfig{
-		Name:      "TASKS",
-		Subjects:  taskSubjects,
-		Retention: nats.WorkQueuePolicy,
-	}
-	_, err := js.AddStream(cfg)
-	if err != nil && err.Error() != "nats: stream name already in use" {
-		// Try updating in case config changed
-		if _, uerr := js.UpdateStream(cfg); uerr != nil {
-			return fmt.Errorf("ensure stream: %w", err)
-		}
-	}
-	return nil
-}
-
-// ensureConsumer deletes the durable pull consumer if its filter subject is
-// stale (e.g. "root.fs.*") so that PullSubscribe can recreate it with the
-// broader "root.>" filter that covers both FS and Docker subjects.
-func ensureConsumer(js nats.JetStreamContext) {
-	info, err := js.ConsumerInfo("TASKS", "root-worker")
-	if err != nil {
-		return // doesn't exist yet: PullSubscribe will create it
-	}
-	if info.Config.FilterSubject == "root.fs.*" {
-		log.Println("Migrating pull consumer filter from root.fs.* to root.>")
-		if err := js.DeleteConsumer("TASKS", "root-worker"); err != nil {
-			log.Printf("warn: delete old consumer: %v", err)
-		}
-	}
-}
-
-// Async jobs run on serial lanes, so a copy that takes hours does not hold
-// back an app start. The lanes live in this process on purpose: the JetStream
-// consumer stays "root-worker" on "root.>", because the consumer outlives the
-// worker and the previous release, which a rollback starts again, cannot
-// subscribe to any other.
-//
-// Creating a folder or an empty file has its own lane: it only adds a new
-// name, so it depends on no long file job queued before it, and it must not
-// wait behind one (an upload's finalize hashes the whole file). Renames,
-// moves and deletes stay on the file lane, where their order against copies
-// and uploads in progress still matters.
-const (
-	fileLane = iota
-	containerLane
-	createLane
-	jobLaneCount
-)
-
-func jobLane(subject string) int {
-	switch {
-	case strings.HasPrefix(subject, "root.container."):
-		return containerLane
-	case subject == "root.fs.mkdir" || subject == "root.fs.touch":
-		return createLane
-	}
-	return fileLane
-}
-
-// maxJobsInFlight bounds the jobs fetched and not finished: a backlog on one
-// lane stops fetching at some point rather than growing without limit.
-const maxJobsInFlight = 16
-
-// jobHeartbeat renews a fetched job's ack deadline (JetStream's default 30s,
-// which the consumer keeps), so a job that runs or waits for its lane for
-// longer is not redelivered.
-const jobHeartbeat = 10 * time.Second
-
-// keepInProgress tells JetStream the job is still ours until stop is called.
-func keepInProgress(msg *nats.Msg) (stop func()) {
-	done := make(chan struct{})
-	go func() {
-		t := time.NewTicker(jobHeartbeat)
-		defer t.Stop()
-		for {
-			select {
-			case <-done:
-				return
-			case <-t.C:
-				_ = msg.InProgress()
-			}
-		}
-	}()
-	return func() { close(done) }
-}
-
-// runJobs fetches jobs and hands each to its lane, which handles them one at
-// a time in order. It returns once fetch reports the connection closed.
-func runJobs(fetch func() ([]*nats.Msg, error), handle func(*nats.Msg)) {
-	type job struct {
-		msg  *nats.Msg
-		stop func()
-	}
-	slots := make(chan struct{}, maxJobsInFlight)
-	var lanes [jobLaneCount]chan job
-	for i := range lanes {
-		lanes[i] = make(chan job, maxJobsInFlight)
-		go func(lane <-chan job) {
-			for j := range lane {
-				handle(j.msg)
-				j.stop()
-				<-slots
-			}
-		}(lanes[i])
-	}
-	for {
-		slots <- struct{}{}
-		msgs, err := fetch()
-		if err != nil {
-			<-slots
-			if err == nats.ErrTimeout {
-				continue
-			}
-			if err == nats.ErrConnectionClosed {
-				return
-			}
-			log.Printf("fetch error: %v", err)
-			time.Sleep(time.Second)
-			continue
-		}
-		if len(msgs) == 0 {
-			<-slots
-			continue
-		}
-		// fetch asks for one job, so one slot covers it.
-		for _, msg := range msgs {
-			lanes[jobLane(msg.Subject)] <- job{msg, keepInProgress(msg)}
-		}
-	}
-}
-
 // ── Request-reply handlers ────────────────────────────────────────────────────
 
 // maxUploadOffset bounds WriteAt targets to the backend's own upload ceiling
@@ -331,9 +177,9 @@ const maxUploadOffset = int64(131072) * 2 * 1024 * 1024
 
 // handleWriteChunk writes a single upload chunk at its byte offset directly
 // into <destDir>/.upload-<uploadId>.part as the target user. Metadata arrives
-// in the "X-Meta" NATS header; raw binary in msg.Data. Retried chunks rewrite
+// in the "X-Meta" header; raw binary in msg.Data. Retried chunks rewrite
 // the same offset, which is harmless.
-func handleWriteChunk(nc *nats.Conn, msg *nats.Msg) {
+func handleWriteChunk(nc *busConn, msg *busMsg) {
 	type chunkMeta struct {
 		UploadID      string `json:"uploadId"`
 		Offset        int64  `json:"offset"`
@@ -406,7 +252,7 @@ func handleWriteChunk(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]bool{"ok": true})
 }
 
-func handleList(nc *nats.Conn, msg *nats.Msg) {
+func handleList(nc *busConn, msg *busMsg) {
 	var req syncMsg
 	if err := json.Unmarshal(msg.Data, &req); err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})
@@ -439,7 +285,7 @@ func handleList(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, entries)
 }
 
-func handleStat(nc *nats.Conn, msg *nats.Msg) {
+func handleStat(nc *busConn, msg *busMsg) {
 	var req syncMsg
 	if err := json.Unmarshal(msg.Data, &req); err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})
@@ -477,7 +323,7 @@ type diskUsageReq struct {
 	AllowedRoot string `json:"allowedRoot"`
 }
 
-func handleDiskUsage(nc *nats.Conn, msg *nats.Msg) {
+func handleDiskUsage(nc *busConn, msg *busMsg) {
 	var req diskUsageReq
 	if err := json.Unmarshal(msg.Data, &req); err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})
@@ -495,7 +341,7 @@ func handleDiskUsage(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, result)
 }
 
-func handleDisks(nc *nats.Conn, msg *nats.Msg) {
+func handleDisks(nc *busConn, msg *busMsg) {
 	result, fsErr := doListDisks()
 	if fsErr != nil {
 		replyErr(nc, msg.Reply, fsErr)
@@ -504,7 +350,7 @@ func handleDisks(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, result)
 }
 
-func handleRead(nc *nats.Conn, msg *nats.Msg) {
+func handleRead(nc *busConn, msg *busMsg) {
 	var req syncMsg
 	if err := json.Unmarshal(msg.Data, &req); err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})
@@ -552,14 +398,14 @@ type readChunkReq struct {
 // from a raw-bytes success reply (read-chunk's success body is arbitrary
 // file content, unlike replyErr's JSON-bodied callers, so the error can't
 // be distinguished by content alone).
-func replyChunkErr(nc *nats.Conn, replySubject string, e *fsError) {
+func replyChunkErr(nc *busConn, replySubject string, e *fsError) {
 	data, _ := json.Marshal(syncResponse{Ok: false, Error: e.Message, Code: e.Code})
-	h := nats.Header{}
+	h := http.Header{}
 	h.Set("X-Chunk-Error", "1")
-	_ = nc.PublishMsg(&nats.Msg{Subject: replySubject, Data: data, Header: h})
+	_ = nc.PublishMsg(&busMsg{Subject: replySubject, Data: data, Header: h})
 }
 
-func handleReadChunk(nc *nats.Conn, msg *nats.Msg) {
+func handleReadChunk(nc *busConn, msg *busMsg) {
 	var req readChunkReq
 	if err := json.Unmarshal(msg.Data, &req); err != nil {
 		replyChunkErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})
@@ -602,7 +448,7 @@ var zipBuildSem = make(chan struct{}, 2)
 // handleZipTemp builds a zip of a shared directory into the temp dir (with a
 // hard disk guard) and returns its path + size. The backend streams it out via
 // read-chunk and then removes it via rm-temp.
-func handleZipTemp(nc *nats.Conn, msg *nats.Msg) {
+func handleZipTemp(nc *busConn, msg *busMsg) {
 	select {
 	case zipBuildSem <- struct{}{}:
 		defer func() { <-zipBuildSem }()
@@ -645,7 +491,7 @@ func handleZipTemp(nc *nats.Conn, msg *nats.Msg) {
 
 // handleRmTemp removes a share zip built by zip-temp. It refuses any path that
 // isn't one of our own archives directly in the temp dir.
-func handleRmTemp(nc *nats.Conn, msg *nats.Msg) {
+func handleRmTemp(nc *busConn, msg *busMsg) {
 	var req struct {
 		Path string `json:"path"`
 	}
@@ -664,7 +510,7 @@ func handleRmTemp(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]bool{"ok": true})
 }
 
-func handleMkdirp(nc *nats.Conn, msg *nats.Msg) {
+func handleMkdirp(nc *busConn, msg *busMsg) {
 	var req struct {
 		Path string `json:"path"`
 	}
@@ -683,7 +529,7 @@ func handleMkdirp(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]bool{"ok": true})
 }
 
-func handleLinuxUserCreate(nc *nats.Conn, msg *nats.Msg) {
+func handleLinuxUserCreate(nc *busConn, msg *busMsg) {
 	var req struct {
 		Username string `json:"username"`
 	}
@@ -723,7 +569,7 @@ type linuxUserInfo struct {
 // syncSystemPassword); this is the one place that reports what the OS actually
 // has, so the identity status view can show a mismatch instead of assuming sync
 // always worked.
-func handleLinuxUserInfo(nc *nats.Conn, msg *nats.Msg) {
+func handleLinuxUserInfo(nc *busConn, msg *busMsg) {
 	var req struct {
 		Usernames []string `json:"usernames"`
 	}
@@ -821,7 +667,7 @@ func searchTree(root, query string, limit int, deadline time.Time) []searchResul
 	return results
 }
 
-func handleSearch(nc *nats.Conn, msg *nats.Msg) {
+func handleSearch(nc *busConn, msg *busMsg) {
 	var req searchMsg
 	if err := json.Unmarshal(msg.Data, &req); err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})
@@ -852,9 +698,9 @@ func handleSearch(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, results)
 }
 
-// ── JetStream task handler ────────────────────────────────────────────────────
+// ── Jobs ────────────────────────────────────────────────────
 
-func handleTask(nc *nats.Conn, msg *nats.Msg) {
+func handleTask(nc *busConn, msg *busMsg) {
 	// Route container subjects to the docker handler.
 	subj := msg.Subject
 	if strings.HasPrefix(subj, "root.container.") {
@@ -1123,12 +969,12 @@ func main() {
 	syscall.Umask(int(workerCreateMask))
 
 	// `hsi-worker maintenance`: scheduled disk checks, run by
-	// hsi-maintenance.timer without NATS or the backend.
+	// hsi-maintenance.timer without the backend.
 	if len(os.Args) > 1 && os.Args[1] == "maintenance" {
 		os.Exit(runMaintenanceCLI())
 	}
 	// `hsi-worker backup run|check|restore`: versioned backups (#15), run by
-	// the hsi-backup@ units without NATS or the backend.
+	// the hsi-backup@ units without the backend.
 	if len(os.Args) > 1 && os.Args[1] == "backup" {
 		os.Exit(runBackupCLI(os.Args[2:]))
 	}
@@ -1168,10 +1014,18 @@ func main() {
 		os.Exit(0)
 	}
 
+	// Before anything else: the umask it needs is the whole process's.
+	owner, err := socketOwner()
+	if err != nil {
+		log.Fatalf("Worker socket: %v", err)
+	}
+	socket, err := listenWorkerSocket(workerSocketPath(), owner)
+	if err != nil {
+		log.Fatalf("Worker socket: %v", err)
+	}
+
 	// An update interrupted midway (installer killed, power cut) is rolled back
-	// before the worker connects to NATS. The unit Requires the NATS service, so a
-	// NATS that no longer starts keeps the worker, and this recovery, from running:
-	// `sudo hsi-worker update rollback` is then the way back.
+	// before the worker serves anything.
 	recoverInterrupted()
 	// Encrypted datasets whose key HSI keeps: unlocked and mounted at startup.
 	go loadKeptZfsKeys()
@@ -1180,48 +1034,23 @@ func main() {
 	// LVM snapshots a stopped worker left mounted for a browse or a copy.
 	cleanupLvmSnapMounts()
 
-	natsURL := getenv("NATS_URL", "nats://127.0.0.1:4222")
-	natsUser := getenv("NATS_USER", "worker")
-	natsPass := getenv("NATS_PASS", "worker-dev")
-
-	nc, err := nats.Connect(natsURL,
-		nats.UserInfo(natsUser, natsPass),
-		nats.ReconnectWait(5*time.Second),
-		nats.MaxReconnects(-1),
-		nats.DisconnectErrHandler(func(_ *nats.Conn, err error) {
-			log.Printf("NATS disconnected: %v", err)
-		}),
-		nats.ReconnectHandler(func(_ *nats.Conn) {
-			log.Println("NATS reconnected")
-		}),
-	)
-	if err != nil {
-		log.Fatalf("NATS connect: %v", err)
-	}
-	defer nc.Drain()
-	log.Printf("Connected to NATS at %s", natsURL)
-
 	// Missing volume guard (#3): boot options and immutable mount points.
 	prepareVolumes()
 	backfillDescriptions(time.Now())
 	// Versioned backups (#15): timers matching backup.json, whatever a failure left.
 	syncBackupTimers()
 
-	js, err := nc.JetStream()
+	jobs, err := openJobQueue(jobsDir())
 	if err != nil {
-		log.Fatalf("JetStream: %v", err)
+		log.Fatalf("Job queue: %v", err)
 	}
-
-	if err := ensureStream(js); err != nil {
-		log.Fatalf("Stream setup: %v", err)
-	}
-
-	ensureConsumer(js)
+	nc := newBus()
 
 	// ── Request-reply subscriptions (sync ops) ─────────────────────────────
-	for subj, handler := range map[string]func(*nats.Conn, *nats.Msg){
+	for subj, handler := range map[string]busHandler{
 		"root.health":                    handleRootHealth,
 		"root.update.status":             handleUpdateStatus,
+		updateAnnounceSubject:            handleUpdateAnnounce,
 		"root.tls.status":                handleTLSStatus,
 		"root.widget.command":            handleWidgetCommand,
 		"root.tls.issue":                 handleTLSIssue,
@@ -1336,10 +1165,7 @@ func main() {
 		"root.process.list":              handleProcessList,
 		"root.process.kill":              handleProcessKill,
 	} {
-		h, s := handler, subj // capture
-		if _, err := nc.Subscribe(subj, func(msg *nats.Msg) { serveSync(nc, s, h, msg) }); err != nil {
-			log.Fatalf("subscribe %s: %v", subj, err)
-		}
+		nc.handle(subj, handler)
 	}
 
 	// Periodically clear orphaned share archives (safety net for a build whose
@@ -1381,20 +1207,14 @@ func main() {
 		}
 	}()
 
-	// ── JetStream pull consumer (async jobs) ──────────────────────────────
-	sub, err := js.PullSubscribe("root.>", "root-worker",
-		nats.BindStream("TASKS"),
-		nats.MaxDeliver(3),
-		nats.AckExplicit(),
-	)
-	if err != nil {
-		log.Fatalf("pull subscribe: %v", err)
-	}
+	jobs.run(func(msg *busMsg) { handleTask(nc, msg) }, func(jobID string) {
+		publishJobResult(nc, jobID, "failed", nil, fmt.Sprintf("The worker stopped %d times while running this job", maxJobRuns))
+	})
 
-	go runJobs(func() ([]*nats.Msg, error) {
-		return sub.Fetch(1, nats.MaxWait(5*time.Second))
-	}, func(msg *nats.Msg) { handleTask(nc, msg) })
-
+	go func() {
+		server := &http.Server{Handler: workerAPI(nc, jobs), ReadHeaderTimeout: 10 * time.Second}
+		log.Fatalf("Worker socket: %v", server.Serve(socket))
+	}()
 	log.Println("worker ready")
 
 	sig := make(chan os.Signal, 1)

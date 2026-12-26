@@ -1,5 +1,5 @@
 import { TRPCError } from '@trpc/server'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 
 export type DockerStatus = { installed: boolean; running: boolean; compose: boolean; detail?: string }
 

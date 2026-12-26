@@ -10,8 +10,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 var (
@@ -373,7 +371,7 @@ func runMaintenanceCLI() int {
 	return 0
 }
 
-// ── NATS requests from the dashboard ─────────────────────────────────────────
+// ── Requests from the dashboard ─────────────────────────────────────────
 
 // refreshResults reads back what a run started: SMART self-tests from the
 // disks, scrubs from zpool status.
@@ -387,7 +385,7 @@ func refreshResults(task string, results []taskResult) []taskResult {
 	return refreshSelfTests(results)
 }
 
-func handleMaintenanceGet(nc *nats.Conn, msg *nats.Msg) {
+func handleMaintenanceGet(nc *busConn, msg *busMsg) {
 	cfg := loadMaintenanceConfig()
 	state := loadMaintenanceState()
 	now := time.Now()
@@ -427,7 +425,7 @@ func withKeptSchedules(next, prev maintenanceConfig) maintenanceConfig {
 	return next
 }
 
-func handleMaintenanceSet(nc *nats.Conn, msg *nats.Msg) {
+func handleMaintenanceSet(nc *busConn, msg *busMsg) {
 	var cfg maintenanceConfig
 	if err := json.Unmarshal(msg.Data, &cfg); err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: "bad request: " + err.Error()})
@@ -447,7 +445,7 @@ func handleMaintenanceSet(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]any{"ok": true})
 }
 
-func handleMaintenanceRunNow(nc *nats.Conn, msg *nats.Msg) {
+func handleMaintenanceRunNow(nc *busConn, msg *busMsg) {
 	var req struct {
 		Task string `json:"task"`
 	}

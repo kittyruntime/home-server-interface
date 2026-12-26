@@ -119,7 +119,7 @@ func TestCommandSkipsWorkWhenDebugDisabled(t *testing.T) {
 }
 
 // A probe stuck on the host (a dying disk, a stale mount) is killed instead of
-// blocking its NATS subject.
+// blocking its subject.
 func TestProbeTimesOut(t *testing.T) {
 	saved := probeTimeout
 	probeTimeout = 200 * time.Millisecond

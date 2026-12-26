@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { prisma } from '@app/database'
-import { isNatsConnected } from '../nats'
+import { isWorkerConnected } from '../worker'
 import { HSI_VERSION } from '../version'
 
 const DB_TIMEOUT_MS = 2_000
@@ -36,10 +36,10 @@ export function shareProbe(probe: () => Promise<boolean>, ttlMs: number): () => 
   }
 }
 
-export interface HealthProbes { nats: () => boolean; db: () => Promise<boolean> }
+export interface HealthProbes { worker: () => boolean; db: () => Promise<boolean> }
 
 const defaultProbes: HealthProbes = {
-  nats: isNatsConnected,
+  worker: isWorkerConnected,
   db: shareProbe(() => checkDatabase(() => prisma.$queryRaw`SELECT 1`), DB_TIMEOUT_MS),
 }
 
@@ -53,16 +53,16 @@ export function isLocalCaller(req: FastifyRequest): boolean {
 }
 
 // The update health gate (root-worker) reads this exact shape: 200 only when
-// NATS and the database both answer, and the running version is reported. The
+// the worker and the database both answer, and the running version is reported. The
 // version and the database state go to local callers only; others get the status.
 export async function healthRoutes(app: FastifyInstance, opts: Partial<HealthProbes> = {}) {
   const probes = { ...defaultProbes, ...opts }
   app.get('/health', async (req, reply) => {
-    const nats = probes.nats()
+    const worker = probes.worker()
     const db = await probes.db()
-    const healthy = nats && db
+    const healthy = worker && db
     const status = healthy ? 'ok' : 'degraded'
     return reply.status(healthy ? 200 : 503)
-      .send(isLocalCaller(req) ? { status, nats, db, version: HSI_VERSION } : { status, nats })
+      .send(isLocalCaller(req) ? { status, worker, db, version: HSI_VERSION } : { status, worker })
   })
 }

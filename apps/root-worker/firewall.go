@@ -14,8 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/nats-io/nats.go"
 )
 
 // ── Firewall ─────────────────────────────────────────────────────────────────
@@ -551,8 +549,8 @@ func rollbackFirewall(token string) error {
 	return nil
 }
 
-func handleFirewallDecision(confirm bool) func(nc *nats.Conn, msg *nats.Msg) {
-	return func(nc *nats.Conn, msg *nats.Msg) {
+func handleFirewallDecision(confirm bool) func(nc *busConn, msg *busMsg) {
+	return func(nc *busConn, msg *busMsg) {
 		var req struct {
 			Token string `json:"token"`
 		}
@@ -596,7 +594,7 @@ func firewallSuggestions() []fwSuggestion {
 	return s
 }
 
-func handleFirewallStatus(nc *nats.Conn, msg *nats.Msg) {
+func handleFirewallStatus(nc *busConn, msg *busMsg) {
 	nft := hostWhich("nft")
 	res := map[string]any{
 		"available": nft != "", "conflict": firewallHostConflict(), "config": loadFirewallConfig(),

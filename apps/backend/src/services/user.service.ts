@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs'
 import { TRPCError } from '@trpc/server'
 import type { PrismaClient } from '@app/database'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 import { log } from '../utils/log'
 
 // System account names that may never be claimed as an HSI username, since

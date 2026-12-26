@@ -64,7 +64,7 @@ function noSambaRemoval(name: string): PlanStep {
 }
 
 /** The worker never answered (timeout, not running): the operation may still
- *  be running on the host. NATS errors carry no code; every answer of the
+ *  be running on the host. Such errors carry no code; every answer of the
  *  worker does (requestSync copies it). */
 export function noAnswer(e: unknown): boolean {
   return (e as { code?: string }).code === undefined

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { TimeoutError } from '@nats-io/transport-node'
+import { WorkerTimeoutError } from '../worker-socket'
 import './setup'
 
 // Plan follow-ups (#36): apps, shares, users.
@@ -35,7 +35,7 @@ import './setup'
 
   // Share plans: an unexpected worker failure is a server error.
   const { workerError } = await import('../services/sharing-plan')
-  assert.throws(() => workerError(Object.assign(new Error('nats: timeout'), {})), (e: any) => e.code === 'INTERNAL_SERVER_ERROR')
+  assert.throws(() => workerError(new WorkerTimeoutError()), (e: any) => e.code === 'INTERNAL_SERVER_ERROR')
   assert.throws(() => workerError(Object.assign(new Error('invalid share name'), { code: 'ERR' })), (e: any) => e.code === 'BAD_REQUEST')
 
   // User creation: a failed database write after the worker plan ran is
@@ -127,7 +127,7 @@ import './setup'
   await assert.rejects(vp.applyVolume(input as any, pv.fingerprint, deps({
     worker: async (subject: string, payload: any) => {
       if (subject === 'root.plan.preview') return previewOk(payload)
-      throw new TimeoutError()
+      throw new WorkerTimeoutError()
     },
   })), (e: any) => /may still be running/.test(e.message))
 
@@ -208,7 +208,7 @@ import './setup'
     worker: async (subject: string, payload: any) => {
       if (subject === 'root.plan.preview') return preview(payload)
       if (payload.op === 'smb.sync') return { ok: true, steps: [smbStep], results: [{ status: 'done' }] }
-      throw new TimeoutError()
+      throw new WorkerTimeoutError()
     },
   })), (e: any) => /may still be running/.test(e.message))
   assert.ok(calls.includes('resync'))
