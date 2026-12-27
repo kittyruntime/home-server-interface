@@ -37,7 +37,7 @@
     "vue": "^3.5.48",
     "vue-chartjs": "^5.3.7",
     "vue-i18n": "11.6.0",
-    "vue-router": "^5.7.6",
+    "vue-router": "^5.7.7",
     "vue-sonner": "^2.1.0",
     "yaml": "^2.9.1"
   },
