@@ -14,6 +14,12 @@ updates:
       # HSI also runs on Node 24 (from source): newer types would allow APIs it does not have.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # Prisma 8 drops `generate` and `migrate`, which the schema, the installer
+      # and rollbacks rely on: a migration of its own, not a version bump.
+      - dependency-name: prisma
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
+        update-types: ["version-update:semver-major"]
       # Pinned to the version releases ship, through @prisma/adapter-better-sqlite3.
       - dependency-name: better-sqlite3
         update-types: ["version-update:semver-major"]
@@ -35,6 +41,13 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    ignore:
+      # Prisma 8 drops `generate` and `migrate`, which the schema, the installer
+      # and rollbacks rely on: a migration of its own, not a version bump.
+      - dependency-name: prisma
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
+        update-types: ["version-update:semver-major"]
     groups:
       runtime-minor-patch:
         applies-to: version-updates
