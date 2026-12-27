@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.105.1] - 2026-12-27
+
 ### Fixed
 
 - Firewall: apps can reach the ports of the server they run on again. With HSI's
@@ -3216,7 +3218,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.105.0...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.105.1...HEAD
+[1.105.1]: https://github.com/kittyruntime/home-server-interface/compare/v1.105.0...v1.105.1
 [1.105.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.104.1...v1.105.0
 [1.104.1]: https://github.com/kittyruntime/home-server-interface/compare/v1.103.0...v1.104.1
 [1.103.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.102.0...v1.103.0
