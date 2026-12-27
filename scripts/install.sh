@@ -90,6 +90,18 @@ step()    { echo -e "\n${BOLD}${CYAN}▶ $*${NC}"; }
 # downloads fail now and then with a status curl does not see as transient.
 CURL_RETRY=(--retry 4 --retry-delay 3 --retry-all-errors)
 
+# retry_step <command...>: up to 4 tries, for steps whose own downloads do not
+# retry (nvm's installer, and nvm fetching Node.js).
+retry_step() {
+  local try
+  for try in 1 2 3 4; do
+    "$@" && return 0
+    [[ $try -eq 4 ]] || { warn "That failed; trying again in $((try * RETRY_DELAY)) s."; sleep $((try * RETRY_DELAY)); }
+  done
+  return 1
+}
+RETRY_DELAY=5
+
 # install_restic: the backup engine (#15), from the official restic release at
 # a pinned version, checked against a pinned SHA-256. A failure is reported and
 # leaves versioned backups unavailable; the rest of HSI installs normally.
@@ -1594,18 +1606,23 @@ else
 
   step "Installing Node.js $NODE_VERSION via nvm"
   if [[ ! -f "$NVM_DIR/nvm.sh" ]]; then
-    run_as "$APP_USER" "
-      export HOME='$APP_HOME'
-      export NVM_DIR='$NVM_DIR'
-      set -o pipefail
-      curl -fsSL ${CURL_RETRY[*]} https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
-    " && [[ -s "$NVM_DIR/nvm.sh" ]] || die "Could not download nvm. Check the network, then run the installer again."
+    install_nvm() {
+      run_as "$APP_USER" "
+        export HOME='$APP_HOME'
+        export NVM_DIR='$NVM_DIR'
+        set -o pipefail
+        curl -fsSL ${CURL_RETRY[*]} https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+      " && [[ -s "$NVM_DIR/nvm.sh" ]]
+    }
+    retry_step install_nvm || die "Could not download nvm. Check the network, then run the installer again."
     success "nvm installed"
   else
     warn "nvm already installed, skipping"
   fi
 
-  app_exec "nvm install $NODE_VERSION && nvm alias default $NODE_VERSION"
+  # -b: without it nvm compiles Node.js, for hours, when its download fails.
+  retry_step app_exec "nvm install -b $NODE_VERSION && nvm alias default $NODE_VERSION" \
+    || die "Could not download Node.js $NODE_VERSION. Check the network, then run the installer again."
   NODE_BIN=$(app_exec "nvm which $NODE_VERSION")
   # Before anything is stopped or replaced: a Node.js that cannot run here
   # leaves the installed version as it was.

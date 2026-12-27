@@ -173,4 +173,15 @@ check "a 32-bit Raspberry Pi OS has no archive" '! arch_of armv7l >/dev/null'
 out="$( (uname() { echo armv7l; }; stage_release) 2>&1)"; rc=$?
 check "stage_release refuses an unsupported machine, naming it" '[[ $rc -ne 0 && "$out" == *"armv7l"* && "$out" == *"64-bit OS"* ]]'
 
+# retry_step: nvm's own downloads do not retry, the installer does it for them.
+# shellcheck disable=SC1090
+source <(sed -n '/^retry_step() {/,/^}/p' "$ROOT/scripts/install.sh")
+RETRY_DELAY=0; tries=0
+third_time() { tries=$((tries + 1)); [[ $tries -ge 3 ]]; }
+rc=0; retry_step third_time >/dev/null || rc=$?
+check "a step that fails twice is tried again" '[[ $rc -eq 0 && $tries -eq 3 ]]'
+tries=0; never() { tries=$((tries + 1)); return 1; }
+rc=0; retry_step never >/dev/null || rc=$?
+check "a step that always fails stops after 4 tries" '[[ $rc -ne 0 && $tries -eq 4 ]]'
+
 exit $FAILED
