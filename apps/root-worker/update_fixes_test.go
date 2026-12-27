@@ -312,7 +312,7 @@ func TestHttpHealthPinsAnExpiredImportedCertificate(t *testing.T) {
 	e := setupUpdateEnv(t)
 	cert, certPEM := expiredCert(t)
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"status":"ok","nats":true,"db":true,"version":"v2.1.0"}`))
+		_, _ = w.Write([]byte(`{"status":"ok","worker":true,"db":true,"version":"v2.1.0"}`))
 	}))
 	srv.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
 	srv.StartTLS()

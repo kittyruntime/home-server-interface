@@ -538,10 +538,20 @@ HEALTH_GATE="$TMP/health-gate.sh"
 sed -n '/^  # Health gate:/,/^fi$/{ /^fi$/d; p; }' "$ROOT/scripts/install.sh" > "$HEALTH_GATE"
 HEALTH_SPY="$TMP/health-spy"
 ( SAFE_UPDATE=0 REPAIR=1 VERSION=v1.67.0 NEW_WORKER=new-worker
-  step() { :; }
+  step() { :; }; clear_nats_jobs() { :; }
   worker_update() { printf '%s\n' "$*" >> "$HEALTH_SPY"; }
   source "$HEALTH_GATE" ); rc=$?
 check "a healthy repair records its result" '[[ $rc -eq 0 ]] && cmp -s "$HEALTH_SPY" <(printf "%s\n" "new-worker health v1.67.0 --timeout 120" "new-worker repaired v1.67.0")'
+
+# The Node.js path comes from the app user and ends up in a unit root writes.
+eval "$(sed -n '/^node_path_ok() {$/,/^}$/p' "$ROOT/scripts/install.sh")"
+NVM_DIR=/opt/hsi/home/.nvm NODE_VERSION=26
+check "the path nvm gives is accepted" 'node_path_ok /opt/hsi/home/.nvm/versions/node/v26.15.1/bin/node'
+for bad in /tmp/node /opt/hsi/home/.nvm/versions/node/v22.1.0/bin/node /opt/hsi/home/.nvm/versions/node/v26.1.0/../x/bin/node $'/opt/hsi/home/.nvm/versions/node/v26.1.0/bin/node\nUser=root'; do
+  check "refused as a Node.js path: ${bad//$'\n'/ }" '! node_path_ok "$bad"'
+done
+unset NVM_DIR NODE_VERSION
+check "root never runs the app user's Node.js" '! grep -qE "^ *\"?\\\$NODE_BIN" "$ROOT/scripts/install.sh"'
 
 # A refused release changes nothing: it is downloaded and verified before the lock
 # dir, the legacy migration, the user and nvm.
@@ -576,21 +586,35 @@ check "nothing but comments in install.sh names a /main/ URL" '! grep -n "/main/
   echo 'set -u'
   sed -n '/^  cat > \/etc\/systemd\/system\/\${APP_NAME}-update-apply.service << EOF$/,/^EOF$/p' "$ROOT/scripts/install.sh" \
     | sed "s#/etc/systemd/system#$TMP/units#"
-  sed -n '/^cat > "\$NATS_CONF" <<EOF$/,/^EOF$/p' "$ROOT/scripts/install.sh"
+  sed -n '/^cat > \/etc\/systemd\/system\/\${APP_NAME}-\(worker\|server\)\.service <<EOF$/,/^EOF$/p; /^cat > \/etc\/systemd\/system\/\${APP_NAME}\.target <<EOF$/,/^EOF$/p' "$ROOT/scripts/install.sh" \
+    | sed "s#/etc/systemd/system#$TMP/units#"
 } > "$TMP/render.sh"
 mkdir -p "$TMP/units"
-( APP_NAME=hsi INSTALL_DIR=/opt/hsi APP_USER=hsi BACKEND_PORT=9001 NATS_SERVER_VERSION=v2.10.24 SKIP_NGINX=0 SKIP_SEED=0 \
+( APP_NAME=hsi INSTALL_DIR=/opt/hsi APP_USER=hsi BACKEND_PORT=9001 SKIP_NGINX=0 SKIP_SEED=0 \
   WORKER_ENV=/etc/hsi/worker.env DB_DIR=/opt/hsi/database/data SYSTEM_WORKER=/usr/local/bin/hsi-worker \
-  NATS_CONF="$TMP/nats.conf" NATS_DATA_DIR=/var/lib/hsi/nats NATS_BACKEND_PASS=b NATS_WORKER_PASS=w \
+  LOG_DIR=/var/log/hsi REPO=x SERVER_DIR=/opt/hsi/current ENV_FILE=/opt/hsi/.env SOURCE_EXTRA=Environment=INSTALL_DIR=/opt/hsi NODE_BIN=node \
+  BACKEND_DIST=server.js APP_DIR=/opt/hsi CONTAINERS_DIR=/opt/containers BACKUP_STAGING_DIR=/var/lib/hsi/backup-staging \
   bash "$TMP/render.sh" ) 2>"$TMP/render.err"
-check "update-apply unit and nats.conf render under set -u" '[[ ! -s "$TMP/render.err" && -f "$TMP/units/hsi-update-apply.service" && -f "$TMP/nats.conf" ]]'
+check "the units render under set -u" '[[ ! -s "$TMP/render.err" && -f "$TMP/units/hsi-update-apply.service" && -f "$TMP/units/hsi-worker.service" && -f "$TMP/units/hsi-server.service" && -f "$TMP/units/hsi.target" ]]'
 apply_cmd="$(sed -n 's/^ExecStart=//p' "$TMP/units/hsi-update-apply.service")"
 check "the update-apply unit names no /main/ URL" '! grep -q "/main/" "$TMP/units/hsi-update-apply.service"'
 check "update-apply runs the worker, which reads the marker itself" '[[ "$apply_cmd" == "/usr/local/bin/hsi-worker update apply-pending" ]]'
 check "update-apply names the marker of this install" 'grep -qx "Environment=HSI_PENDING_UPDATE=/opt/hsi/database/data/.pending-update" "$TMP/units/hsi-update-apply.service"'
 check "update-apply reads the worker settings" 'grep -qx "EnvironmentFile=/etc/hsi/worker.env" "$TMP/units/hsi-update-apply.service"'
-check "the worker NATS user may ask root.health" 'grep -A5 "user: \"worker\"" "$TMP/nats.conf" | grep -q "publish: *\[ \"events.>\", \"root.health\","'
-check "NATS listens on loopback only" 'grep -qx "listen: 127.0.0.1:4222" "$TMP/nats.conf"'
+check "no unit needs NATS" '! grep -rqi nats "$TMP/units"'
+check "the server needs the worker" 'grep -qx "Requires=hsi-worker.service" "$TMP/units/hsi-server.service"'
+
+# An update from a release that used NATS: its unit goes, what a rollback needs stays.
+(
+  eval "$(sed -n '/^retire_nats() {$/,/^}$/p; /^clear_nats_jobs() {$/,/^}$/p' "$ROOT/scripts/install.sh" \
+    | sed "s#/etc/systemd/system#$TMP/nats/units#g; s#/var/lib/#$TMP/nats/lib/#g")"
+  APP_NAME=hsi; info() { :; }; systemctl() { echo "$*" >> "$TMP/nats/calls"; }
+  mkdir -p "$TMP/nats/units" "$TMP/nats/lib/hsi/nats/jetstream/jobs"
+  touch "$TMP/nats/units/hsi-nats.service" "$TMP/nats/units/hsi-worker.service"
+  retire_nats; retire_nats; clear_nats_jobs
+)
+check "retire_nats stops and removes the NATS unit, once" '[[ ! -e "$TMP/nats/units/hsi-nats.service" && -e "$TMP/nats/units/hsi-worker.service" && $(grep -c "^stop hsi-nats.service$" "$TMP/nats/calls") == 1 ]]'
+check "clear_nats_jobs empties its queue only" '[[ -d "$TMP/nats/lib/hsi/nats" && ! -e "$TMP/nats/lib/hsi/nats/jetstream" ]]'
 
 if ! command -v go >/dev/null; then
   echo "FAIL go is needed to build the worker for the snapshot check"

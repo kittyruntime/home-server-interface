@@ -8,8 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 func TestCancelBeforeStartSkipsJob(t *testing.T) {
@@ -230,7 +228,7 @@ func TestUnzipUndoDoesNotFollowASwappedParent(t *testing.T) {
 func TestCancelledQueuedJobNeverReportsRunning(t *testing.T) {
 	var statuses []string
 	prev := publishEvent
-	publishEvent = func(_ *nats.Conn, _ string, data []byte) error {
+	publishEvent = func(_ *busConn, _ string, data []byte) error {
 		var ev jobEvent
 		_ = json.Unmarshal(data, &ev)
 		statuses = append(statuses, ev.Status)
@@ -239,7 +237,7 @@ func TestCancelledQueuedJobNeverReportsRunning(t *testing.T) {
 	defer func() { publishEvent = prev }()
 
 	jobCancels.cancel("queued-1")
-	handleTask(nil, &nats.Msg{Subject: "root.fs.copy", Data: []byte(`{"jobId":"queued-1"}`)})
+	handleTask(nil, &busMsg{Subject: "root.fs.copy", Data: []byte(`{"jobId":"queued-1"}`)})
 
 	if len(statuses) != 1 || statuses[0] != "failed" {
 		t.Fatalf("published %v, want only [failed]", statuses)

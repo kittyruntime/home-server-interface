@@ -10,8 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/nats-io/nats.go"
 )
 
 // Dashboard command widgets: a closed list of read-only commands, run without
@@ -146,7 +144,7 @@ func runWidgetCommand(id string) (any, error) {
 }
 
 // handleWidgetCommand answers root.widget.command {"id"}: {"value"}.
-func handleWidgetCommand(nc *nats.Conn, msg *nats.Msg) {
+func handleWidgetCommand(nc *busConn, msg *busMsg) {
 	var req struct {
 		ID string `json:"id"`
 	}

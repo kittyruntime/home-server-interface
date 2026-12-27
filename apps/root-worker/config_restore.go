@@ -20,7 +20,6 @@ import (
 	"syscall"
 	"time"
 
-	nats "github.com/nats-io/nats.go"
 	"gopkg.in/yaml.v3"
 )
 
@@ -755,7 +754,7 @@ func restoreSecretsEnv(backup string) error {
 	return nil
 }
 
-func handleConfigUnpack(nc *nats.Conn, msg *nats.Msg) {
+func handleConfigUnpack(nc *busConn, msg *busMsg) {
 	var req struct {
 		Tar      string `json:"tar"`
 		Dest     string `json:"dest"`
@@ -778,7 +777,7 @@ func handleConfigUnpack(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, m)
 }
 
-func handleConfigCheck(nc *nats.Conn, msg *nats.Msg) {
+func handleConfigCheck(nc *busConn, msg *busMsg) {
 	var req struct {
 		Dir string `json:"dir"`
 	}
@@ -790,7 +789,7 @@ func handleConfigCheck(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, checkBackup(req.Dir))
 }
 
-func handleConfigApply(nc *nats.Conn, msg *nats.Msg) {
+func handleConfigApply(nc *busConn, msg *busMsg) {
 	var req struct {
 		Dir string `json:"dir"`
 	}
@@ -802,7 +801,7 @@ func handleConfigApply(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]any{})
 }
 
-func handleConfigSecretsKey(nc *nats.Conn, msg *nats.Msg) {
+func handleConfigSecretsKey(nc *busConn, msg *busMsg) {
 	var req struct {
 		Key string `json:"key"`
 	}
@@ -815,7 +814,7 @@ func handleConfigSecretsKey(nc *nats.Conn, msg *nats.Msg) {
 	replyOk(nc, msg.Reply, map[string]any{"backup": backup})
 }
 
-func handleConfigSecretsRestore(nc *nats.Conn, msg *nats.Msg) {
+func handleConfigSecretsRestore(nc *busConn, msg *busMsg) {
 	var req struct {
 		Backup string `json:"backup"`
 	}

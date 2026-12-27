@@ -6,8 +6,6 @@ import (
 	"log/slog"
 	"os"
 	"strings"
-
-	"github.com/nats-io/nats.go"
 )
 
 // ── Encrypted volumes (LUKS2) ────────────────────────────────────────────────
@@ -259,7 +257,7 @@ func openKeptLuks() {
 
 // handleLuksList: the encrypted volumes, whether each is unlocked, mounted,
 // and whether its key is kept here.
-func handleLuksList(nc *nats.Conn, msg *nats.Msg) {
+func handleLuksList(nc *busConn, msg *busMsg) {
 	type row struct {
 		luksVolume
 		Open    bool `json:"open"`

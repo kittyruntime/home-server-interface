@@ -1,5 +1,5 @@
 import { router, adminProcedure } from '../index'
-import { requestSync } from '../../nats'
+import { requestSync } from '../../worker'
 import type { ProxyStatus } from '../../services/proxy-routes'
 
 export interface TlsStatus {

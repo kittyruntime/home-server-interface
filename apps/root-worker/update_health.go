@@ -15,8 +15,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // buildVersion is set at build time: -ldflags "-X main.buildVersion=vX.Y.Z".
@@ -182,22 +180,16 @@ var httpHealth = func(t healthTarget) error {
 	return nil
 }
 
-// natsHealth asks the worker for root.health; an answer also proves the broker is up.
-var natsHealth = func() error {
-	url, user, pass := workerNATSCredentials()
-	nc, err := nats.Connect(url, nats.UserInfo(user, pass), nats.Timeout(3*time.Second), nats.NoReconnect())
-	if err != nil {
-		return fmt.Errorf("connect to NATS: %w", err)
-	}
-	defer nc.Close()
-	msg, err := nc.Request("root.health", nil, 3*time.Second)
+// workerHealth asks the worker for root.health.
+var workerHealth = func() error {
+	b, err := callWorker("root.health", nil, 3*time.Second)
 	if err != nil {
 		return fmt.Errorf("root.health: %w", err)
 	}
 	var r struct {
 		Ok bool `json:"ok"`
 	}
-	if json.Unmarshal(msg.Data, &r) != nil || !r.Ok {
+	if json.Unmarshal(b, &r) != nil || !r.Ok {
 		return errors.New("root.health answered without ok")
 	}
 	return nil
@@ -207,39 +199,34 @@ var natsHealth = func() error {
 // the results as soon as it hears it (its periodic check stays the fallback).
 const updateResultSubject = "events.update.result"
 
+// updateAnnounceSubject asks the running worker to announce a result: the update
+// commands run in their own process.
+const updateAnnounceSubject = "root.update.announce"
+
+func handleUpdateAnnounce(nc *busConn, msg *busMsg) {
+	if !json.Valid(msg.Data) {
+		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: "not JSON"})
+		return
+	}
+	_ = nc.Publish(updateResultSubject, msg.Data)
+	replyOk(nc, msg.Reply, true)
+}
+
 // publishUpdateResult tells the backend a result was written. Best effort: the
 // stack may be down (a failed rollback), and the backend polls anyway.
 var publishUpdateResult = func(r lastResult) {
-	url, user, pass := workerNATSCredentials()
-	nc, err := nats.Connect(url, nats.UserInfo(user, pass), nats.Timeout(2*time.Second), nats.NoReconnect())
-	if err != nil {
-		logger.Debug("update: could not announce the result", "error", err.Error())
-		return
-	}
-	defer nc.Close()
 	b, _ := json.Marshal(r)
-	if err := nc.Publish(updateResultSubject, b); err == nil {
-		_ = nc.FlushTimeout(2 * time.Second)
+	if _, err := callWorker(updateAnnounceSubject, b, 2*time.Second); err != nil {
+		logger.Debug("update: could not announce the result", "error", err.Error())
 	}
 }
 
-// workerNATSCredentials reads NATS_URL/USER/PASS from the environment, else from
-// worker.env (a CLI run from a shell or the installer has no EnvironmentFile).
-func workerNATSCredentials() (url, user, pass string) {
-	file := map[string]string{}
-	if os.Getenv("NATS_PASS") == "" {
-		file = readEnvFile(workerEnvPath())
-	}
-	pick := func(k, def string) string {
-		if v := os.Getenv(k); v != "" {
-			return v
-		}
-		if v := file[k]; v != "" {
-			return v
-		}
-		return def
-	}
-	return pick("NATS_URL", "nats://127.0.0.1:4222"), pick("NATS_USER", "worker"), pick("NATS_PASS", "worker-dev")
+// installedUsesBroker tells whether the installed units are those of a release that
+// talks to its worker through NATS (before the worker had its socket). A rollback
+// brings them back; such a worker cannot be asked through the socket.
+func installedUsesBroker() bool {
+	b, err := os.ReadFile(filepath.Join(systemdDir(), unitPrefix()+"-worker.service"))
+	return err == nil && strings.Contains(string(b), unitPrefix()+"-nats.service")
 }
 
 func readEnvFile(path string) map[string]string {
@@ -262,7 +249,7 @@ func readEnvFile(path string) map[string]string {
 	return out
 }
 
-// workerUnitActive replaces root.health for a legacy version.
+// workerUnitActive replaces root.health for a version that cannot be asked.
 func workerUnitActive() error {
 	if out, err := systemctl("is-active", "--quiet", unitPrefix()+"-worker.service"); err != nil {
 		return fmt.Errorf("%s-worker.service is not active: %s", unitPrefix(), cmdErrMessage(out, err))
@@ -283,8 +270,8 @@ func waitHealthy(t healthTarget) error {
 		if err := httpHealth(t); err != nil {
 			failed = append(failed, "server: "+err.Error())
 		}
-		worker := natsHealth
-		if t.Legacy {
+		worker := workerHealth
+		if t.Legacy || installedUsesBroker() {
 			worker = workerUnitActive
 		}
 		if err := worker(); err != nil {
@@ -306,7 +293,7 @@ func rootHealthReply() []byte {
 }
 
 // handleRootHealth answers the health gate: {"ok":true,"version":...}.
-func handleRootHealth(nc *nats.Conn, msg *nats.Msg) {
+func handleRootHealth(nc *busConn, msg *busMsg) {
 	if msg.Reply != "" {
 		_ = nc.Publish(msg.Reply, rootHealthReply())
 	}

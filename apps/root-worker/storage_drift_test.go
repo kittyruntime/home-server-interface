@@ -123,7 +123,7 @@ func TestDiffVGInactive(t *testing.T) {
 	checkDrift(t, func(l *liveVolume) { l.VGActive, l.MountedOn = false, "" }, "not-mounted,vg-inactive", "")
 }
 
-func TestDescriptionStatusesNATS(t *testing.T) {
+func TestDescriptionStatusesRequest(t *testing.T) {
 	stubDescriptionsDir(t)
 	if _, err := saveDescription(driftDesc()); err != nil {
 		t.Fatal(err)

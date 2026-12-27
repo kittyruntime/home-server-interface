@@ -1,90 +1,45 @@
 import { EventEmitter } from 'node:events'
-import { connect, headers } from '@nats-io/transport-node'
-import type { NatsConnection, Subscription } from '@nats-io/transport-node'
-import { jetstream, jetstreamManager, JetStreamApiError } from '@nats-io/jetstream'
-import type { JetStreamClient, JetStreamManager } from '@nats-io/jetstream'
 import type { FastifyBaseLogger } from 'fastify'
 import { prisma } from '@app/database'
 import crypto from 'node:crypto'
 import { encodeJobMeta, jobKind, type JobMeta } from './services/job-meta'
 import { notifyTaskEnd } from './services/task-notifications'
 import { jobProgress } from './services/job-progress'
+import { LOST_JOB_ERROR } from './services/job-meta'
+import { callWorker, openWorkerStream, WorkerEvents, WorkerUnreachableError, type WorkerReply, type WorkerSubscription } from './worker-socket'
 
-let nc: NatsConnection
-let js: JetStreamClient
+// ── Connection ────────────────────────────────────────────────────────────────
 
-// ── Stream definition ─────────────────────────────────────────────────────────
+const events = new WorkerEvents()
+// Listening before the connection opens: the worker starts by sending again
+// the ends of jobs this backend may have missed.
+const jobEvents = events.subscribe('events.job.*')
 
-const TASK_STREAM = {
-  name: 'TASKS',
-  subjects: [
-    'root.fs.mkdir',
-    'root.fs.touch',
-    'root.fs.copy',
-    'root.fs.move',
-    'root.fs.rename',
-    'root.fs.delete',
-    'root.fs.finalize',
-    'root.fs.chmod',
-    'root.fs.chown',
-    'root.fs.zip',
-    'root.fs.unzip',
-    'root.container.composeUp',
-    'root.container.composeStop',
-    'root.container.composeRestart',
-    'root.container.composeDown',
-  ],
+const FIRST_CONNECTION_MS = 15_000
+
+/** Connects to the worker, for as long as the backend runs. Returns once it
+ *  answers, or after a while without it: HSI then starts and says it is degraded. */
+export async function connectWorker(): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    events.start(),
+    new Promise<void>(resolve => { timer = setTimeout(resolve, FIRST_CONNECTION_MS) }),
+  ])
+  clearTimeout(timer)
 }
 
-// ── Connect ───────────────────────────────────────────────────────────────────
-
-export async function connectNats(): Promise<void> {
-  const servers = process.env.NATS_URL ?? 'nats://127.0.0.1:4222'
-  const user    = process.env.NATS_USER ?? 'backend'
-  const pass    = process.env.NATS_PASS ?? 'backend-dev'
-
-  // Retry the initial connection for up to 60 s.  systemd's After= guarantees
-  // nats is *started* before us, but not necessarily ready yet.
-  const deadline = Date.now() + 60_000
-  while (true) {
-    try {
-      nc = await connect({ servers, user, pass })
-      break
-    } catch (e: any) {
-      if (Date.now() >= deadline) throw e
-      await new Promise<void>(r => setTimeout(r, 2_000))
-    }
-  }
-  js = jetstream(nc)
-
-  // Ensure the task stream exists (idempotent: the worker does the same).
-  const jsm: JetStreamManager = await jetstreamManager(nc)
-  try {
-    await jsm.streams.add(TASK_STREAM as any)
-  } catch (e: any) {
-    if (e instanceof JetStreamApiError && e.message.includes('stream name already in use')) {
-      await jsm.streams.update('TASKS', TASK_STREAM as any)
-    } else {
-      throw e
-    }
-  }
+export function isWorkerConnected(): boolean {
+  return events.connected
 }
 
-/** What the worker's consumer still holds, or null when NATS cannot say. */
-export async function consumerState(): Promise<{ numPending: number; numAckPending: number } | null> {
+/** The jobs the worker holds, queued or running, or null when it cannot say. */
+export async function workerJobIds(): Promise<Set<string> | null> {
   try {
-    const jsm = await jetstreamManager(nc)
-    const info = await jsm.consumers.info('TASKS', 'root-worker')
-    return { numPending: info.num_pending, numAckPending: info.num_ack_pending }
+    const res = await callWorker('GET', '/jobs', undefined, { timeout: 5_000 })
+    return new Set((JSON.parse(res.data.toString()) as { ids: string[] }).ids)
   } catch {
     return null
   }
-}
-
-// ── Health ────────────────────────────────────────────────────────────────────
-
-export function isNatsConnected(): boolean {
-  return !!nc && !nc.isClosed() && !nc.isDraining()
 }
 
 // ── Publish async job ─────────────────────────────────────────────────────────
@@ -106,10 +61,36 @@ export async function publishJob(
     data: { id: jobId, status: 'pending', action, userId, meta: encodeJobMeta({ kind: jobKind(action), ...defaultMeta(action, payload), ...meta }) },
   })
 
-  const subject = `root.${action}`
-  await js.publish(subject, JSON.stringify({ jobId, ...payload }))
+  try {
+    await queueJob(`root.${action}`, JSON.stringify({ jobId, ...payload }))
+  } catch (err) {
+    // Never left "pending": nothing would ever run it.
+    await prisma.job.update({
+      where: { id: jobId },
+      data: { status: 'failed', error: err instanceof Error ? err.message : String(err), finishedAt: new Date() },
+    })
+    throw err
+  }
 
   return jobId
+}
+
+// A worker that restarts is back within seconds. Sending the job again is
+// safe: the worker runs a given id once.
+const QUEUE_RETRIES = 10
+const QUEUE_RETRY_MS = 1_000
+
+async function queueJob(subject: string, body: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await callWorker('POST', `/jobs/${subject}`, body, { timeout: 10_000 })
+      if (res.status === 202) return
+      throw new Error((JSON.parse(res.data.toString()) as { error?: string }).error ?? 'The worker refused the job')
+    } catch (err) {
+      if (!(err instanceof WorkerUnreachableError) || attempt >= QUEUE_RETRIES) throw err
+      await new Promise(resolve => setTimeout(resolve, QUEUE_RETRY_MS))
+    }
+  }
 }
 
 // ── Sync request-reply ────────────────────────────────────────────────────────
@@ -118,15 +99,22 @@ type WorkerResponse<T> =
   | { ok: true;  result: T }
   | { ok: false; error: string; code?: string }
 
+async function request(subject: string, body: string | Buffer, timeout: number, headers?: Record<string, string>): Promise<WorkerReply> {
+  const res = await callWorker('POST', `/rpc/${subject}`, body, { timeout, headers })
+  // Not a handler's answer: the worker does not know the subject, or could not read the request.
+  if (res.status !== 200) throw new Error(`${subject}: the worker answered ${res.status}`)
+  return res
+}
+
 export async function requestSync<T>(
   subject: string,
   payload: Record<string, unknown>,
   timeout = 10_000,
 ): Promise<T> {
-  const msg = await nc.request(subject, JSON.stringify(payload), { timeout })
+  const res = await request(subject, JSON.stringify(payload), timeout)
   let resp: WorkerResponse<T>
   try {
-    resp = JSON.parse(msg.string()) as WorkerResponse<T>
+    resp = JSON.parse(res.data.toString()) as WorkerResponse<T>
   } catch {
     throw new Error('Invalid worker response')
   }
@@ -168,12 +156,8 @@ export async function requestRead(
   allowedRoot: string,
   timeout = 30_000,
 ): Promise<Buffer> {
-  const msg = await nc.request(
-    'root.fs.read',
-    JSON.stringify({ path, linuxUsername, allowedRoot }),
-    { timeout },
-  )
-  return Buffer.from(msg.data)
+  const res = await request('root.fs.read', JSON.stringify({ path, linuxUsername, allowedRoot }), timeout)
+  return res.data
 }
 
 // Chunked counterpart to requestRead: fetches at most `length` bytes
@@ -190,21 +174,17 @@ export async function requestReadChunk(
   allowedRoot: string,
   timeout = 10_000,
 ): Promise<Buffer> {
-  const msg = await nc.request(
-    'root.fs.read-chunk',
-    JSON.stringify({ path, offset, length, linuxUsername, allowedRoot }),
-    { timeout },
-  )
-  if (msg.headers?.get('X-Chunk-Error')) {
+  const res = await request('root.fs.read-chunk', JSON.stringify({ path, offset, length, linuxUsername, allowedRoot }), timeout)
+  if (res.headers['x-chunk-error']) {
     let resp: { error?: string; code?: string }
     try {
-      resp = JSON.parse(msg.string()) as { error?: string; code?: string }
+      resp = JSON.parse(res.data.toString()) as { error?: string; code?: string }
     } catch {
       throw new Error('Invalid worker error response')
     }
     throw Object.assign(new Error(resp.error ?? 'read-chunk failed'), { code: resp.code })
   }
-  return Buffer.from(msg.data)
+  return res.data
 }
 
 /** A JPEG thumbnail made by the worker as the user (empty: nothing to show), how long a film or a song lasts, and the version of the file it was made from. */
@@ -212,12 +192,12 @@ export async function requestThumb(
   input: { path: string; size: number; linuxUsername: string; allowedRoot: string },
   timeout = 60_000,
 ): Promise<{ data: Buffer; duration: number; version: string }> {
-  const msg = await nc.request('root.fs.thumb', JSON.stringify(input), { timeout })
-  if (msg.headers?.get('X-Chunk-Error')) {
-    const resp = JSON.parse(msg.string()) as { error?: string; code?: string }
+  const res = await request('root.fs.thumb', JSON.stringify(input), timeout)
+  if (res.headers['x-chunk-error']) {
+    const resp = JSON.parse(res.data.toString()) as { error?: string; code?: string }
     throw Object.assign(new Error(resp.error ?? 'thumbnail failed'), { code: resp.code })
   }
-  return { data: Buffer.from(msg.data), duration: Number(msg.headers?.get('X-Duration')) || 0, version: msg.headers?.get('X-Version') ?? '' }
+  return { data: res.data, duration: Number(res.headers['x-duration']) || 0, version: String(res.headers['x-version'] ?? '') }
 }
 
 // Write a chunk at its byte offset into the upload temp file via the worker.
@@ -230,22 +210,18 @@ export async function writeChunk(opts: {
   allowedRoot:   string
   data:          Buffer
 }, timeout = 30_000): Promise<void> {
-  const h = headers()
-  h.set('X-Meta', JSON.stringify({
+  const meta = JSON.stringify({
     uploadId:      opts.uploadId,
     offset:        opts.offset,
     destDir:       opts.destDir,
     linuxUsername: opts.linuxUsername,
     allowedRoot:   opts.allowedRoot,
-  }))
-  const msg = await nc.request(
-    'root.fs.write-chunk',
-    opts.data,
-    { headers: h, timeout },
-  )
+  })
+  // Base64: the folder's name may hold characters a header cannot.
+  const res = await request('root.fs.write-chunk', opts.data, timeout, { 'x-meta': Buffer.from(meta).toString('base64') })
   let resp: { ok: boolean; error?: string; code?: string }
   try {
-    resp = JSON.parse(msg.string()) as { ok: boolean; error?: string; code?: string }
+    resp = JSON.parse(res.data.toString()) as { ok: boolean; error?: string; code?: string }
   } catch {
     throw new Error('Invalid worker response')
   }
@@ -254,10 +230,17 @@ export async function writeChunk(opts: {
   }
 }
 
-// ── Raw subscription (used by SSE streaming routes) ───────────────────────────
+// ── Subscriptions ─────────────────────────────────────────────────────────────
 
-export function natsSubscribe(subject: string): Subscription {
-  return nc.subscribe(subject)
+/** Events of the worker: an exact subject, or a prefix ending in "*". */
+export function workerEvents(pattern: string): WorkerSubscription {
+  return events.subscribe(pattern)
+}
+
+/** The lines of a stream the worker sends to inbox. Open it before asking for
+ *  the stream, so the first lines are not missed. */
+export function workerStream(inbox: string): Promise<WorkerSubscription> {
+  return openWorkerStream(inbox)
 }
 
 // ── Event subscriber ──────────────────────────────────────────────────────────
@@ -315,22 +298,23 @@ export function jobEventUpdate(event: JobRowEvent, now: Date) {
   }
 }
 
-export async function startEventSubscriber(log: FastifyBaseLogger): Promise<void> {
-  const sub = nc.subscribe('events.job.*')
+async function missedEnd(jobId: string): Promise<boolean> {
+  return await prisma.job.count({
+    where: { id: jobId, OR: [{ status: { in: ['pending', 'running'] } }, { error: LOST_JOB_ERROR }] },
+  }) > 0
+}
 
-  for await (const msg of sub) {
+export async function startEventSubscriber(log: FastifyBaseLogger): Promise<void> {
+  for await (const msg of jobEvents) {
     try {
-      let event: JobEvent
-      try {
-        event = JSON.parse(msg.string()) as JobEvent
-      } catch {
-        log.warn('nats: event subscriber received invalid JSON, skipping message')
+      const event = msg.data as JobEvent
+      if (!event?.jobId) {
+        log.warn('worker: job event without jobId, skipping')
         continue
       }
-      if (!event.jobId) {
-        log.warn('nats: event subscriber received message without jobId, skipping')
-        continue
-      }
+      // Sent again after a reconnection: only news if this backend missed it
+      // (or gave the job up for lost).
+      if (msg.replay && !await missedEnd(event.jobId)) continue
       if (event.status === 'progress') {
         // In memory only: once a second per job, the database has no use for it.
         if (event.progress) jobProgress.record(event.jobId, event.progress)
@@ -358,7 +342,7 @@ export async function startEventSubscriber(log: FastifyBaseLogger): Promise<void
         log.info({ jobId: job.id, action: job.action }, 'job finished')
       }
     } catch (e) {
-      log.error(e, 'nats: event subscriber error')
+      log.error(e, 'worker: event subscriber error')
     }
   }
 }

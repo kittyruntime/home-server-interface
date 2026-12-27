@@ -15,10 +15,10 @@ import { currentSmbSettings, desiredShareDefs, effectiveSmbName, syncPlaceAccess
 import { PLAN_OPS, planAuditMeta, type PlanApplyResult, type PlanOp, type PlanStep } from '../../services/storage-plan'
 import { prisma } from '@app/database'
 import { appSources, fetchVolumes, resumeVolume, volumeStates } from '../../services/volume-guard'
-import { requestSync } from '../../nats'
+import { requestSync } from '../../worker'
 
 // Storage router: disks, partitions, RAID, LVM, mounts, SMART. Every procedure is a
-// thin zod-validated proxy over a privileged NATS subject handled by the root-worker
+// thin zod-validated proxy over a privileged subject handled by the root-worker
 // (apps/root-worker/disk.go). Monitoring/sysinfo live in the `system` router instead.
 const zMaintenanceSchedule = z.object({
   every:   z.enum(['off', 'daily', 'weekly', 'monthly']),

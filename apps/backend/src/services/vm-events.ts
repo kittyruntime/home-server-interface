@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { natsSubscribe } from '../nats'
+import { workerEvents } from '../worker'
 import { recordInApp, type NotificationEvent } from './notifications'
 import { log } from '../utils/log'
 
@@ -25,10 +25,8 @@ export function vmNotice(subject: string, payload: unknown, now: Date): Notifica
 export function startVmEvents(): void {
   void (async () => {
     try {
-      for await (const msg of natsSubscribe('events.vm.>')) {
-        let payload: unknown
-        try { payload = msg.json() } catch { continue }
-        const notice = vmNotice(msg.subject, payload, new Date())
+      for await (const msg of workerEvents('events.vm.*')) {
+        const notice = vmNotice(msg.subject, msg.data, new Date())
         if (notice) {
           void recordInApp({ severity: notice.severity, source: notice.source, target: notice.target, message: notice.message, eventType: notice.type })
             .catch(err => log.warn({ err }, 'vm-events: could not record a notification'))

@@ -3,7 +3,7 @@ import { isIP } from 'node:net'
 import { randomUUID } from 'node:crypto'
 import { TRPCError } from '@trpc/server'
 import { router, adminProcedure, protectedProcedure } from '../index'
-import { requestSync } from '../../nats'
+import { requestSync } from '../../worker'
 import {
   resolveShareUsers,
   effectiveSmbName,

@@ -25,7 +25,6 @@
 # Environment overrides (both modes):
 #   APP_NAME              App identifier             (default: hsi)
 #   BACKEND_PORT          API port                   (default: 9001)
-#   NATS_SERVER_VERSION   NATS binary version        (default: v2.10.24)
 #   SKIP_NGINX            Set to 1 to skip nginx     (default: 0)
 #   SKIP_SEED             Set to 1 to skip DB seed   (default: 0)
 #   HSI_LOG_LEVEL         Root worker log level: debug, info, warn, error
@@ -72,7 +71,6 @@ set -- "${ARGS[@]}"
 
 # ── Common environment ─────────────────────────────────────────────────────────
 BACKEND_PORT="${BACKEND_PORT:-9001}"
-NATS_SERVER_VERSION="${NATS_SERVER_VERSION:-v2.10.24}"
 SKIP_NGINX="${SKIP_NGINX:-0}"
 SKIP_SEED="${SKIP_SEED:-0}"
 SKIP_DEPS_INSTALL="${SKIP_DEPS_INSTALL:-0}"
@@ -321,6 +319,7 @@ stage_release() {
   elif curl -fsSL "${CURL_RETRY[@]}" "$url/SHA256SUMS" -o "$DL_DIR/SHA256SUMS" 2>/dev/null; then
     curl -fsSL "${CURL_RETRY[@]}" "$url/SHA256SUMS.sig" -o "$DL_DIR/SHA256SUMS.sig" \
       || die "The release $VERSION has a SHA256SUMS but no SHA256SUMS.sig: refusing it."
+    curl -fsSL "${CURL_RETRY[@]}" "$url/install.sh" -o "$DL_DIR/install.sh" || die "Download failed: $url/install.sh"
     curl -fsSL "${CURL_RETRY[@]}" --progress-bar "$url/$name" -o "$TARBALL" || die "Download failed: $url/$name"
     if ! openssl_can_verify && [[ "$ALLOW_UNSIGNED" == "1" ]]; then
       warn "OpenSSL 3 is missing: installing $VERSION WITHOUT checking its signature (--allow-unsigned)."
@@ -972,6 +971,40 @@ OPTIONAL_DEPS=(
   "virsh:libvirt-daemon-system libvirt-clients qemu-system-x86 qemu-utils ovmf swtpm:virtual machines"
 )
 
+# ensure_fetch_tools: what downloading and verifying a release takes.
+ensure_fetch_tools() {
+  local cmd missing=()
+  for cmd in curl openssl; do command -v "$cmd" &>/dev/null || missing+=("$cmd"); done
+  (( ${#missing[@]} > 0 )) || return 0
+  if [[ "$SKIP_DEPS_INSTALL" == "1" ]] || ! command -v apt-get &>/dev/null; then
+    die "Install them first: apt-get install ${missing[*]}"
+  fi
+  DEBIAN_FRONTEND=noninteractive apt-get update -qq \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing[@]}" >/dev/null \
+    || die "Could not install ${missing[*]}. Install them manually: apt-get install ${missing[*]}"
+}
+
+# run_release_installer: a release is installed by its own install.sh, verified
+# with its archive, as `hsi-worker update apply` does. This script may come from
+# a newer source tree, whose services and Node.js that release does not have.
+run_release_installer() {
+  local status=0
+  info "Running the installer of $VERSION"
+  VERSION="$VERSION" HSI_RELEASE_ARCHIVE="$TARBALL" INSTALL_OPTIONAL="$INSTALL_OPTIONAL" \
+    HSI_ALLOW_UNSIGNED="$ALLOW_UNSIGNED" bash "$DL_DIR/install.sh" </dev/null || status=$?
+  exit "$status"
+}
+
+# node_path_ok <path>: a Node.js of $NODE_VERSION installed by nvm in $NVM_DIR.
+node_path_ok() {
+  local rel=${1#"$NVM_DIR/versions/node/v$NODE_VERSION."}
+  [[ "$rel" != "$1" && "$rel" =~ ^[0-9]+\.[0-9]+/bin/node$ ]]
+}
+
+# has_libatomic: a library, not a command. Node.js 26 does not start without it,
+# and a minimal system does not have it.
+has_libatomic() { [[ "$(ldconfig -p 2>/dev/null)" == *libatomic.so.1* ]]; }
+
 ensure_dependencies() {
   step "Checking host packages"
   local entry cmd pkg missing=()
@@ -980,6 +1013,7 @@ ensure_dependencies() {
     command -v "$cmd" &>/dev/null && continue
     [[ " ${missing[*]} " == *" $pkg "* ]] || missing+=("$pkg")
   done
+  has_libatomic || missing+=(libatomic1)
 
   if (( ${#missing[@]} > 0 )); then
     warn "Missing required packages: ${missing[*]}"
@@ -994,6 +1028,7 @@ ensure_dependencies() {
       cmd=${entry%%:*}
       command -v "$cmd" &>/dev/null || die "'$cmd' is still missing after installing ${entry#*:}."
     done
+    has_libatomic || die "libatomic is still missing after installing libatomic1."
   fi
   success "Required packages present"
 
@@ -1076,6 +1111,8 @@ STAGED_DIR=""
 
 # Fixed paths the update snapshot and the worker share.
 APP_CONF_DIR="/etc/${APP_NAME}"
+# Written by the releases that used NATS (before the worker had its own socket).
+# Only kept so that a rollback to one of them finds it.
 NATS_CONF="$APP_CONF_DIR/nats.conf"
 WORKER_ENV="$APP_CONF_DIR/worker.env"
 BACKUP_CONFIG="$APP_CONF_DIR/backup.json"
@@ -1185,14 +1222,20 @@ trap cleanup_install_exit EXIT
 [[ "$BACKEND_PORT" =~ ^[0-9]{1,5}$ ]] \
   && (( 10#$BACKEND_PORT >= 1 && 10#$BACKEND_PORT <= 65535 )) \
   || die "BACKEND_PORT must be an integer between 1 and 65535."
-[[ "$NATS_SERVER_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-  || die "NATS_SERVER_VERSION must be a tag such as v2.10.24."
 
 # ── Must run as root ───────────────────────────────────────────────────────────
 [[ $EUID -eq 0 ]] || die "Run as root: sudo $0 (or from a root shell)"
 
-# Also re-checked on every update: new releases may need new host tools.
-ensure_dependencies
+# Without a verified archive, this script only fetches the release, then runs the
+# install.sh published with it (run_release_installer), which checks the rest.
+if [[ "$FROM_SOURCE" -eq 0 && -z "${HSI_RELEASE_ARCHIVE:-}" ]]; then
+  FETCH_ONLY=1
+  ensure_fetch_tools
+else
+  FETCH_ONLY=0
+  # Also re-checked on every update: new releases may need new host tools.
+  ensure_dependencies
+fi
 
 # Release mode: the release is resolved, downloaded, verified, extracted and checked
 # before anything on the host changes (lock dir, legacy migration, user, nvm). A
@@ -1218,6 +1261,11 @@ if [[ "$FROM_SOURCE" -eq 0 ]]; then
   find "/var/lib/${APP_NAME}" -maxdepth 1 -name '.download-*' -mmin +1440 -exec rm -rf -- {} + 2>/dev/null || true
   DL_DIR=$(mktemp -d "/var/lib/${APP_NAME}/.download-XXXXXX")
   stage_release
+  # A release without SHA256SUMS (--allow-unsigned) has no installer to trust.
+  if (( FETCH_ONLY )); then
+    if [[ -f "$DL_DIR/install.sh" ]]; then run_release_installer; fi
+    ensure_dependencies
+  fi
   RELEASE_WORKER_BIN="${RELEASE_APP_NAME}-worker"
   release_stage_complete "$RELEASE_STAGE" "$RELEASE_WORKER_BIN" \
     || die "Release archive is incomplete."
@@ -1288,11 +1336,27 @@ migrate_service_names() {
     info "Removed legacy binary /usr/local/bin/${APP_NAME}-root-worker"
   fi
   if (( changed )); then systemctl daemon-reload; fi
-  # The target starts NATS now; a direct multi-user.target link would be a
-  # second boot path.
-  if systemctl is-enabled "${APP_NAME}-nats" 2>/dev/null | grep -qx enabled; then
-    systemctl disable "${APP_NAME}-nats" 2>/dev/null || true
-  fi
+}
+
+# retire_nats: releases before the worker had its own socket ran a NATS server.
+# Its unit goes; a rollback brings it back from the snapshot, so the binary, its
+# user and its settings stay.
+retire_nats() {
+  local unit="${APP_NAME}-nats.service"
+  [[ -e "/etc/systemd/system/$unit" ]] || return 0
+  systemctl stop "$unit" 2>/dev/null || true
+  systemctl disable "$unit" 2>/dev/null || true
+  rm -f "/etc/systemd/system/$unit"
+  systemctl daemon-reload
+  # NATS exits with an error when stopped: do not leave a failed unit behind.
+  systemctl reset-failed "$unit" 2>/dev/null || true
+  info "NATS is no longer used: $unit removed"
+}
+
+# clear_nats_jobs: jobs still waiting in NATS when it was retired were reported
+# as failed. They must not run if an older release is installed again later.
+clear_nats_jobs() {
+  rm -rf -- "/var/lib/${APP_NAME}/nats/jetstream"
 }
 
 migrate_legacy_app_install() {
@@ -1434,7 +1498,7 @@ if [[ "$FROM_SOURCE" -eq 1 ]]; then
 
   step "Checking prerequisites"
   check_cmd() { command -v "$1" &>/dev/null || die "'$1' not found. $2"; success "$1 found"; }
-  check_cmd node    "Install Node.js 22.12+ from https://nodejs.org/"
+  check_cmd node    "Install Node.js 24+ from https://nodejs.org/"
   check_cmd pnpm    "Install pnpm: npm install -g pnpm"
   # go.mod is the only place that says which Go the worker needs.
   GO_REQUIRED=$(awk '$1 == "go" { print $2; exit }' "$APP_DIR/apps/root-worker/go.mod")
@@ -1443,9 +1507,8 @@ if [[ "$FROM_SOURCE" -eq 1 ]]; then
 
   NODE_VERSION_RAW=$(node --version)
   NODE_VERSION_RAW="${NODE_VERSION_RAW#v}"
-  IFS=. read -r NODE_MAJOR NODE_MINOR _ <<< "$NODE_VERSION_RAW"
-  if ! (( (NODE_MAJOR == 22 && NODE_MINOR >= 12) || NODE_MAJOR > 22 )); then
-    die "Node.js 22.12+ required, found $(node --version)"
+  if (( ${NODE_VERSION_RAW%%.*} < 24 )); then
+    die "Node.js 24+ required, found $(node --version)"
   fi
   # Asked in the worker's directory: Go 1.21+ fetches the version go.mod asks
   # for, unless GOTOOLCHAIN=local forbids it (go then fails here).
@@ -1468,7 +1531,7 @@ else
 
   INSTALL_DIR="${INSTALL_DIR:-/opt/${APP_NAME}}"
   APP_USER="${APP_USER:-${APP_NAME}}"
-  NODE_VERSION="22"
+  NODE_VERSION="26"
 
   [[ "$APP_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] \
     || die "APP_USER is not a safe Linux account name."
@@ -1543,6 +1606,12 @@ else
 
   app_exec "nvm install $NODE_VERSION && nvm alias default $NODE_VERSION"
   NODE_BIN=$(app_exec "nvm which $NODE_VERSION")
+  # Before anything is stopped or replaced: a Node.js that cannot run here
+  # leaves the installed version as it was.
+  # Never run as root: the app user owns this file. Its path goes into a systemd
+  # unit, so it must be exactly where nvm puts it.
+  node_path_ok "$NODE_BIN" || die "Unexpected Node.js path from nvm: $NODE_BIN"
+  app_exec "'$NODE_BIN' --version" >/dev/null || die "Node.js $NODE_VERSION does not start on this machine."
   success "Node: $NODE_BIN"
 
   # An update killed midway is rolled back before anything else (the recovery takes
@@ -1851,40 +1920,11 @@ chown -h "$APP_USER:" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
 
 # =============================================================================
-# COMMON: install NATS server binary
+# COMMON: configuration (hsi.toml, worker.env, the worker's socket)
 # =============================================================================
-step "Installing NATS server ($NATS_SERVER_VERSION)"
+step "Configuring the worker"
 
-if command -v nats-server &>/dev/null && \
-   nats-server --version 2>/dev/null | grep -qF "${NATS_SERVER_VERSION#v}"; then
-  success "nats-server $NATS_SERVER_VERSION already installed"
-else
-  NATS_ARCH=$(release_arch) || die "No nats-server build for $(uname -m): HSI runs on amd64 and arm64."
-  NATS_TMP=$(mktemp -d)
-  NATS_DL="https://github.com/nats-io/nats-server/releases/download/${NATS_SERVER_VERSION}/nats-server-${NATS_SERVER_VERSION}-linux-${NATS_ARCH}.tar.gz"
-  curl -fsSL "${CURL_RETRY[@]}" --progress-bar "$NATS_DL" -o "$NATS_TMP/nats.tar.gz" \
-    || die "Failed to download nats-server"
-  tar -xzf "$NATS_TMP/nats.tar.gz" -C "$NATS_TMP" --strip-components=1
-  systemctl stop "${APP_NAME}-nats" 2>/dev/null || true
-  install -m 755 "$NATS_TMP/nats-server" /usr/local/bin/nats-server
-  rm -rf "$NATS_TMP"
-  success "Installed: /usr/local/bin/nats-server"
-fi
-
-if ! id "nats" &>/dev/null; then
-  useradd -r -s /usr/sbin/nologin nats
-  success "Created system user 'nats'"
-fi
-
-# =============================================================================
-# COMMON: configure NATS (credentials, nats.conf, worker.env)
-# =============================================================================
-step "Configuring NATS"
-
-NATS_DATA_DIR="/var/lib/${APP_NAME}/nats"
-
-mkdir -p "$APP_CONF_DIR" "$NATS_DATA_DIR"
-chown nats: "$NATS_DATA_DIR"
+mkdir -p "$APP_CONF_DIR"
 
 # Settings an administrator edits by hand, read by the dashboard server.
 # Written once with the defaults; an update never overwrites it.
@@ -1899,61 +1939,6 @@ TOML
   chmod 644 "$APP_CONF_DIR/hsi.toml"
 fi
 
-# Generated again when a power cut left the file empty or partial: everything
-# that uses these passwords is written again below from this file.
-if ! grep -qs '^NATS_BACKEND_PASS=.' "$APP_CONF_DIR/.nats-credentials" \
-  || ! grep -qs '^NATS_WORKER_PASS=.' "$APP_CONF_DIR/.nats-credentials"; then
-  NATS_BACKEND_PASS=$(openssl rand -hex 32)
-  NATS_WORKER_PASS=$(openssl rand -hex 32)
-  printf 'NATS_BACKEND_PASS=%s\nNATS_WORKER_PASS=%s\n' \
-    "$NATS_BACKEND_PASS" "$NATS_WORKER_PASS" \
-    > "$APP_CONF_DIR/.nats-credentials"
-  chmod 600 "$APP_CONF_DIR/.nats-credentials"
-  success "Generated NATS credentials → $APP_CONF_DIR/.nats-credentials"
-else
-  warn "NATS credentials already exist, reusing"
-fi
-
-# shellcheck source=/dev/null
-source "$APP_CONF_DIR/.nats-credentials"
-
-cat > "$NATS_CONF" <<EOF
-# NATS configuration, generated by install.sh on $(date)
-# The backend and the worker run on this server: never reachable from the network.
-listen: 127.0.0.1:4222
-max_payload: 67108864  # 64 MB
-
-jetstream {
-  store_dir: "$NATS_DATA_DIR"
-}
-
-authorization {
-  users: [
-    {
-      user: "backend"
-      password: "$NATS_BACKEND_PASS"
-      permissions: {
-        publish:   [ "root.>", "_INBOX.>", "\$JS.>" ]
-        subscribe: [ "events.>", "_INBOX.>", "\$JS.>" ]
-      }
-    }
-    {
-      user: "worker"
-      password: "$NATS_WORKER_PASS"
-      permissions: {
-        # root.health: the update health gate asks the running worker with
-        # these credentials.
-        publish:   [ "events.>", "root.health", "_INBOX.>", "\$JS.>" ]
-        subscribe: [ "root.>", "_INBOX.>", "\$JS.>" ]
-      }
-    }
-  ]
-}
-EOF
-chmod 640 "$NATS_CONF"
-chown root:nats "$NATS_CONF"
-success "NATS config → $NATS_CONF"
-
 # Configuration backups (#1) are staged in a directory only the backend user
 # and root can read; it must exist before the backend unit names it.
 BACKUP_STAGING_DIR="/var/lib/${APP_NAME}/backup-staging"
@@ -1962,10 +1947,12 @@ install -d -m 0700 -o "$APP_USER" "$BACKUP_STAGING_DIR"
 # Keep a log level the admin set in worker.env across updates.
 WORKER_LOG_LEVEL="${HSI_LOG_LEVEL:-$(grep -s '^HSI_LOG_LEVEL=' "$WORKER_ENV" | cut -d= -f2 || true)}"
 [[ "${WORKER_LOG_LEVEL:-info}" =~ ^(debug|info|warn|error)$ ]] || WORKER_LOG_LEVEL=info
+# The server talks to the worker through this socket; only its user can open it.
+WORKER_SOCKET="/run/${APP_NAME}-worker.sock"
 cat > "$WORKER_ENV" <<EOF
-NATS_URL=nats://127.0.0.1:4222
-NATS_USER=worker
-NATS_PASS=$NATS_WORKER_PASS
+HSI_WORKER_SOCKET=$WORKER_SOCKET
+HSI_SOCKET_USER=$APP_USER
+HSI_JOBS_DIR=/var/lib/${APP_NAME}/jobs
 HSI_LOG_LEVEL=${WORKER_LOG_LEVEL:-info}
 HSI_MAINTENANCE_CONFIG=$APP_CONF_DIR/maintenance.json
 HSI_MAINTENANCE_STATE=/var/lib/${APP_NAME}/maintenance-state.json
@@ -1988,15 +1975,11 @@ EOF
 chmod 600 "$WORKER_ENV"
 success "Worker env → $WORKER_ENV"
 
-for VAR in NATS_URL NATS_USER NATS_PASS; do
+for VAR in NATS_URL NATS_USER NATS_PASS HSI_WORKER_SOCKET; do
   sed -i "/^${VAR}=/d" "$ENV_FILE"
 done
-cat >> "$ENV_FILE" <<EOF
-NATS_URL=nats://127.0.0.1:4222
-NATS_USER=backend
-NATS_PASS=$NATS_BACKEND_PASS
-EOF
-success "Backend NATS credentials → $ENV_FILE"
+echo "HSI_WORKER_SOCKET=$WORKER_SOCKET" >> "$ENV_FILE"
+success "Worker socket → $WORKER_SOCKET"
 
 # =============================================================================
 # COMMON: install systemd services
@@ -2027,46 +2010,26 @@ $LOG_DIR/*.log {
 ROTATE
 
 migrate_service_names
+retire_nats
 
-# The stack: hsi.target starts, stops and restarts NATS, the worker and the
+# The stack: hsi.target starts, stops and restarts the worker and the
 # server together (PartOf=); each service can still be managed on its own.
 # Only the target is enabled at boot. Timers and the update units stay
 # outside, so stopping the stack never kills a running update.
 cat > /etc/systemd/system/${APP_NAME}.target <<EOF
 [Unit]
-Description=${APP_NAME} stack (NATS, worker, server)
-Wants=${APP_NAME}-nats.service ${APP_NAME}-worker.service ${APP_NAME}-server.service
-After=${APP_NAME}-nats.service ${APP_NAME}-worker.service ${APP_NAME}-server.service
+Description=${APP_NAME} stack (worker, server)
+Wants=${APP_NAME}-worker.service ${APP_NAME}-server.service
+After=${APP_NAME}-worker.service ${APP_NAME}-server.service
 
 [Install]
 WantedBy=multi-user.target
 EOF
 
-cat > /etc/systemd/system/${APP_NAME}-nats.service <<EOF
-[Unit]
-Description=${APP_NAME} NATS JetStream Server
-After=network.target
-PartOf=${APP_NAME}.target
-
-[Service]
-ExecStart=/usr/local/bin/nats-server --config $NATS_CONF
-ExecStartPost=/bin/bash -c 'for i in \$(seq 1 30); do bash -c "echo >/dev/tcp/127.0.0.1/4222" 2>/dev/null && exit 0; sleep 1; done; exit 1'
-User=nats
-Restart=on-failure
-RestartSec=5
-StandardOutput=journal
-StandardError=journal
-SyslogIdentifier=${APP_NAME}-nats
-
-[Install]
-WantedBy=${APP_NAME}.target
-EOF
-
 cat > /etc/systemd/system/${APP_NAME}-worker.service <<EOF
 [Unit]
 Description=${APP_NAME} worker (root)
-After=network.target ${APP_NAME}-nats.service
-Requires=${APP_NAME}-nats.service
+After=network.target
 PartOf=${APP_NAME}.target
 
 [Service]
@@ -2169,8 +2132,8 @@ cat > /etc/systemd/system/${APP_NAME}-server.service <<EOF
 [Unit]
 Description=${APP_NAME} server
 Documentation=https://github.com/${REPO}
-After=network.target ${APP_NAME}-nats.service ${APP_NAME}-worker.service
-Requires=${APP_NAME}-nats.service ${APP_NAME}-worker.service
+After=network.target ${APP_NAME}-worker.service
+Requires=${APP_NAME}-worker.service
 PartOf=${APP_NAME}.target
 StartLimitIntervalSec=0
 
@@ -2290,7 +2253,7 @@ systemctl enable "${APP_NAME}.target"
 systemctl enable --now "${APP_NAME}-maintenance.timer"
 # Restart each service explicitly so it runs the new files even when the
 # target was already active, then make sure the target itself is started.
-systemctl restart "${APP_NAME}-nats" "${APP_NAME}-worker" "${APP_NAME}-server"
+systemctl restart "${APP_NAME}-worker" "${APP_NAME}-server"
 systemctl start "${APP_NAME}.target"
 # A new Caddy binary only takes effect once the proxy restarts.
 if [[ "${CADDY_UPDATED:-0}" == 1 ]] && systemctl is-active --quiet "${APP_NAME}-caddy"; then
@@ -2372,7 +2335,6 @@ Environment=APP_NAME=${APP_NAME}
 Environment=INSTALL_DIR=${INSTALL_DIR}
 Environment=APP_USER=${APP_USER}
 Environment=BACKEND_PORT=${BACKEND_PORT}
-Environment=NATS_SERVER_VERSION=${NATS_SERVER_VERSION}
 Environment=SKIP_NGINX=${SKIP_NGINX}
 Environment=SKIP_SEED=${SKIP_SEED}
 Environment=HSI_PENDING_UPDATE=${DB_DIR}/.pending-update
@@ -2423,6 +2385,7 @@ EOF
       # A reinstall is a result too: the status no longer shows an older one.
       worker_update "$NEW_WORKER" repaired "$VERSION" || warn "Could not record the reinstall of $VERSION."
     fi
+    clear_nats_jobs
     success "$VERSION is healthy"
   else
     HEALTH_REASON=$(grep -v '^{' <<<"$HEALTH_OUT" | tail -n 1)
@@ -2445,6 +2408,7 @@ if [[ "$FROM_SOURCE" -eq 1 ]]; then
   echo "v${PKG_VERSION}" > "$APP_DIR/VERSION"
   chown "$APP_USER:" "$APP_DIR/VERSION"
   success "Version recorded → $APP_DIR/VERSION"
+  clear_nats_jobs
 fi
 
 cleanup_legacy_app_units
@@ -2604,7 +2568,6 @@ echo -e "    systemctl status ${APP_NAME}.target        # whole stack"
 echo -e "    systemctl restart ${APP_NAME}.target       # restart everything"
 echo -e "    systemctl status ${APP_NAME}-server        # backend"
 echo -e "    systemctl status ${APP_NAME}-worker        # privileged worker"
-echo -e "    systemctl status ${APP_NAME}-nats          # message bus"
 echo -e "    tail -f ${LOG_DIR}/app.log               # backend logs"
 echo -e "    tail -f ${LOG_DIR}/root-worker.log       # worker logs"
 if [[ "$FROM_SOURCE" -eq 1 ]]; then

@@ -21,7 +21,7 @@ import { mcpRoutes } from './mcp/route'
 import { assistantRoutes } from './assistant/route'
 import { serveDashboard } from './services/dashboard-files'
 import { loggerOptions, setLogger } from './utils/log'
-export { connectNats, startEventSubscriber } from './nats'
+export { connectWorker, startEventSubscriber } from './worker'
 
 // Resolve dashboard dist: configurable via env (supports relative paths resolved from CWD),
 // defaults to public/ next to server.js in the production layout.

@@ -388,7 +388,7 @@ func runCheck(repoID string, full bool, now func() time.Time) error {
 const backupUsage = "usage: backup run <planId> [--manual] | check <repoId> [--full] | restore <requestFile>"
 
 // runBackupCLI is `hsi-worker backup run|check|restore`, called by the hsi-backup@
-// units without NATS or the backend.
+// units without the backend.
 func runBackupCLI(args []string) int {
 	stop := catchInterrupts()
 	defer stop()

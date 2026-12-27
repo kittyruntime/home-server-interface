@@ -1,5 +1,5 @@
 import { prisma } from '@app/database'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 import { log } from '../utils/log'
 import { reconcileSource, type CheckOutcome } from './alert-sampler'
 import { readSensors, type Sensor } from './hw-sensors'

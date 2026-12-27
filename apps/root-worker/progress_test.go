@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 func TestTreeSizeCountsRegularFilesOnly(t *testing.T) {
@@ -70,7 +68,7 @@ func TestUnzipTotalIsTheUncompressedSize(t *testing.T) {
 func TestProgressIsPublishedWhileItMoves(t *testing.T) {
 	var events []jobEvent
 	prev := publishEvent
-	publishEvent = func(_ *nats.Conn, _ string, data []byte) error {
+	publishEvent = func(_ *busConn, _ string, data []byte) error {
 		var ev jobEvent
 		_ = json.Unmarshal(data, &ev)
 		events = append(events, ev)

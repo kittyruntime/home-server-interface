@@ -9,8 +9,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-
-	"github.com/nats-io/nats.go"
 )
 
 // ── Remote mounts: an NFS export or an SMB share of another machine ─────────
@@ -356,7 +354,7 @@ func planRemoteMountRemove(raw json.RawMessage) (*opPlan, *fsError) {
 	return &opPlan{Op: "mount.remote.remove", Steps: steps, Observed: map[string]string{"fstab": current}}, nil
 }
 
-func handleRemoteMounts(nc *nats.Conn, msg *nats.Msg) {
+func handleRemoteMounts(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, map[string]any{"mounts": listRemoteMounts()})
 }
 

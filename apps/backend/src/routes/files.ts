@@ -6,7 +6,7 @@ import { Readable } from 'node:stream'
 import { join, basename, normalize } from 'node:path'
 import { verifyFileToken, verifyWallpaperToken } from '../trpc/auth'
 import { prisma } from '@app/database'
-import { jobEndSignal, publishJob, requestReadChunk, requestSync, writeChunk } from '../nats'
+import { jobEndSignal, publishJob, requestReadChunk, requestSync, writeChunk } from '../worker'
 import { isWithinRoot } from '../utils/fs-guard'
 import { guessMime, isInlineSafe } from '../utils/mime'
 import {
@@ -165,7 +165,7 @@ async function waitForCleanupCompletion(jobId: string): Promise<boolean> {
         select: { status: true },
       })
       if (job?.status === 'completed') return true
-      // A failed attempt can still be redelivered by JetStream, so keep waiting
+      // A failed attempt can still be followed by a late one, so keep waiting
       // within the bounded window. If it never completes, the caller retains the
       // cancelled state/tombstone and a late retry cannot hit a reused id.
       await signal.ended

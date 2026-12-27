@@ -7,8 +7,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── ZFS (lot 1) ──────────────────────────────────────────────────────────────
@@ -622,10 +620,10 @@ func zfsImportScan() []zfsImportable {
 	return pools
 }
 
-func handleZfsList(nc *nats.Conn, msg *nats.Msg) {
+func handleZfsList(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, zfsSnapshot())
 }
 
-func handleZfsImportScan(nc *nats.Conn, msg *nats.Msg) {
+func handleZfsImportScan(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, map[string]any{"pools": zfsImportScan()})
 }

@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"log/slog"
 	"testing"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 func TestParseLogLevel(t *testing.T) {
@@ -27,9 +25,9 @@ func TestParseLogLevel(t *testing.T) {
 }
 
 func TestServeSyncRecoversPanics(t *testing.T) {
-	// A nil *nats.Conn makes replyErr's Publish fail; the point is that the
+	// A nil *busConn makes replyErr's Publish fail; the point is that the
 	// panic is recovered and does not crash the test process.
-	serveSync(nil, "root.test.panic", func(_ *nats.Conn, _ *nats.Msg) { panic("boom") }, &nats.Msg{})
+	serveSync(nil, "root.test.panic", func(_ *busConn, _ *busMsg) { panic("boom") }, &busMsg{})
 }
 
 func TestLogLineShape(t *testing.T) {

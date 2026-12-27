@@ -1,5 +1,5 @@
 import { prisma } from '@app/database'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 import { buildVolumes, type VDev, type VolumeInput } from './volumes'
 import { log } from '../utils/log'
 

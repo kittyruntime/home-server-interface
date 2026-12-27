@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import crypto from 'node:crypto'
-import { requestSync, natsSubscribe } from '../nats'
+import { requestSync, workerStream } from '../worker'
 import { authenticateRequest } from '../utils/request-auth'
 
 export async function containerRoutes(app: FastifyInstance) {
@@ -30,12 +30,12 @@ export async function containerRoutes(app: FastifyInstance) {
     const inbox = `_INBOX.logs.${crypto.randomUUID()}`
 
     // Subscribe before sending the request so we don't miss early lines.
-    const sub = natsSubscribe(inbox)
-
+    let sub: Awaited<ReturnType<typeof workerStream>> | undefined
     try {
+      sub = await workerStream(inbox)
       await requestSync('root.container.logs', { containerName: name, tail: 300, inbox }, 10_000)
     } catch (e: any) {
-      sub.unsubscribe()
+      sub?.unsubscribe()
       reply.status(502).send(e.message ?? 'Failed to start log stream')
       return
     }
@@ -58,16 +58,12 @@ export async function containerRoutes(app: FastifyInstance) {
     try {
       for await (const msg of sub) {
         if (closed) break
-        const text = msg.string()
         try {
-          reply.raw.write(`data: ${text}\n\n`)
+          reply.raw.write(`data: ${JSON.stringify(msg.data)}\n\n`)
         } catch {
           break
         }
-        try {
-          const parsed = JSON.parse(text) as { done?: boolean }
-          if (parsed.done) break
-        } catch {}
+        if ((msg.data as { done?: boolean }).done) break
       }
     } finally {
       if (!closed) reply.raw.end()

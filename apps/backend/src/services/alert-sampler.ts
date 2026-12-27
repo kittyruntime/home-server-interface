@@ -1,7 +1,7 @@
 import { prisma } from '@app/database'
 import { uptime } from 'node:os'
 import { leavesOf, type ZfsInfo, type ZfsPool } from './zfs-volumes'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 import { dispatchEvent, type NotificationEvent, type Severity } from './notifications'
 import { log } from '../utils/log'
 import { BACKUP_ALERT_SOURCE, backupFindings, backupTargets, type BackupStatus } from './backup-status'

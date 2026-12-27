@@ -4,8 +4,6 @@ import (
 	"context"
 	"os/exec"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // dockerState tells the dashboard whether apps can run, and why not. Each
@@ -43,6 +41,6 @@ func runWithTimeout(name string, args ...string) ([]byte, error) {
 	return commandContext(ctx, name, args...).CombinedOutput()
 }
 
-func handleDockerStatus(nc *nats.Conn, msg *nats.Msg) {
+func handleDockerStatus(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, checkDocker(exec.LookPath, runWithTimeout))
 }

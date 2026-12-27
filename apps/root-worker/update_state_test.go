@@ -32,7 +32,7 @@ func setupUpdateEnv(t *testing.T) *updateEnv {
 		db:         filepath.Join(root, "opt", "database", "data", "hsi.db"),
 	}
 	for k, v := range map[string]string{
-		"HSI_UPDATE_STATE": e.state, "HSI_INSTALL_DIR": e.install, "HSI_SYSTEMD_DIR": e.systemd,
+		"HSI_JOBS_DIR": filepath.Join(root, "jobs"), "HSI_UPDATE_STATE": e.state, "HSI_INSTALL_DIR": e.install, "HSI_SYSTEMD_DIR": e.systemd,
 		"HSI_WORKER_ENV": e.workerEnv, "HSI_BACKEND_ENV": e.backendEnv, "HSI_NATS_CONF": e.natsConf,
 		"HSI_TLS_DIR": e.tls, "HSI_BACKUP_CONFIG": e.backupConf, "HSI_UPDATE_DB": e.db, "HSI_UNIT_PREFIX": "hsi",
 	} {
@@ -72,24 +72,24 @@ func fakeSystemctl(t *testing.T) *[]string {
 }
 
 // fakeHealth swaps both probes; nil funcs mean healthy.
-func fakeHealth(t *testing.T, httpErr, natsErr func() error) {
+func fakeHealth(t *testing.T, httpErr, workerErr func() error) {
 	t.Helper()
-	prevHTTP, prevNATS, prevTimeout, prevInterval := httpHealth, natsHealth, healthTimeout, healthInterval
+	prevHTTP, prevWorker, prevTimeout, prevInterval := httpHealth, workerHealth, healthTimeout, healthInterval
 	httpHealth = func(healthTarget) error {
 		if httpErr != nil {
 			return httpErr()
 		}
 		return nil
 	}
-	natsHealth = func() error {
-		if natsErr != nil {
-			return natsErr()
+	workerHealth = func() error {
+		if workerErr != nil {
+			return workerErr()
 		}
 		return nil
 	}
 	healthTimeout, healthInterval = 50*time.Millisecond, 10*time.Millisecond
 	t.Cleanup(func() {
-		httpHealth, natsHealth, healthTimeout, healthInterval = prevHTTP, prevNATS, prevTimeout, prevInterval
+		httpHealth, workerHealth, healthTimeout, healthInterval = prevHTTP, prevWorker, prevTimeout, prevInterval
 	})
 }
 

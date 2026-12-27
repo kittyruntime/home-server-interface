@@ -3,8 +3,6 @@ package main
 import (
 	"encoding/json"
 	"testing"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 func TestJobStartedPublishesRunning(t *testing.T) {
@@ -14,7 +12,7 @@ func TestJobStartedPublishesRunning(t *testing.T) {
 	}
 	var got []sent
 	prev := publishEvent
-	publishEvent = func(_ *nats.Conn, subject string, data []byte) error {
+	publishEvent = func(_ *busConn, subject string, data []byte) error {
 		got = append(got, sent{subject, data})
 		return nil
 	}

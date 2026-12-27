@@ -5,7 +5,7 @@ import { catalogUpdateFor } from '../../services/app-update'
 import { TRPCError } from '@trpc/server'
 import { router, adminProcedure } from '../index'
 import { lanAddress, callerIp } from '../../services/lan-address'
-import { publishJob, requestSync } from '../../nats'
+import { publishJob, requestSync } from '../../worker'
 import {
   containerStats, listStacks, getStack, stackExists, writeStack,
   dockerContainers, type DockerContainerLite,

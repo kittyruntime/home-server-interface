@@ -14,6 +14,7 @@ import (
 	"image/draw"
 	"image/jpeg"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,8 +22,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	"github.com/nats-io/nats.go"
 )
 
 const (
@@ -395,7 +394,7 @@ func readable(user userCtx, path string) (*readableResult, *fsError) {
 	return &readableResult{Type: "file", Size: info.Size(), Mtime: info.ModTime().UTC().Format(time.RFC3339Nano), Version: version}, nil
 }
 
-func handleReadable(nc *nats.Conn, msg *nats.Msg) {
+func handleReadable(nc *busConn, msg *busMsg) {
 	var req syncMsg
 	if err := json.Unmarshal(msg.Data, &req); err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})
@@ -420,7 +419,7 @@ func handleReadable(nc *nats.Conn, msg *nats.Msg) {
 
 // handleThumb answers with the bytes of the JPEG (none when there is no
 // picture) and the duration in a header, as read-chunk does with its bytes.
-func handleThumb(nc *nats.Conn, msg *nats.Msg) {
+func handleThumb(nc *busConn, msg *busMsg) {
 	go func() {
 		wait := time.NewTimer(thumbQueue)
 		defer wait.Stop()
@@ -463,7 +462,7 @@ func handleThumb(nc *nats.Conn, msg *nats.Msg) {
 			return
 		}
 		data, duration := makeThumb(ctx, user, f, req.Size)
-		h := nats.Header{}
+		h := http.Header{}
 		h.Set("X-Version", version)
 		if duration > 0 {
 			h.Set("X-Duration", strconv.FormatFloat(duration, 'f', 1, 64))
@@ -473,6 +472,6 @@ func handleThumb(nc *nats.Conn, msg *nats.Msg) {
 			replyChunkErr(nc, msg.Reply, &fsError{Code: "ETIMEDOUT", Message: "the thumbnail took too long"})
 			return
 		}
-		_ = nc.PublishMsg(&nats.Msg{Subject: msg.Reply, Data: data, Header: h})
+		_ = nc.PublishMsg(&busMsg{Subject: msg.Reply, Data: data, Header: h})
 	}()
 }

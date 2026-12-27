@@ -101,6 +101,22 @@ fresh staged
 ( stage_release ) > "$TMP/staged.out" 2>&1; rc=$?
 check "signed release is staged" '[[ $rc -eq 0 && -f "$DL_DIR/release/server.js" && -x "$DL_DIR/release/bin/hsi-worker" ]]'
 
+# 7b. The release's own installer runs, verified, with the archive already checked.
+fresh own-installer
+cat > "$SERVED/install.sh" <<'SH'
+#!/bin/bash
+echo "own installer of $VERSION, archive $(basename "$HSI_RELEASE_ARCHIVE"), optional $INSTALL_OPTIONAL, unsigned $HSI_ALLOW_UNSIGNED"
+[[ -f "$HSI_RELEASE_ARCHIVE" ]] && exit 7
+SH
+(cd "$SERVED" && sha256sum "$NAME" install.sh > SHA256SUMS); sign "$SERVED" "$DEV_KEY"
+eval "$(sed -n '/^run_release_installer() {$/,/^}$/p' "$ROOT/scripts/install.sh")"
+out="$( (INSTALL_OPTIONAL=all; stage_release >/dev/null 2>&1; run_release_installer; echo not-reached) 2>&1)"; rc=$?
+check "the release's own installer runs, and its status is kept" '[[ $rc -eq 7 && "$out" == *"own installer of $VERSION, archive $NAME, optional all, unsigned 0"* && "$out" != *not-reached* ]]'
+fresh tampered-installer
+echo 'echo evil' >> "$SERVED/install.sh"
+out="$( (stage_release) 2>&1)"; rc=$?
+check "a tampered installer is refused" '[[ $rc -ne 0 && "$out" == *"do not match SHA256SUMS"* && ! -e "$DL_DIR/release" ]]'
+
 # 8. No SHA256SUMS: refused, unless --allow-unsigned (with a warning).
 fresh unsigned
 rm "$SERVED/SHA256SUMS" "$SERVED/SHA256SUMS.sig"

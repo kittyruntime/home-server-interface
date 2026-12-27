@@ -6,7 +6,7 @@ import { TRPCError } from '@trpc/server'
 import { router, protectedProcedure, publicProcedure } from '../index'
 import { checkPathPerm } from './fs'           // see Step 2: must be exported
 import { verifyShareToken, signShareToken } from '../auth'
-import { requestSync } from '../../nats'
+import { requestSync } from '../../worker'
 
 // URL-safe random slug, ~22 chars, independent of the row uuid.
 export function randomToken(): string {
@@ -262,7 +262,7 @@ async function assertOwnerOrAdmin(ctx: any, id: string) {
 
 // Privileged stat helper (mirrors fs.ts readText's stat call).
 async function requestStat(path: string, linuxUsername: string, allowedRoot: string): Promise<{ type: string; size: number | null }> {
-  const { requestSync } = await import('../../nats')
+  const { requestSync } = await import('../../worker')
   return requestSync<{ type: string; size: number | null }>(
     'root.fs.stat',
     { path, linuxUsername, allowedRoot },

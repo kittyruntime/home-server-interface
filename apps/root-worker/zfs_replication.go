@@ -16,8 +16,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-
-	"github.com/nats-io/nats.go"
 )
 
 // ── ZFS replication ──────────────────────────────────────────────────────────
@@ -413,7 +411,7 @@ func runReplicationRules() []taskResult {
 	return out
 }
 
-// ── Plans and NATS ───────────────────────────────────────────────────────────
+// ── Plans and requests ───────────────────────────────────────────────────────────
 
 func replRulesStep(next []replRule, summary string) planStep {
 	before, _ := os.ReadFile(zfsReplicationRulesPath())
@@ -513,7 +511,7 @@ func planZfsReplicationRemove(raw json.RawMessage) (*opPlan, *fsError) {
 		"Stop replicating "+gone.Source+". The copies made on "+gone.Target.Dataset+" are kept")}, Observed: map[string]string{}}, nil
 }
 
-func handleZfsReplicationList(nc *nats.Conn, msg *nats.Msg) {
+func handleZfsReplicationList(nc *busConn, msg *busMsg) {
 	rules := loadReplRules()
 	if rules == nil {
 		rules = []replRule{}
@@ -523,7 +521,7 @@ func handleZfsReplicationList(nc *nats.Conn, msg *nats.Msg) {
 
 // handleZfsReplicationRun starts a rule now and answers at once; the outcome
 // lands in the state the list reads.
-func handleZfsReplicationRun(nc *nats.Conn, msg *nats.Msg) {
+func handleZfsReplicationRun(nc *busConn, msg *busMsg) {
 	var req struct {
 		ID string `json:"id"`
 	}

@@ -47,13 +47,13 @@ func TestWaitHealthyRecoversWithinTimeout(t *testing.T) {
 // A version before the health contract existed has no root.health: its worker unit is checked instead.
 func TestWaitHealthyLegacyChecksWorkerUnit(t *testing.T) {
 	calls := fakeSystemctl(t)
-	natsCalled := false
-	fakeHealth(t, nil, func() error { natsCalled = true; return errors.New("no responders") })
+	workerCalled := false
+	fakeHealth(t, nil, func() error { workerCalled = true; return errors.New("no responders") })
 	if err := waitHealthy(healthTarget{Version: "v1.66.0", Legacy: true, Timeout: 50 * time.Millisecond, Interval: 10 * time.Millisecond}); err != nil {
 		t.Fatal(err)
 	}
-	if natsCalled || len(*calls) == 0 || (*calls)[0] != "is-active --quiet hsi-worker.service" {
-		t.Fatalf("nats called %v, systemctl %v", natsCalled, *calls)
+	if workerCalled || len(*calls) == 0 || (*calls)[0] != "is-active --quiet hsi-worker.service" {
+		t.Fatalf("worker asked %v, systemctl %v", workerCalled, *calls)
 	}
 }
 
@@ -72,30 +72,30 @@ func healthServer(t *testing.T, code *int, body *string) *httptest.Server {
 }
 
 func TestHttpHealthRejectsWrongVersionAndDbDown(t *testing.T) {
-	code, body := 200, `{"status":"ok","nats":true,"db":true,"version":"v2.1.0"}`
+	code, body := 200, `{"status":"ok","worker":true,"db":true,"version":"v2.1.0"}`
 	srv := healthServer(t, &code, &body)
 	target := healthTarget{URL: srv.URL + "/health", Version: "v2.1.0", Timeout: time.Second}
 	if err := httpHealth(target); err != nil {
 		t.Fatalf("healthy server refused: %v", err)
 	}
 
-	body = `{"status":"ok","nats":true,"db":true,"version":"v2.0.0"}`
+	body = `{"status":"ok","worker":true,"db":true,"version":"v2.0.0"}`
 	if err := httpHealth(target); err == nil || !strings.Contains(err.Error(), "v2.0.0") {
 		t.Fatalf("want a version mismatch, got %v", err)
 	}
 
-	body = `{"status":"ok","nats":true,"db":false,"version":"v2.1.0"}`
+	body = `{"status":"ok","worker":true,"db":false,"version":"v2.1.0"}`
 	if err := httpHealth(target); err == nil || !strings.Contains(err.Error(), "database") {
 		t.Fatalf("want a database error, got %v", err)
 	}
 
-	code, body = 503, `{"status":"degraded","nats":true,"db":false,"version":"v2.1.0"}`
+	code, body = 503, `{"status":"degraded","worker":true,"db":false,"version":"v2.1.0"}`
 	if err := httpHealth(target); err == nil || !strings.Contains(err.Error(), "503") {
 		t.Fatalf("want an HTTP status error, got %v", err)
 	}
 
 	// The shape of a version before the contract: accepted only for a legacy target.
-	code, body = 200, `{"status":"ok","nats":true}`
+	code, body = 200, `{"status":"ok","worker":true}`
 	if err := httpHealth(target); err == nil {
 		t.Fatal("a reply without version accepted")
 	}
@@ -107,7 +107,7 @@ func TestHttpHealthRejectsWrongVersionAndDbDown(t *testing.T) {
 
 func TestHttpHealthHTTPSUsesTheGivenAuthority(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"status":"ok","nats":true,"db":true,"version":"v2.1.0"}`))
+		_, _ = w.Write([]byte(`{"status":"ok","worker":true,"db":true,"version":"v2.1.0"}`))
 	}))
 	defer srv.Close()
 	target := healthTarget{URL: srv.URL + "/health", Version: "v2.1.0", Timeout: time.Second}
@@ -145,5 +145,23 @@ func TestRootHealthReply(t *testing.T) {
 	}
 	if got["ok"] != true || got["version"] != buildVersion {
 		t.Fatalf("reply %v", got)
+	}
+}
+
+// Rolling back to a release that uses NATS: its worker has no socket to ask.
+func TestWaitHealthyOfABrokerRelease(t *testing.T) {
+	e := setupUpdateEnv(t)
+	calls := fakeSystemctl(t)
+	fakeHealth(t, nil, func() error { return errors.New("no socket") })
+	target := healthTarget{Version: "v1.105.0", Timeout: 50 * time.Millisecond, Interval: 10 * time.Millisecond}
+	if waitHealthy(target) == nil {
+		t.Fatal("healthy without a worker")
+	}
+	mustWrite(t, filepath.Join(e.systemd, "hsi-worker.service"), []byte("[Unit]\nRequires=hsi-nats.service\n"))
+	if err := waitHealthy(target); err != nil {
+		t.Fatal(err)
+	}
+	if len(*calls) == 0 || !strings.Contains((*calls)[0], "is-active") {
+		t.Fatalf("systemctl calls: %v", *calls)
 	}
 }

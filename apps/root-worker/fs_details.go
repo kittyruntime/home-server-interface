@@ -29,7 +29,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/nats-io/nats.go"
 	"golang.org/x/sys/unix"
 )
 
@@ -324,7 +323,7 @@ func credentialOf(user userCtx) (*syscall.Credential, bool) {
 	return &syscall.Credential{Uid: uid, Gid: gid, Groups: groups}, true
 }
 
-func handleDetails(nc *nats.Conn, msg *nats.Msg) {
+func handleDetails(nc *busConn, msg *busMsg) {
 	select {
 	case detailsSlots <- struct{}{}:
 	default:
@@ -337,7 +336,7 @@ func handleDetails(nc *nats.Conn, msg *nats.Msg) {
 	}()
 }
 
-func runDetails(nc *nats.Conn, msg *nats.Msg) {
+func runDetails(nc *busConn, msg *busMsg) {
 	var req detailsReq
 	if err := json.Unmarshal(msg.Data, &req); err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: err.Error()})

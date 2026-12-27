@@ -1,5 +1,5 @@
 import { prisma } from '@app/database'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 import { log } from '../utils/log'
 
 // Per-place trash (#200): what the root worker does with <place>/.hsi-trash,

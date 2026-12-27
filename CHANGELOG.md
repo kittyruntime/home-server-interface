@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- HSI no longer needs NATS: the server and its worker talk through a Unix socket that
+  only HSI's own user can open. One service and one download less, nothing left on
+  port 4222, and the worker starts, and repairs an interrupted update, on its own.
+  Updating removes the `hsi-nats` service; going back to an earlier version brings it
+  back. File and app tasks that have not ended when this update starts are reported as
+  failed: start them again.
+- HSI runs on Node.js 26, maintained until April 2029 (22 ends in April 2027). The
+  installer adds it, and the small `libatomic1` package it needs. An install from
+  source needs Node.js 24 or later.
+- `/health` reports `worker` instead of `nats`, and answers 503 when the worker is down.
+  `NATS_SERVER_VERSION` is no longer an install option.
+
+### Fixed
+
+- A task that ended while the server was restarting is no longer reported as lost.
+- The install command runs the installer published, and signed, with the version it
+  installs, instead of the one still in development.
+
 ## [1.105.1] - 2026-12-27
 
 ### Fixed

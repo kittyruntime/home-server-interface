@@ -11,7 +11,7 @@ updates:
       # typescript-eslint and vue-tsc do not support TypeScript 7 yet.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
-      # HSI runs on Node 22: newer types would allow APIs it does not have.
+      # HSI also runs on Node 24 (from source): newer types would allow APIs it does not have.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
       # Pinned to the version releases ship, through @prisma/adapter-better-sqlite3.

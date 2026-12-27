@@ -155,12 +155,12 @@ umount /mnt/data && chattr -i /mnt/data
 
 ## systemd services
 
-HSI itself is three ordinary systemd units grouped under `hsi.target`; see
+HSI itself is two ordinary systemd units grouped under `hsi.target`; see
 [systemd services](/home-server-interface/reference/configuration/#systemd-services) for the full list and log
 commands.
 
 ```bash
-systemctl status hsi-server hsi-worker hsi-nats
+systemctl status hsi-server hsi-worker
 systemctl stop hsi.target      # stop HSI entirely, e.g. before manual work
 ```
 

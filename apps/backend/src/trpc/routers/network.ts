@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { router, adminProcedure } from '../index'
-import { requestSync } from '../../nats'
+import { requestSync } from '../../worker'
 
 // Network settings (#11). Changes go through the network.ipv4 plan
 // (storage.plan / storage.execute); NetworkManager restores the previous

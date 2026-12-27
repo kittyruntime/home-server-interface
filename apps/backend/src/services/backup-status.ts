@@ -1,5 +1,5 @@
 import { prisma } from '@app/database'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 import { log } from '../utils/log'
 
 // Shapes of the root-worker's root.backup.* replies (apps/root-worker/backup_nats.go).

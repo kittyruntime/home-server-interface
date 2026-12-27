@@ -6,7 +6,7 @@ import { composeBindSources } from '@app/compose'
 import { catalogApps } from '../../services/catalog-source'
 import { router, adminProcedure } from '../index'
 import type { Context } from '../context'
-import { publishJob, requestSync } from '../../nats'
+import { publishJob, requestSync } from '../../worker'
 import {
   readPreviousStack, removePreviousStack, removeStackDir, stackFilePath, stackStatusNow, writePreviousStack, writeStack,
 } from '../../services/containerStacks'

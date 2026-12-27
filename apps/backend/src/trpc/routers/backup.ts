@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { TRPCError } from '@trpc/server'
 import { adminProcedure, router } from '../index'
-import { requestSync } from '../../nats'
+import { requestSync } from '../../worker'
 import { verifyPassword } from '../../services/user.service'
 import type { BackupStatus, RunRecord, SnapshotEntry, SnapshotInfo } from '../../services/backup-status'
 

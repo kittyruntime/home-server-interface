@@ -10,8 +10,6 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // How far a copy, zip or unzip has gone, for the Activity panel's percent:
@@ -83,13 +81,13 @@ func zipContentSize(path string) int64 {
 const progressEvery = time.Second
 
 // reportProgress publishes p for jobID every second until stop is closed.
-func reportProgress(nc *nats.Conn, jobID string, p *jobProgress, stop <-chan struct{}) {
+func reportProgress(nc *busConn, jobID string, p *jobProgress, stop <-chan struct{}) {
 	t := time.NewTicker(progressEvery)
 	defer t.Stop()
 	reportProgressOn(nc, jobID, p, t.C, stop)
 }
 
-func reportProgressOn(nc *nats.Conn, jobID string, p *jobProgress, tick <-chan time.Time, stop <-chan struct{}) {
+func reportProgressOn(nc *busConn, jobID string, p *jobProgress, tick <-chan time.Time, stop <-chan struct{}) {
 	last := int64(-1)
 	for {
 		select {
@@ -110,7 +108,7 @@ func reportProgressOn(nc *nats.Conn, jobID string, p *jobProgress, tick <-chan t
 }
 
 // trackProgress measures the job's bytes, then reports them until stop runs.
-func trackProgress(ctx context.Context, nc *nats.Conn, jobID string, total int64) (context.Context, func()) {
+func trackProgress(ctx context.Context, nc *busConn, jobID string, total int64) (context.Context, func()) {
 	if total <= 0 {
 		return ctx, func() {}
 	}

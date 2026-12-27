@@ -8,8 +8,6 @@ import (
 	"os"
 	"strings"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── Built-in reverse proxy: operations ──────────────────────────────────────
@@ -272,11 +270,11 @@ func applyProxyRoutes(raw json.RawMessage) map[string]any {
 	return map[string]any{"applied": true}
 }
 
-func handleProxyRoutes(nc *nats.Conn, msg *nats.Msg) {
+func handleProxyRoutes(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, applyProxyRoutes(msg.Data))
 }
 
-func handleProxyStatus(nc *nats.Conn, msg *nats.Msg) {
+func handleProxyStatus(nc *busConn, msg *busMsg) {
 	s := loadProxyState()
 	replyOk(nc, msg.Reply, map[string]any{
 		"available": caddyInstalled(), "enabled": s.Enabled, "active": s.Enabled && caddyActive(),

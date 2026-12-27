@@ -4,7 +4,7 @@ import { prisma } from '@app/database'
 import { verifyShareToken } from '../trpc/auth'
 import { loadLink, resolveSubPath } from '../trpc/routers/shareLink'
 import { chunkedReadStream } from './files'
-import { requestSync, requestZipTemp, requestRmTemp } from '../nats'
+import { requestSync, requestZipTemp, requestRmTemp } from '../worker'
 import { guessMime, isInlineSafe } from '../utils/mime'
 
 export async function shareRoutes(app: FastifyInstance) {

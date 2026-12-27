@@ -34,7 +34,7 @@ func commandContext(ctx context.Context, name string, args ...string) *loggedCmd
 	return &loggedCmd{Cmd: exec.CommandContext(ctx, name, args...)}
 }
 
-// probeTimeout bounds a read-only host query. NATS delivers a subject's
+// probeTimeout bounds a read-only host query. The bus delivers a subject's
 // messages one at a time, so a probe stuck on a dying disk or a stale mount
 // would otherwise block that subject for good.
 var probeTimeout = 60 * time.Second

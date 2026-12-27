@@ -13,8 +13,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── Safe updates (#9a): `hsi-worker update ...` ──────────────────────────────
@@ -389,7 +387,7 @@ func updateApplyPending() int {
 }
 
 // installerEnv passes the worker's environment (the update-apply unit sets APP_NAME,
-// INSTALL_DIR, APP_USER, BACKEND_PORT, NATS_SERVER_VERSION, SKIP_NGINX, SKIP_SEED)
+// INSTALL_DIR, APP_USER, BACKEND_PORT, SKIP_NGINX, SKIP_SEED)
 // plus the version and the verified archive. Unsigned releases are never allowed here.
 func installerEnv(version, archive string) []string {
 	var env []string
@@ -497,6 +495,6 @@ func updateStatus() updateStatusReply {
 	return st
 }
 
-func handleUpdateStatus(nc *nats.Conn, msg *nats.Msg) {
+func handleUpdateStatus(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, updateStatus())
 }

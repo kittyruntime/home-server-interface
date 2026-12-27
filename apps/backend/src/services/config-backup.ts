@@ -5,7 +5,7 @@ import path from 'node:path'
 import { once } from 'node:events'
 import { pipeline } from 'node:stream/promises'
 import { prisma, createPrismaClient, upgradeDatabase } from '@app/database'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 
 // Encrypted configuration backups. Format 1 holds the database only; format 2
 // (#1) is a tar the root worker builds, with the database, the secrets key and

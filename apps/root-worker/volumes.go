@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── Volumes ──────────────────────────────────────────────────────────────────
@@ -411,7 +409,7 @@ func volumeStatuses() ([]volumeStatus, error) {
 	return out, nil
 }
 
-func handleVolumes(nc *nats.Conn, msg *nats.Msg) {
+func handleVolumes(nc *busConn, msg *busMsg) {
 	vols, err := volumeStatuses()
 	if err != nil {
 		replyErr(nc, msg.Reply, &fsError{Code: "ERR", Message: "read fstab: " + err.Error()})

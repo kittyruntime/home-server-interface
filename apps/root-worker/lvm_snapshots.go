@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nats-io/nats.go"
 	"golang.org/x/sys/unix"
 )
 
@@ -684,11 +683,11 @@ func runLvmSnapshotRules() []taskResult {
 	return results
 }
 
-func handleLvmSnapshots(nc *nats.Conn, msg *nats.Msg) {
+func handleLvmSnapshots(nc *busConn, msg *busMsg) {
 	replyOk(nc, msg.Reply, map[string]any{"snapshots": listLvmSnapshots(), "rules": loadLvmSnapRules()})
 }
 
-func handleLvmSnapshotLs(nc *nats.Conn, msg *nats.Msg) {
+func handleLvmSnapshotLs(nc *busConn, msg *busMsg) {
 	var req struct {
 		Snapshot string `json:"snapshot"`
 		Path     string `json:"path"`

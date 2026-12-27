@@ -12,8 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-
-	nats "github.com/nats-io/nats.go"
 )
 
 // ── Validation patterns ───────────────────────────────────────────────────────
@@ -281,7 +279,7 @@ func propagateSystem(dev *BlockDev) {
 
 // ── Handlers ──────────────────────────────────────────────────────────────────
 
-func handleBlockDevices(nc *nats.Conn, msg *nats.Msg) {
+func handleBlockDevices(nc *busConn, msg *busMsg) {
 	sysDevs := systemDeviceNames()
 
 	out, err := probe("lsblk", "-J", "-b", "-o",
@@ -566,7 +564,7 @@ func checkDeviceClaimable(device string) *fsError {
 	return nil
 }
 
-func handleLvmInfo(nc *nats.Conn, msg *nats.Msg) {
+func handleLvmInfo(nc *busConn, msg *busMsg) {
 	pvs, vgs, lvs := getLvmInfo()
 	replyOk(nc, msg.Reply, map[string]any{"pvs": pvs, "vgs": vgs, "lvs": lvs})
 }
@@ -748,7 +746,7 @@ type SmartResult struct {
 }
 
 // handleSmartInfo queries S.M.A.R.T. data for a single block device.
-func handleSmartInfo(nc *nats.Conn, msg *nats.Msg) {
+func handleSmartInfo(nc *busConn, msg *busMsg) {
 	var req struct {
 		Device string `json:"device"`           // bare name: sda, sdb, nvme0n1
 		NoWake bool   `json:"noWake,omitempty"` // skip (don't spin up) a disk currently in standby

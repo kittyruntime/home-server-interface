@@ -1,29 +1,29 @@
 import { prisma } from '@app/database'
-import { announceJobEnded, consumerState } from '../nats'
+import { announceJobEnded, workerJobIds } from '../worker'
 import { notifyTaskEnd } from './task-notifications'
+import { LOST_JOB_ERROR } from './job-meta'
 import { log } from '../utils/log'
 
 // A backend restart no longer fails the jobs in flight: the worker keeps
 // running them and reports their end. A job is only given up once the worker
-// holds no message at all (none waiting, none being worked on): then nothing
-// will ever report it.
+// does not hold it, queued or running: then nothing will ever report it.
 
-export const LOST_JOB_ERROR = 'The worker no longer has this job (it was restarted)'
+export { LOST_JOB_ERROR }
 const RECONCILE_EVERY_MS = 60_000
 
 export function staleJobIds(
   jobs: Array<{ id: string; createdAt: Date }>,
-  consumer: { numPending: number; numAckPending: number },
+  held: Set<string>,
   now: Date,
   graceMs = 30_000,
 ): string[] {
-  if (consumer.numPending + consumer.numAckPending > 0) return []
-  return jobs.filter(j => now.getTime() - j.createdAt.getTime() > graceMs).map(j => j.id)
+  return jobs.filter(j => !held.has(j.id) && now.getTime() - j.createdAt.getTime() > graceMs).map(j => j.id)
 }
 
 export interface ReconcileDeps {
   unfinished(): Promise<Array<{ id: string; createdAt: Date }>>
-  consumer(): Promise<{ numPending: number; numAckPending: number } | null>
+  /** The jobs the worker holds, null when it cannot say. */
+  held(): Promise<Set<string> | null>
   /** Fails the jobs still unfinished among ids; returns those it failed. */
   fail(ids: string[], error: string): Promise<string[]>
   /** A job ended: its waiters wake up and its owner gets a notification. */
@@ -32,7 +32,7 @@ export interface ReconcileDeps {
 
 const defaultDeps: ReconcileDeps = {
   unfinished: () => prisma.job.findMany({ where: { status: { in: ['pending', 'running'] } }, select: { id: true, createdAt: true } }),
-  consumer: consumerState,
+  held: workerJobIds,
   async fail(ids, error) {
     const now = new Date()
     const failed: string[] = []
@@ -54,9 +54,9 @@ const defaultDeps: ReconcileDeps = {
 export async function reconcileJobs(deps: ReconcileDeps = defaultDeps): Promise<number> {
   const jobs = await deps.unfinished()
   if (jobs.length === 0) return 0
-  const consumer = await deps.consumer()
-  if (!consumer) return 0
-  const ids = staleJobIds(jobs, consumer, new Date())
+  const held = await deps.held()
+  if (!held) return 0
+  const ids = staleJobIds(jobs, held, new Date())
   if (ids.length === 0) return 0
   const failed = await deps.fail(ids, LOST_JOB_ERROR)
   for (const id of failed) deps.ended(id)

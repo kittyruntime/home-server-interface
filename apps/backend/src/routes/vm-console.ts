@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import websocket from '@fastify/websocket'
 import net from 'node:net'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 import { takeTicket } from '../services/vm-console'
 import { log } from '../utils/log'
 

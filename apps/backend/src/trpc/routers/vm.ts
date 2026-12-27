@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { router, adminProcedure } from '../index'
-import { requestSync } from '../../nats'
+import { requestSync } from '../../worker'
 import { issueTicket } from '../../services/vm-console'
 
 // Virtual machines (root worker, vm.go): read here, changed through the vm.*

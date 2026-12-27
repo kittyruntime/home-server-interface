@@ -12,7 +12,7 @@ import {
 } from '../services/config-backup'
 import { applyConfigRestore, cancelConfigRestore, previewConfigRestore, purgeStaging, restoreCaller, sweepRestores, type RestoreDeps } from '../services/config-restore'
 import { verifySetupSession } from '../trpc/auth'
-import { requestSync } from '../nats'
+import { requestSync } from '../worker'
 import { readCurrentVersion } from '../trpc/routers/update'
 import { authenticateRequest } from '../utils/request-auth'
 
