@@ -31,14 +31,14 @@ const server = http.createServer((req, res) => {
       res.on('close', () => streams.delete(res))
       return
     }
-    const answers: Record<string, () => void> = {
-      '/rpc/root.ok': () => res.end(JSON.stringify({ ok: true, result: { n: 1 } })),
-      '/rpc/root.refused': () => res.end(JSON.stringify({ ok: false, error: 'No', code: 'ERR' })),
-      '/rpc/root.silent': () => {},
-      '/rpc/root.dies': () => res.destroy(),
-      '/rpc/root.fs.read-chunk': () => res.end(Buffer.from([0, 255, 10])),
-      '/rpc/root.fs.write-chunk': () => res.end(JSON.stringify({ ok: true })),
-      '/rpc/root.fs.thumb': () => {
+    switch (url) {
+      case '/rpc/root.ok': return void res.end(JSON.stringify({ ok: true, result: { n: 1 } }))
+      case '/rpc/root.refused': return void res.end(JSON.stringify({ ok: false, error: 'No', code: 'ERR' }))
+      case '/rpc/root.silent': return
+      case '/rpc/root.dies': return void res.destroy()
+      case '/rpc/root.fs.read-chunk': return void res.end(Buffer.from([0, 255, 10]))
+      case '/rpc/root.fs.write-chunk': return void res.end(JSON.stringify({ ok: true }))
+      case '/rpc/root.fs.thumb':
         if (JSON.parse(Buffer.concat(chunks).toString()).path === '/bad') {
           res.setHeader('X-Chunk-Error', '1')
           res.end(JSON.stringify({ ok: false, error: 'busy', code: 'EBUSY' }))
@@ -47,11 +47,9 @@ const server = http.createServer((req, res) => {
         res.setHeader('X-Duration', '12.5')
         res.setHeader('X-Version', 'v1')
         res.end('jpeg')
-      },
+        return
+      default: res.writeHead(404).end('{"ok":false,"error":"unknown"}')
     }
-    const answer = answers[url]
-    if (answer) answer()
-    else res.writeHead(404).end('{"ok":false,"error":"unknown"}')
   })
 })
 const listen = () => new Promise<void>(resolve => server.listen(socket, resolve))
