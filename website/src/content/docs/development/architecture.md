@@ -48,7 +48,7 @@ Browser ───────────▶  backend  ◀───────�
 | Process | Unit | Runs as | Responsibility |
 |---|---|---|---|
 | **backend** (`apps/backend`) | `hsi-server` | unprivileged app user | Serves the API and the built dashboard. Owns auth, the database, and business logic. Holds **no** root rights. |
-| **root-worker** (`apps/root-worker`, Go) | `hsi-worker` | `root` | Executes privileged operations only: ownership-preserving file ops, `chmod`/`chown`, user-impersonated writes, disk/RAID/LVM/mount management, and Samba config. |
+| **root-worker** (`apps/root-worker`, Go) | `hsi-worker` | `root` | File operations under the Linux account of the user who asks, and root operations: `chmod`/`chown`, disk/RAID/LVM/mount management, Samba config. |
 
 The backend never shells out as root. When it needs a privileged action it
 asks the root-worker, which performs the syscall and replies. Heavy work (large copies/moves, upload assembly) is run as a
@@ -121,7 +121,8 @@ the HSI-side registration (permissions, share); it never touches the files at th
 ## Permissions model
 
 - Every user maps to an individual **Linux account**, so filesystem permissions
-  are enforced at the OS level (writes are impersonated by the root-worker).
+  are enforced at the OS level (writes are impersonated by the root-worker). See
+  [How HSI writes to your disks](/home-server-interface/reference/disk-writes/).
 - Access to a **place** (a filesystem root) is granted per user or per group as
   Read/Write/Delete/Share, via `permission.ts`.
 - Two account-level flags grant broader access: **Admin** (bypasses all permission
@@ -138,7 +139,8 @@ the HSI-side registration (permissions, share); it never touches the files at th
 1. Dashboard calls `fs.copy` over tRPC.
 2. Backend authenticates the JWT, checks the caller's permissions, and enqueues a
    background **task**, returning a job id.
-3. Backend queues the copy with the root-worker, which performs the
-   ownership-preserving copy as root.
+3. Backend queues the copy with the root-worker, which switches to
+   the user's Linux account and copies: the kernel refuses what that account may not
+   read or write, and the copy belongs to the user.
 4. The dashboard polls `tasks` for progress and shows a notification on
    completion, no open tab required.

@@ -48,7 +48,7 @@ curl -fsSL https://raw.githubusercontent.com/kittyruntime/home-server-interface/
 <Steps>
 
 1. The installer checks the host packages HSI needs, offers the optional ones
-   (Docker, Samba, libvirt...) and starts three systemd services.
+   (Docker, Samba, libvirt...) and starts two systemd services.
 2. It prints a one-time setup link, served over HTTPS by HSI's own certificate
    authority.
 3. Open it, create the administrator, name the server: the setup assistant points
@@ -58,6 +58,13 @@ curl -fsSL https://raw.githubusercontent.com/kittyruntime/home-server-interface/
 
 Updates are signed and installed side by side: HSI takes a snapshot first and
 puts the previous version back if the new one does not start. See [Install](/home-server-interface/guide/install/).
+
+## Made for people who do not run servers for a living
+
+HSI exists because no NAS interface was at once simple enough for a beginner, complete,
+and installed on a normal Linux. You do not need to know Samba or `mdadm` to use it. If
+you enjoy configuring them by hand, it is probably not for you.
+[Why HSI, and how it compares](/home-server-interface/guide/why-hsi/)
 
 ## Everything a home server does, in one place
 
@@ -167,7 +174,8 @@ in English and French. See [Interface](/home-server-interface/guide/features/int
   </Card>
   <Card title="Least privilege" icon="padlock">
     The web backend runs as an unprivileged user. Root operations go through a
-    separate worker that only accepts known operations, each one logged.
+    separate worker that only accepts known operations, and your files are written
+    [under your own Linux account](/home-server-interface/reference/disk-writes/).
   </Card>
   <Card title="Plans before changes" icon="list-format">
     Storage, network and VM changes show the commands they will run. A network
@@ -221,10 +229,11 @@ Keep a backup of anything you cannot lose, as with any storage system.
 ## Learn more
 
 <CardGrid>
+  <LinkCard title="Why HSI" href="/home-server-interface/guide/why-hsi/" description="Who it is for, and how it compares with the alternatives." />
   <LinkCard title="Install" href="/home-server-interface/guide/install/" description="Requirements, the install command, updates, rollback and the first login." />
   <LinkCard title="Interface tour" href="/home-server-interface/guide/features/interface/" description="The sidebar, desktop mode, your profile and where each setting lives." />
   <LinkCard title="Manage without HSI" href="/home-server-interface/guide/manage-without-hsi/" description="The files and commands behind everything HSI manages." />
-  <LinkCard title="Architecture" href="/home-server-interface/development/architecture/" description="How the backend, the privileged worker and the broker fit together." />
+  <LinkCard title="Architecture" href="/home-server-interface/development/architecture/" description="How the backend and the privileged worker fit together." />
   <LinkCard title="Contribute" href="/home-server-interface/development/setup/" description="Run HSI locally and send a change." />
   <LinkCard title="Releases" href="https://github.com/kittyruntime/home-server-interface/releases" description="What changed in each version." />
 </CardGrid>

@@ -10,6 +10,7 @@ description: Requirements, the install command, safe updates and rollback, versi
   and updates pick the archive of the machine's architecture (amd64 or arm64); a
   32-bit OS is refused. On ARM, an App Store app installs only if its image is
   published for arm64.
+  Not sure which one to pick? [Take Ubuntu](/home-server-interface/guide/why-hsi/#why-ubuntu-is-recommended).
 - `curl` and root access to run the install command (`sudo`, or `curl … | bash` from a root shell)
 - The installer checks the other host packages it needs (storage tools such as `mdadm`,
   `smartmontools`, `lvm2`, `parted`, plus `openssl`, `rsync`, an OpenSSH client) and installs

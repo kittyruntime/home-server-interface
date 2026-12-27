@@ -101,7 +101,8 @@ With **Advanced mode** on (in My profile), the raw UID and GID are shown too.
 Administrators can change the Linux permissions of a file or folder (read,
 write and execute for the owner, the group and others) and its owner and
 group. For the folder of a Place, **Manage access…** opens the Place's
-permissions instead.
+permissions instead. [How HSI writes to your disks](/home-server-interface/reference/disk-writes/)
+explains who owns the files HSI creates.
 
 ## Deleting and the trash
 
