@@ -28,7 +28,7 @@
   "devDependencies": {
     "@types/better-sqlite3": "7.6.13",
     "@types/node": "^24.19.5",
-    "prisma": "7.10.1",
+    "prisma": "8.0.1",
     "tsx": "4.23.16",
     "typescript": "~6.0.3"
   }
