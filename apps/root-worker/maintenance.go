@@ -161,6 +161,38 @@ func loadMaintenanceState() maintenanceState {
 	return st
 }
 
+// updateTaskState changes the saved state of one task. The file is read again
+// under a lock: the dashboard, a background TRIM and the hourly timer (another
+// process) all write it, and none may put back what it read earlier.
+func updateTaskState(task string, change func(*taskState)) error {
+	if err := os.MkdirAll(filepath.Dir(maintenanceStatePath), 0o755); err != nil {
+		return err
+	}
+	lock, err := os.OpenFile(maintenanceStatePath+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	defer lock.Close() // releases the lock
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		return err
+	}
+	state := loadMaintenanceState()
+	st := state[task]
+	change(&st)
+	state[task] = st
+	return saveJSON(maintenanceStatePath, state)
+}
+
+// saveScrubOutcome records how the scrub of the run read earlier ended, unless
+// another run has started since.
+func saveScrubOutcome(read taskState, results []taskResult) error {
+	return updateTaskState("zfsScrub", func(st *taskState) {
+		if read.LastRun != nil && st.LastRun != nil && st.LastRun.Equal(*read.LastRun) {
+			st.Results = results
+		}
+	})
+}
+
 func saveJSON(path string, v any) error {
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
@@ -314,17 +346,10 @@ func runMaintenance(now time.Time, only string) error {
 		if only != "" && task != only {
 			continue
 		}
-		prev := state[task]
-		if only == "" && !cfg.schedule(task).isDue(now, prev.LastRun) {
+		if only == "" && !cfg.schedule(task).isDue(now, state[task].LastRun) {
 			continue
 		}
 		results := runMaintenanceTask(task)
-		started := now
-		if reason, all := allSkipped(results); all {
-			state[task] = taskState{LastRun: prev.LastRun, Results: prev.Results, Postponed: &postponed{At: now, Reason: reason}}
-		} else {
-			state[task] = taskState{LastRun: &started, Results: results}
-		}
 		for _, r := range results {
 			level := logger.Info
 			if r.Status == "error" {
@@ -332,7 +357,14 @@ func runMaintenance(now time.Time, only string) error {
 			}
 			level("maintenance", "task", task, "device", r.Device, "serial", r.Serial, "status", r.Status, "message", r.Message)
 		}
-		if err := saveJSON(maintenanceStatePath, state); err != nil {
+		started := now
+		if err := updateTaskState(task, func(st *taskState) {
+			if reason, all := allSkipped(results); all {
+				st.Postponed = &postponed{At: now, Reason: reason}
+			} else {
+				*st = taskState{LastRun: &started, Results: results}
+			}
+		}); err != nil {
 			logger.Error("maintenance: could not save state", "error", err.Error())
 		}
 	}
@@ -394,10 +426,7 @@ func handleMaintenanceGet(nc *busConn, msg *busMsg) {
 		results := refreshResults(t, state[t].Results)
 		// A scrub's outcome is kept once known: a later scrub must not show as this one.
 		if t == "zfsScrub" && settledChanged(state[t].Results, results) {
-			st := state[t]
-			st.Results = results
-			state[t] = st
-			if err := saveJSON(maintenanceStatePath, state); err != nil {
+			if err := saveScrubOutcome(state[t], results); err != nil {
 				logger.Warn("maintenance: could not save the scrub results", "error", err.Error())
 			}
 		}

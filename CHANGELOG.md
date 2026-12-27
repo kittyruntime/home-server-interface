@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   installs, instead of the one still in development.
 - The installer tries again when the download of nvm fails, and says so if it cannot
   be downloaded, instead of going on without it.
+- Storage > Maintenance: the results of a TRIM no longer vanish when a ZFS scrub ends
+  at the same moment.
 
 ## [1.105.1] - 2026-12-27
 

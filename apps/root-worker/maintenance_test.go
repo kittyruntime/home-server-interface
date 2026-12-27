@@ -116,3 +116,73 @@ func TestRefreshSelfTests(t *testing.T) {
 		}
 	}
 }
+
+// useMaintenanceFiles points the maintenance files at a scratch folder.
+func useMaintenanceFiles(t *testing.T) {
+	t.Helper()
+	pc, ps, pl, pr := maintenanceConfigPath, maintenanceStatePath, maintenanceLockPath, runMaintenanceTask
+	t.Cleanup(func() {
+		maintenanceConfigPath, maintenanceStatePath, maintenanceLockPath, runMaintenanceTask = pc, ps, pl, pr
+	})
+	dir := t.TempDir()
+	maintenanceConfigPath, maintenanceStatePath, maintenanceLockPath = dir+"/cfg.json", dir+"/state.json", dir+"/lock"
+}
+
+// The dashboard records a scrub's outcome from what it read earlier: a TRIM
+// that ended in between keeps its results.
+func TestScrubOutcomeKeepsOtherTasks(t *testing.T) {
+	useMaintenanceFiles(t)
+	at := time.Date(2026, 12, 27, 16, 32, 26, 0, time.UTC)
+	scrub := taskState{LastRun: &at, Results: []taskResult{{Device: "tank", Status: "started"}}}
+	if err := saveJSON(maintenanceStatePath, maintenanceState{"zfsScrub": scrub}); err != nil {
+		t.Fatal(err)
+	}
+	read := loadMaintenanceState()["zfsScrub"]
+	runMaintenanceTask = func(string) []taskResult { return []taskResult{{Device: "/", Status: "passed"}} }
+	if err := runMaintenance(at.Add(time.Second), "trim"); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveScrubOutcome(read, []taskResult{{Device: "tank", Status: "passed"}}); err != nil {
+		t.Fatal(err)
+	}
+	st := loadMaintenanceState()
+	if len(st["trim"].Results) != 1 || st["trim"].LastRun == nil {
+		t.Fatalf("the TRIM results are gone: %+v", st["trim"])
+	}
+	if st["zfsScrub"].Results[0].Status != "passed" {
+		t.Fatalf("the scrub outcome is not saved: %+v", st["zfsScrub"])
+	}
+	// A newer scrub is not given the outcome of the earlier one.
+	later := at.Add(time.Hour)
+	if err := saveJSON(maintenanceStatePath, maintenanceState{"zfsScrub": {LastRun: &later, Results: scrub.Results}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveScrubOutcome(read, []taskResult{{Device: "tank", Status: "passed"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadMaintenanceState()["zfsScrub"].Results[0].Status; got != "started" {
+		t.Fatalf("a newer scrub got the earlier outcome: %s", got)
+	}
+}
+
+// A long run saves its own task only: an outcome recorded meanwhile stays.
+func TestLongRunKeepsOutcomeSavedMeanwhile(t *testing.T) {
+	useMaintenanceFiles(t)
+	at := time.Date(2026, 12, 27, 16, 32, 26, 0, time.UTC)
+	if err := saveJSON(maintenanceStatePath, maintenanceState{"zfsScrub": {LastRun: &at, Results: []taskResult{{Device: "tank", Status: "started"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	runMaintenanceTask = func(string) []taskResult {
+		if err := saveScrubOutcome(loadMaintenanceState()["zfsScrub"], []taskResult{{Device: "tank", Status: "passed"}}); err != nil {
+			t.Error(err)
+		}
+		return []taskResult{{Device: "/", Status: "passed"}}
+	}
+	if err := runMaintenance(at.Add(time.Second), "trim"); err != nil {
+		t.Fatal(err)
+	}
+	st := loadMaintenanceState()
+	if st["zfsScrub"].Results[0].Status != "passed" || len(st["trim"].Results) != 1 {
+		t.Fatalf("an outcome was lost: %+v", st)
+	}
+}
