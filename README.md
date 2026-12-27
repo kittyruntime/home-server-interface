@@ -29,6 +29,16 @@ hardware. It runs on a single Linux host and works with standard tools including
 Docker Compose, Samba, mdadm, LVM, ZFS, libvirt, and systemd. You keep shell
 access and control of the machine.
 
+## Why HSI
+
+HSI exists because no NAS interface was at once simple enough for a beginner,
+complete enough for every day, and installed on a normal Linux. It is made for
+people who want their files, apps and backups to work without learning Samba or
+`mdadm` first. If you prefer to write those configurations yourself, or want a
+setting for every technical detail, it is probably not for you.
+
+[Why HSI, and how it compares with the alternatives](https://kittyruntime.github.io/home-server-interface/guide/why-hsi/)
+
 ## Features
 
 | Area | What you can do |
@@ -52,8 +62,8 @@ for capabilities and configuration details.
 
 ### Requirements
 
-- **Ubuntu 26.04 LTS on x86-64** is recommended; Ubuntu 24.04 LTS and Debian 13 work
-  too. 64-bit ARM machines such as a Raspberry Pi 4 or 5 are supported with a 64-bit
+- **Ubuntu 26.04 LTS on x86-64** is recommended, for its simple setup and large
+  community; Ubuntu 24.04 LTS and Debian 13 work too. 64-bit ARM machines such as a Raspberry Pi 4 or 5 are supported with a 64-bit
   OS. Other distributions are not officially supported.
 - Root access or `sudo`, and `curl`.
 - Network access to download the installer, release, and dependencies.
@@ -136,7 +146,8 @@ backups of important data.
 
 The web backend runs as an unprivileged user. A separate Go worker handles
 privileged host operations, reached through a Unix socket that only the backend's
-user can open. Read the
+user can open. The file manager writes under your own Linux account, not as root: see
+[how HSI writes to your disks](https://kittyruntime.github.io/home-server-interface/reference/disk-writes/). Read the
 [architecture documentation](https://kittyruntime.github.io/home-server-interface/development/architecture/)
 for the process model and privilege boundaries.
 

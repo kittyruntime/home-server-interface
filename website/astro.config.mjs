@@ -17,6 +17,7 @@ export default defineConfig({
         {
           label: 'Guide',
           items: [
+            'guide/why-hsi',
             'guide/install',
             'guide/secure-access',
             'guide/network',
@@ -29,7 +30,7 @@ export default defineConfig({
             'guide/backup-restore',
           ],
         },
-        { label: 'Reference', items: ['reference/configuration', 'reference/storage-plans'] },
+        { label: 'Reference', items: ['reference/configuration', 'reference/disk-writes', 'reference/storage-plans'] },
         { label: 'Development', items: ['development/architecture', 'development/setup', 'development/code-style', 'development/design-system', 'development/app-catalog'] },
       ],
     }),
