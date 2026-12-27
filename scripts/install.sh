@@ -1597,8 +1597,9 @@ else
     run_as "$APP_USER" "
       export HOME='$APP_HOME'
       export NVM_DIR='$NVM_DIR'
-      curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
-    "
+      set -o pipefail
+      curl -fsSL ${CURL_RETRY[*]} https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+    " && [[ -s "$NVM_DIR/nvm.sh" ]] || die "Could not download nvm. Check the network, then run the installer again."
     success "nvm installed"
   else
     warn "nvm already installed, skipping"
