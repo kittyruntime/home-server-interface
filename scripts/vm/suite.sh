@@ -1258,11 +1258,20 @@ latest_release() {
   return 1
 }
 
+# The published installer is only the starting point here, not what is tested: a
+# download it does not try again itself (nvm, up to 1.105.1) gets another go.
 install_published() {
+  local attempt
   published=$(latest_release) || fail "could not look up the latest published release"
-  log "Installing the published $published"
-  vm_ssh "curl -fsSL https://github.com/$REPO/releases/download/$published/install.sh -o /root/published-install.sh && VERSION=$published bash /root/published-install.sh" > "$VM_DIR/install-$published.log" 2>&1 \
-    || { tail -40 "$VM_DIR/install-$published.log"; fail "install of $published failed"; }
+  for attempt in 1 2 3; do
+    log "Installing the published $published (attempt $attempt)"
+    vm_ssh "curl -fsSL https://github.com/$REPO/releases/download/$published/install.sh -o /root/published-install.sh && VERSION=$published bash /root/published-install.sh" > "$VM_DIR/install-$published.log" 2>&1 \
+      && return 0
+    tail -40 "$VM_DIR/install-$published.log"
+    grep -qE "curl: \([0-9]+\)|Failed to download" "$VM_DIR/install-$published.log" || break
+    sleep $((attempt * 20))
+  done
+  fail "install of $published failed"
 }
 
 # /tmp on its own filesystem, noexec as hardened servers have it: installing,
