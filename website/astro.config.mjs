@@ -21,6 +21,7 @@ export default defineConfig({
             'guide/install',
             'guide/secure-access',
             'guide/network',
+            'guide/app-names',
             'guide/assistant',
             'guide/ai-assistant',
             { label: 'Features', items: [{ autogenerate: { directory: 'guide/features' } }] },
