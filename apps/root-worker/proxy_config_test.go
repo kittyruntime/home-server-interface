@@ -105,8 +105,10 @@ func TestRouteToAPortPublishedOnOneAddress(t *testing.T) {
 			t.Errorf("host %q does not reach %s (%v):\n%s", host, dial, err, got)
 		}
 	}
-	if _, err := validateRoutes([]proxyRoute{{Domain: "a.lan", Port: 80, Host: "evil.example.com", App: "a"}}, "", nil); err == nil {
-		t.Error("a host name was accepted as an address")
+	for _, host := range []string{"evil.example.com", "169.254.169.254", "::ffff:169.254.169.254", "fe80::1", "224.0.0.1", "ff02::1", "255.255.255.255"} {
+		if _, err := validateRoutes([]proxyRoute{{Domain: "a.lan", Port: 80, Host: host, App: "a"}}, "", nil); err == nil {
+			t.Errorf("%s was accepted as an app's address", host)
+		}
 	}
 }
 

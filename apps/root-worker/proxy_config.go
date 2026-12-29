@@ -103,6 +103,15 @@ func isLocalName(host string) bool {
 	return false
 }
 
+// validAppAddress refuses what no app is published on and the proxy must never
+// be led to by a compose file: link-local (a cloud's metadata service),
+// multicast and broadcast. Whether the server holds the address now is not
+// checked: one interface that is down would take every app's name with it.
+func validAppAddress(host string) bool {
+	ip := net.ParseIP(host)
+	return ip != nil && !ip.IsLinkLocalUnicast() && !ip.IsMulticast() && !ip.Equal(net.IPv4bcast)
+}
+
 // validateRoutes returns the routes with normalized domains, or the first
 // problem found, naming the apps involved. An app never takes a name the
 // dashboard is served at (its domain, or the server's own names and
@@ -129,8 +138,8 @@ func validateRoutes(routes []proxyRoute, dashboardDomain string, ownNames []stri
 		if r.Port < 1 || r.Port > 65535 {
 			return nil, fmt.Errorf("port %d of the app %s is out of range", r.Port, r.App)
 		}
-		if r.Host != "" && net.ParseIP(r.Host) == nil {
-			return nil, fmt.Errorf("%q (app %s) is not an address", r.Host, r.App)
+		if r.Host != "" && !validAppAddress(r.Host) {
+			return nil, fmt.Errorf("%q (app %s) is not an address an app can be published on", r.Host, r.App)
 		}
 		if dash != "" && r.Domain == dash {
 			return nil, fmt.Errorf("%s (app %s) is the dashboard's name", r.Domain, r.App)
