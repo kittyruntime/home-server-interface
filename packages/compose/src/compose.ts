@@ -14,7 +14,21 @@ const MANAGED_SERVICE_KEYS = [
 
 function portStr(p: PortMapping): string {
   const proto = p.protocol === 'udp' ? '/udp' : ''
-  return `${p.hostPort}:${p.containerPort}${proto}`
+  const ip = !p.hostIp ? '' : p.hostIp.includes(':') ? `[${p.hostIp}]:` : `${p.hostIp}:`
+  return `${ip}${p.hostPort}:${p.containerPort}${proto}`
+}
+
+/** One `ports:` entry, or null for a form the port table cannot hold (long syntax, range, variable, no host port). */
+function parsePort(entry: unknown): PortMapping | null {
+  const m = typeof entry === 'string'
+    ? /^(?:(?:\[([^\]]+)\]|([\d.]+)):)?(\d+):(\d+)(?:\/(tcp|udp))?$/.exec(entry)
+    : null
+  if (!m) return null
+  const hostIp = m[1] ?? m[2]
+  return {
+    ...(hostIp ? { hostIp } : {}),
+    hostPort: Number(m[3]), containerPort: Number(m[4]), protocol: (m[5] ?? 'tcp') as 'tcp' | 'udp',
+  }
 }
 
 function volumeStr(v: VolumeMount): string {
@@ -285,13 +299,15 @@ export function parseComposeYaml(content: string, main?: string): ParsedCompose 
 
   let app: AppInput | null = null
   if (svc) {
-    const ports: PortMapping[] = (Array.isArray(svc.ports) ? svc.ports : []).map((s: string) => {
-      const [pc, proto = 'tcp'] = s.split('/')
-      const [host, cont] = (pc ?? '').split(':')
-      return { hostPort: Number(host), containerPort: Number(cont), protocol: proto as 'tcp' | 'udp' }
-    })
+    const portEntries: unknown[] = Array.isArray(svc.ports) ? svc.ports : []
+    const ports = portEntries.map(parsePort).filter(p => p !== null)
+    const volumeEntries: unknown[] = Array.isArray(svc.volumes) ? svc.volumes : []
+    const shortVolumes = volumeEntries.filter(v => typeof v === 'string')
+    // An entry the forms cannot hold leaves the app to the YAML editor: saving
+    // the forms would drop it.
+    const editable = ports.length === portEntries.length && shortVolumes.length === volumeEntries.length
     const envs: EnvVar[] = kvEntries(svc.environment).map(([key, value]) => ({ key, value }))
-    const volumes: VolumeMount[] = (Array.isArray(svc.volumes) ? svc.volumes : []).map((s: string) => {
+    const volumes: VolumeMount[] = shortVolumes.map(s => {
       const [source, target, mode] = s.split(':')
       return { type: (source ?? '').startsWith('/') ? 'bind' : 'named', source: source ?? '', target: target ?? '', readOnly: mode === 'ro' }
     })
@@ -319,7 +335,7 @@ export function parseComposeYaml(content: string, main?: string): ParsedCompose 
       ...(icon.success ? { icon: icon.data } : {}),
     }
     const parsed = zAppInput.safeParse(candidate)
-    if (parsed.success) app = parsed.data
+    if (editable && parsed.success) app = parsed.data
   }
   return { raw: content, services, app, unknownFields }
 }

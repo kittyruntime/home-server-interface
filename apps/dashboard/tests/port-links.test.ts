@@ -20,3 +20,10 @@ test('an IPv6 host is bracketed, and no host gives no link', () => {
   assert.equal(portUrl({ hostPort: 80 }, 'fd00::1'), 'http://[fd00::1]:80/')
   assert.equal(portUrl({ hostPort: 80 }, ''), null)
 })
+
+test('a port published on one address opens there, and nowhere when only the server reaches it', () => {
+  assert.equal(portUrl({ hostPort: 8053, hostIp: '192.168.1.11' }, '192.168.1.10'), 'http://192.168.1.11:8053/')
+  assert.equal(portUrl({ hostPort: 8053, hostIp: '0.0.0.0' }, '192.168.1.10'), 'http://192.168.1.10:8053/')
+  assert.equal(portUrl({ hostPort: 8053, hostIp: '127.0.0.1' }, '192.168.1.10'), null)
+  assert.equal(portUrl({ hostPort: 8053, hostIp: '127.0.0.1', domain: 'dns.lan', tls: true }, ''), 'https://dns.lan/')
+})

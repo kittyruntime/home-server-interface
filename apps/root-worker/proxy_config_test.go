@@ -94,6 +94,22 @@ func TestBuildCaddyConfigGolden(t *testing.T) {
 	}
 }
 
+func TestRouteToAPortPublishedOnOneAddress(t *testing.T) {
+	for host, dial := range map[string]string{
+		"": "127.0.0.1:8096", "0.0.0.0": "127.0.0.1:8096", "::": "[::1]:8096",
+		"192.168.1.10": "192.168.1.10:8096", "fd00::1": "[fd00::1]:8096",
+	} {
+		s := proxyState{Routes: []proxyRoute{{Domain: "a.lan", Port: 8096, Host: host, App: "a"}}}
+		got, err := buildCaddyConfig(s, tlsConfig{Mode: "off", Port: 9001}, nil)
+		if err != nil || !bytes.Contains(got, []byte(`"dial": "`+dial+`"`)) {
+			t.Errorf("host %q does not reach %s (%v):\n%s", host, dial, err, got)
+		}
+	}
+	if _, err := validateRoutes([]proxyRoute{{Domain: "a.lan", Port: 80, Host: "evil.example.com", App: "a"}}, "", nil); err == nil {
+		t.Error("a host name was accepted as an address")
+	}
+}
+
 func TestBuildCaddyConfigPlainDashboard(t *testing.T) {
 	s, _ := goldenState()
 	got, err := buildCaddyConfig(s, tlsConfig{Mode: "off", Port: 9001}, nil)

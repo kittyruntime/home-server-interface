@@ -3,6 +3,7 @@
 
 export interface LinkablePort {
   hostPort: number
+  hostIp?: string
   protocol?: string
   domain?: string
   tls?: boolean
@@ -16,7 +17,12 @@ export function portUrl(port: LinkablePort, host: string): string | null {
     const scheme = port.tls ? 'https' : 'http'
     return `${scheme}://${port.domain}${port.publicPort ? `:${port.publicPort}` : ''}/`
   }
-  if (!host) return null
-  const h = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host
+  // Published on one address: only that one answers, and a loopback one only
+  // on the server itself.
+  const own = port.hostIp && !['0.0.0.0', '::'].includes(port.hostIp) ? port.hostIp : null
+  if (own && (own.startsWith('127.') || own === '::1')) return null
+  const target = own ?? host
+  if (!target) return null
+  const h = target.includes(':') && !target.startsWith('[') ? `[${target}]` : target
   return `http://${h}:${port.hostPort}/`
 }

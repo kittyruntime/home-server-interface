@@ -11,6 +11,7 @@ import { isLocalName } from '../../lib/proxy'
 const { t } = useI18n()
 
 export interface PortMapping {
+  hostIp?:       string
   hostPort:      number
   containerPort: number
   protocol:      'tcp' | 'udp'
@@ -62,6 +63,8 @@ async function runChecks() {
     :new-item="(): PortMapping => ({ hostPort: 0, containerPort: 0, protocol: 'tcp' })"
   >
     <template #row="{ item, update }">
+      <!-- Set in the compose file only: shown so that the port is not taken for open on every address. -->
+      <span v-if="item.hostIp" class="font-mono text-xs text-base-content/70 break-all">{{ item.hostIp }}:</span>
       <Input
         type="number" :aria-label="t('texts.hostPort')" :placeholder="t('ui.apps.PortsTable.host')" min="1" max="65535"
         :model-value="item.hostPort"

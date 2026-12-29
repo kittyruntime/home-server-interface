@@ -3,6 +3,7 @@ import { z } from 'zod'
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface PortMapping {
+  hostIp?:       string   // the server's address it is published on; absent => all of them
   hostPort:      number
   containerPort: number
   protocol:      'tcp' | 'udp'
@@ -34,7 +35,11 @@ export interface LabelEntry {
 
 // ── Zod schemas ───────────────────────────────────────────────────────────────
 
+// IPv4 or IPv6, without brackets.
+const zHostIp = z.string().max(45).regex(/^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f:.]*:[0-9a-f:.]*)$/i, 'Invalid address')
+
 export const zPortMapping = z.object({
+  hostIp:        zHostIp.optional(),
   hostPort:      z.number().int().min(1).max(65535),
   containerPort: z.number().int().min(1).max(65535),
   protocol:      z.enum(['tcp', 'udp']).default('tcp'),

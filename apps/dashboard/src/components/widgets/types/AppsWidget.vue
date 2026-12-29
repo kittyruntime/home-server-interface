@@ -7,6 +7,7 @@ import { DOT, ROWS, type Tone } from '../kit/tone'
 import { reportSources } from '../card-status'
 import { useSource } from '../../../lib/widget-data'
 import { appState } from '../../../lib/app-list'
+import { portUrl } from '../../../lib/port-links'
 import { trpc } from '../../../lib/trpc'
 import type { BoardWidget, WidgetSize } from '../../../lib/dashboard-boards'
 
@@ -27,8 +28,9 @@ const counts = computed(() => ({
 }))
 // The app's web page: its first published port on this server's address.
 function webUrl(a: (typeof apps.value)[number]): string | null {
-  const port = a.app?.ports?.[0]?.hostPort
-  return port ? `http://${location.hostname}:${port}` : null
+  const port = a.app?.ports?.[0]
+  if (!port) return null
+  return port.hostIp ? portUrl(port, location.hostname) : `http://${location.hostname}:${port.hostPort}`
 }
 </script>
 

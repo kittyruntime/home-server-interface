@@ -55,6 +55,21 @@ function testStackIssues() {
 }
 testStackIssues()
 
+// One app written in a form the forms cannot hold never hides the others.
+async function testListKeepsEveryApp() {
+  const { listStacks } = await import('../services/containerStacks')
+  await writeStack('list-long', 'services:\n  list-long:\n    image: a\n    ports:\n      - { target: 80, published: 8080 }\n      - 81\n')
+  await writeStack('list-plain', 'services:\n  list-plain:\n    image: b\n    ports:\n      - "8081:80"\n')
+  try {
+    const list = (await listStacks()).filter(s => s.name.startsWith('list-'))
+    assert.deepEqual(list.map(s => [s.name, s.app?.image ?? null, s.services]), [['list-long', null, ['list-long']], ['list-plain', 'b', ['list-plain']]])
+  } finally {
+    await removeStackDir('list-long')
+    await removeStackDir('list-plain')
+  }
+}
+await testListKeepsEveryApp()
+
 async function testStackFsOpsRejectPathTraversalNames() {
   await assert.rejects(removeStackDir('../escape-test'), /Invalid app name/)
   await assert.rejects(writeStack('../escape-test', 'x'), /Invalid app name/)

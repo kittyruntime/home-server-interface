@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- One app whose compose file wrote its ports or volumes in Compose's long form, or a
+  port as a bare number, made the whole Apps page fail. It is listed like the others and
+  edited in the YAML editor.
+- An app with a port published on one address of the server (`192.168.1.10:53:53`) lost
+  its name in the built-in reverse proxy, without a word, and its settings forms. Both
+  work, and saving the forms keeps the address.
+
 ## [1.106.0] - 2026-12-27
 
 ### Changed

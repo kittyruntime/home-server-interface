@@ -8,7 +8,7 @@ import { log } from '../utils/log'
 // route. The root worker validates the list, keeps it and applies it to Caddy;
 // the backend sends it after each app change and at start.
 
-export interface ProxyRoute { domain: string; port: number; tls: boolean; localCa: boolean; app: string }
+export interface ProxyRoute { domain: string; port: number; host?: string; tls: boolean; localCa: boolean; app: string }
 export interface ProxyStatus {
   available: boolean
   enabled: boolean
@@ -27,7 +27,7 @@ export function routesFromStacks(stacks: Array<{ name: string; content: string }
     try { app = parseComposeYaml(s.content, s.name).app } catch { continue }
     for (const p of app?.ports ?? []) {
       if (p.protocol !== 'tcp' || !p.domain) continue
-      routes.push({ domain: p.domain, port: p.hostPort, tls: !!p.tls, localCa: !!p.localCa, app: s.name })
+      routes.push({ domain: p.domain, port: p.hostPort, ...(p.hostIp ? { host: p.hostIp } : {}), tls: !!p.tls, localCa: !!p.localCa, app: s.name })
     }
   }
   return routes.sort((a, b) => a.domain.localeCompare(b.domain) || a.app.localeCompare(b.app))

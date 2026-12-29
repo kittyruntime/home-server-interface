@@ -24,6 +24,11 @@ async function testProxyRoutes() {
     'TCP ports with a domain only')
   assert.deepEqual(pr.routesFromStacks([{ name: 'notes', content: plain }]), [], 'a removed app has no route')
 
+  const bound = jellyfin.replace('"8096:8096"', '"192.168.1.10:8096:8096"')
+  assert.deepEqual(pr.routesFromStacks([{ name: 'jellyfin', content: bound }]),
+    [{ domain: 'jellyfin.lan', port: 8096, host: '192.168.1.10', tls: true, localCa: false, app: 'jellyfin' }],
+    'a port published on one address keeps its name')
+
   const sent: unknown[] = []
   let stacks = [{ name: 'jellyfin', content: jellyfin }]
   pr.setProxySyncDeps({

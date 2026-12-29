@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -26,6 +27,21 @@ type proxyRoute struct {
 	TLS     bool   `json:"tls"`
 	LocalCA bool   `json:"localCa"`
 	App     string `json:"app"`
+	// The server's address the port is published on; empty for all of them.
+	Host string `json:"host,omitempty"`
+}
+
+// dial is where Caddy reaches the app: a port published on one address does
+// not answer on the loopback.
+func (r proxyRoute) dial() string {
+	host := r.Host
+	switch host {
+	case "", "0.0.0.0":
+		host = "127.0.0.1"
+	case "::":
+		host = "::1"
+	}
+	return net.JoinHostPort(host, strconv.Itoa(r.Port))
 }
 
 type proxyState struct {
@@ -112,6 +128,9 @@ func validateRoutes(routes []proxyRoute, dashboardDomain string, ownNames []stri
 		}
 		if r.Port < 1 || r.Port > 65535 {
 			return nil, fmt.Errorf("port %d of the app %s is out of range", r.Port, r.App)
+		}
+		if r.Host != "" && net.ParseIP(r.Host) == nil {
+			return nil, fmt.Errorf("%q (app %s) is not an address", r.Host, r.App)
 		}
 		if dash != "" && r.Domain == dash {
 			return nil, fmt.Errorf("%s (app %s) is the dashboard's name", r.Domain, r.App)
@@ -214,7 +233,7 @@ func buildCaddyConfig(s proxyState, t tlsConfig, ownNames []string) ([]byte, err
 		httpsRoutes = append(httpsRoutes, hostRoute(sites.dashHosts, proxyHandler(fmt.Sprintf("127.0.0.1:%d", t.Port), tlsOn(t))))
 	}
 	for _, r := range sites.routes {
-		route := hostRoute([]string{r.Domain}, proxyHandler(fmt.Sprintf("127.0.0.1:%d", r.Port), false))
+		route := hostRoute([]string{r.Domain}, proxyHandler(r.dial(), false))
 		if r.TLS {
 			httpsRoutes = append(httpsRoutes, route)
 		} else {

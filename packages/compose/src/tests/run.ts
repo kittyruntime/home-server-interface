@@ -351,4 +351,32 @@ assert.equal(composeProjectName('name: store\nservices: {}', 'shop'), 'store')
 assert.equal(composeProjectName('name: ${NAME}\nservices: {}', 'shop'), 'shop')
 assert.equal(composeProjectName(': not yaml [', 'shop'), 'shop')
 
+// Ports published on one address, and the forms the port table cannot hold.
+{
+  const withPorts = (ports: string) => `services:\n  dns:\n    image: x:1\n    ports:\n${ports}`
+  const bound = withPorts([
+    '      - "192.168.1.10:53:53/tcp"', '      - "192.168.1.10:53:53/udp"',
+    '      - "[fd00::1]:8053:80"', '      - "8443:443"', '',
+  ].join('\n')) + '    x-hsi:\n      ports:\n        - { containerPort: 80, domain: dns.lan, tls: true, publicPort: null }\n'
+  const app = parseComposeYaml(bound, 'dns').app
+  assert.deepEqual(app?.ports.map(p => [p.hostIp, p.hostPort, p.containerPort, p.protocol]), [
+    ['192.168.1.10', 53, 53, 'tcp'], ['192.168.1.10', 53, 53, 'udp'],
+    ['fd00::1', 8053, 80, 'tcp'], [undefined, 8443, 443, 'tcp'],
+  ])
+  assert.equal(app?.ports[2]?.domain, 'dns.lan')
+  // Saving the forms never publishes the port on every address.
+  assert.deepEqual((parseDocument(generateComposeYaml(app!, bound)).toJS() as any).services.dns.ports,
+    ['192.168.1.10:53:53', '192.168.1.10:53:53/udp', '[fd00::1]:8053:80', '8443:443'])
+  assert.throws(() => zAppInput.parse({ ...app, ports: [{ hostIp: 'nas.lan', hostPort: 1, containerPort: 1 }] }))
+
+  // Valid for Compose, not for the forms: the YAML editor keeps them, nothing throws.
+  for (const entry of ['80', '"80"', '{ target: 80, published: 8080 }', '"8000-8002:8000-8002"', '"127.0.0.1::80"', '"${PORT}:80"', '"53:53/sctp"']) {
+    const parsed = parseComposeYaml(withPorts(`      - ${entry}\n`), 'dns')
+    assert.equal(parsed.app, null, entry)
+    assert.deepEqual(parsed.services, ['dns'], entry)
+  }
+  const longVolume = 'services:\n  dns:\n    image: x:1\n    volumes:\n      - { type: bind, source: /srv/a, target: /a }\n'
+  assert.equal(parseComposeYaml(longVolume, 'dns').app, null)
+}
+
 console.log('Compose package tests passed')
