@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.106.1] - 2026-12-29
+
 ### Fixed
 
 - One app whose compose file wrote its ports or volumes in Compose's long form, or a
@@ -3253,7 +3255,8 @@ First stable release.
 ### Added
 - Initial release.
 
-[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.106.0...HEAD
+[Unreleased]: https://github.com/kittyruntime/home-server-interface/compare/v1.106.1...HEAD
+[1.106.1]: https://github.com/kittyruntime/home-server-interface/compare/v1.106.0...v1.106.1
 [1.106.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.105.1...v1.106.0
 [1.105.1]: https://github.com/kittyruntime/home-server-interface/compare/v1.105.0...v1.105.1
 [1.105.0]: https://github.com/kittyruntime/home-server-interface/compare/v1.104.1...v1.105.0
