@@ -502,8 +502,11 @@ export default {
       asked: 'Arrêt demandé à {name}',
       forced: '{name} a été arrêté',
       gone: 'Ce processus est déjà terminé.',
-      protected: 'Ce processus fait tourner le système ou HSI et ne peut pas être arrêté ici.',
+      protected: 'Ce processus fait tourner le serveur, son accès ou HSI et ne peut pas être arrêté ici.',
       protectedShort: 'Protégé',
+      role: { server: 'Serveur HSI', worker: 'Service système HSI', proxy: 'Proxy inverse HSI' },
+      showOthers: 'Tout afficher | Afficher 1 autre | Afficher les {n} autres',
+      showFewer: 'Afficher moins',
       failed: 'Impossible d’arrêter le processus.',
     },
     history: {

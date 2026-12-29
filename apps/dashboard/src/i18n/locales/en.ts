@@ -501,8 +501,11 @@ export default {
       asked: '{name} was asked to stop',
       forced: '{name} was stopped',
       gone: 'This process has already ended.',
-      protected: 'This process keeps the system or HSI running and cannot be ended here.',
+      protected: 'This process keeps the server, its access or HSI running and cannot be ended here.',
       protectedShort: 'Protected',
+      role: { server: 'HSI server', worker: 'HSI worker', proxy: 'HSI reverse proxy' },
+      showOthers: 'Show all | Show 1 more | Show {n} more',
+      showFewer: 'Show fewer',
       failed: 'Could not end the process.',
     },
     history: {

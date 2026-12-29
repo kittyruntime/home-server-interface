@@ -2,7 +2,7 @@
 import PageHeader from '../ui/PageHeader.vue'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CircleStopIcon } from '@lucide/vue'
+import { ChevronDownIcon, CircleStopIcon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -20,7 +20,7 @@ import { useToast } from '../../lib/toast'
 import { subscribePerf } from '../../lib/perf-live'
 import LivePauseButton from './LivePauseButton.vue'
 import { loadProcs, procs, procsError, procsLoaded, procsPaused, subscribeProcs, type ProcessRow } from '../../lib/proc-live'
-import type { RankMetric } from '../../lib/perf-math'
+import { shortList, type RankMetric } from '../../lib/perf-math'
 
 // Every process, gathered under who it works for (the system, HSI, each app,
 // each account) and ranked live. Open an owner to see its processes; pick one
@@ -34,6 +34,9 @@ const query = ref('')
 const metric = ref<RankMetric>('cpu')
 const { rows, lit, others } = useOwners(metric, query)
 const open = reactive(new Set<string>())
+/** Owners whose quieter processes are shown too. */
+const full = reactive(new Set<string>())
+const SHOWN = 5
 const selected = ref<string | null>(null)
 const ending = ref(false)
 /** Processes already asked to stop: a second request forces them. */
@@ -42,7 +45,12 @@ const asked = reactive(new Set<string>())
 const keyOf = (r: ProcessRow) => `${r.pid}:${r.start}`
 const searching = computed(() => query.value.trim() !== '')
 const isOpen = (key: string) => searching.value || open.has(key)
-const toggle = (key: string) => { if (!open.delete(key)) open.add(key) }
+const toggle = (key: string) => { full.delete(key); if (!open.delete(key)) open.add(key) }
+const toggleFull = (key: string) => { if (!full.delete(key)) full.add(key) }
+/** The processes on screen for each open owner: the first ones, or all of them. */
+const lists = computed(() => new Map(rows.value.filter(g => isOpen(g.key)).map(g => [g.key,
+  searching.value || full.has(g.key) ? { shown: g.procs, hidden: 0 } : shortList(g.procs, SHOWN, selected.value, p => keyOf(p.row))])))
+const canFold = (key: string, count: number) => !searching.value && full.has(key) && count > SHOWN + 2
 const current = computed(() => procs.value.find(r => keyOf(r) === selected.value) ?? null)
 const total = computed(() => rows.value.reduce((n, g) => n + g.procs.length, 0))
 
@@ -92,7 +100,7 @@ async function end() {
 function onKey(e: KeyboardEvent) {
   if (e.key === 'Delete') { e.preventDefault(); void end(); return }
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-  const list = rows.value.flatMap(g => isOpen(g.key) ? g.procs.map(p => p.row) : [])
+  const list = rows.value.flatMap(g => lists.value.get(g.key)?.shown.map(p => p.row) ?? [])
   if (!list.length) return
   e.preventDefault()
   const i = list.findIndex(r => keyOf(r) === selected.value)
@@ -141,12 +149,19 @@ function onKey(e: KeyboardEvent) {
           <li v-for="g in rows" :id="`owner-${g.key}`" :key="g.key" class="scroll-mt-2">
             <OwnerRow :icon="g.icon" :tile="g.tile" :name="g.name" :sub="g.sub" :level="g.level" :value="g.value" :color="g.color" :others="g.others"
               :lit="lit.has(g.key)" :expanded="isOpen(g.key)" @activate="toggle(g.key)" />
-            <ol v-if="isOpen(g.key)" class="mb-1.5">
-              <li v-for="p in g.procs" :key="keyOf(p.row)">
-                <ProcRow :id="`proc-${keyOf(p.row)}`" :name="p.row.name" :title="p.row.cmd || p.row.name"
+            <ol v-if="lists.get(g.key)" class="mb-1.5">
+              <li v-for="p in lists.get(g.key)!.shown" :key="keyOf(p.row)">
+                <ProcRow :id="`proc-${keyOf(p.row)}`" :name="p.name" :title="p.row.cmd || p.row.name"
                   :sub="`PID ${p.row.pid} · ${p.row.user}`" :level="p.level" :value="p.value" :color="g.color" :others="p.others"
                   :selected="keyOf(p.row) === selected" :locked="p.row.protected ? t('monitor.proc.protectedShort') : undefined"
                   :flag="flagOf(p.row)" @select="selected = keyOf(p.row)" />
+              </li>
+              <li v-if="lists.get(g.key)!.hidden || canFold(g.key, g.procs.length)">
+                <button type="button" :aria-expanded="full.has(g.key)" class="flex w-full items-center gap-1.5 rounded-field px-3 py-2 text-left text-xs text-base-content/70 outline-none transition-colors hover:bg-base-200/70 hover:text-base-content focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-base-content/30 @xl:pl-21"
+                  @click="toggleFull(g.key)">
+                  {{ full.has(g.key) ? t('monitor.proc.showFewer') : t('monitor.proc.showOthers', { n: lists.get(g.key)!.hidden }, lists.get(g.key)!.hidden) }}
+                  <ChevronDownIcon class="size-3.5 transition-transform duration-(--dur-base)" :class="full.has(g.key) && 'rotate-180'" aria-hidden="true" />
+                </button>
               </li>
             </ol>
           </li>

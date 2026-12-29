@@ -26,10 +26,11 @@ Audit log.
   the system. Picking one opens it in Processes.
 - **Processes**: every program running on the server, gathered under the app,
   account or part of the system it works for and ranked the same way, with a
-  search. Open an owner to see its processes, and select one to read its
+  search. CPU and memory bars show the share of the whole server. Open an owner to
+  see its busiest processes, then the others, and select one to read its
   command line; **End process** then asks it to stop, and if it keeps running,
-  the same button forces it. The system, its kernel threads and the processes
-  that run HSI are protected and cannot be ended. Ending a process is recorded
+  the same button forces it. The system's own services, Docker, SSH, the network and
+  the processes that run HSI are protected and cannot be ended. Ending a process is recorded
   in the audit trail.
 - **History**: CPU, memory and network over 1 hour to 7 days, with the average
   and the peak of each curve.

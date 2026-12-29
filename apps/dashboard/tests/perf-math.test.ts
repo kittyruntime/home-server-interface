@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { niceMax, pushSample, sortProcesses, matchesProcess, groupProcesses, rankGroups, climbers } from '../src/lib/perf-math.ts'
+import { niceMax, pushSample, sortProcesses, matchesProcess, groupProcesses, rankGroups, climbers, shareOf, shortList } from '../src/lib/perf-math.ts'
 
 test('the chart scale rounds up to a readable value', () => {
   assert.equal(niceMax([0, 0]), 1024, 'an idle rate still gets a scale')
@@ -88,4 +88,23 @@ test('climbers lists the keys that moved up', () => {
   assert.deepEqual(climbers(['a', 'b', 'c'], ['c', 'a', 'b']), ['c'])
   assert.deepEqual(climbers([], ['a', 'b']), [], 'nothing climbs on the first ranking')
   assert.deepEqual(climbers(['a'], ['b', 'a']), [], 'a newcomer is not a climber')
+})
+
+test('shareOf measures CPU and memory against the whole server', () => {
+  const GB = 1024 ** 3
+  assert.equal(shareOf('cpu', 0.3, 0.3, 8 * GB), 0.3, 'a quiet server has short bars, even for its busiest owner')
+  assert.equal(shareOf('cpu', 140, 140, null), 100)
+  assert.equal(shareOf('rss', 2 * GB, 2 * GB, 8 * GB), 25)
+  assert.equal(shareOf('rss', 2 * GB, 2 * GB, null), 0, 'no bar until the size of the memory is known')
+  assert.equal(shareOf('disk', 50, 200, 8 * GB), 25, 'a disk has no known limit: against the busiest')
+  assert.equal(shareOf('disk', 0, 0, null), 0)
+})
+
+test('shortList keeps the first rows and the picked one', () => {
+  const keys = Array.from({ length: 12 }, (_, i) => `p${i}`)
+  const id = (k: string) => k
+  assert.deepEqual(shortList(keys, 5, null, id), { shown: keys.slice(0, 5), hidden: 7 })
+  assert.deepEqual(shortList(keys, 5, 'p9', id), { shown: [...keys.slice(0, 5), 'p9'], hidden: 6 }, 'a picked process stays in sight')
+  assert.deepEqual(shortList(keys, 5, 'p2', id).hidden, 7)
+  assert.deepEqual(shortList(keys.slice(0, 7), 5, null, id), { shown: keys.slice(0, 7), hidden: 0 }, 'no button for one or two rows')
 })

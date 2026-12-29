@@ -14,7 +14,7 @@ const metric = computed<RankMetric>(() => {
   const m = props.widget.settings?.metric
   return m === 'rss' || m === 'disk' ? m : 'cpu'
 })
-const { rows } = useOwners(metric)
+const { rows } = useOwners(metric, undefined, true)
 const shown = computed(() => rows.value.slice(0, ROWS[props.size]))
 
 let stop: (() => void) | null = null

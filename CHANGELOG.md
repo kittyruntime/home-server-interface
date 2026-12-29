@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Monitor > Processes is easier to read: CPU and memory bars show the share of the whole
+  server instead of filling up for the busiest owner, an open owner lists its five
+  busiest processes with a button for the others, and names are complete (`HSI server`
+  rather than `node-MainThread`, `systemd-resolved` rather than `systemd-resolve`).
+
+### Fixed
+
+- Monitor > Processes let an administrator end Docker, containerd, SSH, the network
+  services or HSI's reverse proxy, and lose the apps or the access to the server. They are
+  now protected like HSI itself.
+
 ## [1.106.1] - 2026-12-29
 
 ### Fixed

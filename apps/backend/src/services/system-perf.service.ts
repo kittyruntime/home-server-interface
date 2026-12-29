@@ -110,6 +110,8 @@ export interface RawProcess {
   ticks: number; threads: number; rss: number; start: string; read: number; write: number; protected: boolean
   /** Who the process works for: system, hsi, an app (owner = its name) or an account (owner = its name). */
   kind?: ProcessKind; owner?: string
+  /** Which part of HSI it is; left out for everything else. */
+  role?: 'server' | 'worker' | 'proxy'
 }
 
 export type ProcessKind = 'system' | 'hsi' | 'app' | 'user'

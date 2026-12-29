@@ -116,3 +116,23 @@ export function climbers(previous: string[], next: string[]): string[] {
   const was = new Map(previous.map((k, i) => [k, i]))
   return next.filter((k, i) => was.has(k) && i < was.get(k)!)
 }
+
+/**
+ * How full a bar is, 0 to 100. CPU is a share of the whole server and memory of
+ * what is installed (`memTotal`, null until known); a disk has no such limit
+ * and is measured against the busiest owner.
+ */
+export function shareOf(metric: RankMetric, value: number, leader: number, memTotal: number | null): number {
+  const full = metric === 'cpu' ? 100 : metric === 'rss' ? memTotal ?? 0 : leader
+  return full > 0 ? Math.max(0, Math.min(100, (value / full) * 100)) : 0
+}
+
+/**
+ * The first `max` rows of a list, and the picked one wherever it ranks. One or
+ * two rows over are shown rather than put behind a button.
+ */
+export function shortList<T>(list: T[], max: number, picked: string | null, keyOf: (row: T) => string): { shown: T[]; hidden: number } {
+  if (list.length <= max + 2) return { shown: list, hidden: 0 }
+  const shown = list.filter((row, i) => i < max || (picked !== null && keyOf(row) === picked))
+  return { shown, hidden: list.length - shown.length }
+}

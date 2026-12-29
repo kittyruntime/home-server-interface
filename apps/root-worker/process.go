@@ -17,7 +17,7 @@ import (
 // Processes for the Monitor app. The worker reads them because only root can
 // see the disk activity of every account; the backend turns the counters into
 // rates. Ending one checks it is still the process the admin saw (same start
-// time) and never touches the system or HSI itself.
+// time) and never touches what keeps the system, its access or HSI running.
 
 const pfKthread = 0x00200000
 
@@ -52,6 +52,8 @@ type procInfo struct {
 	// names the app or the account.
 	Kind  string `json:"kind"`
 	Owner string `json:"owner"`
+	// Role names a part of HSI: server, worker or proxy. Empty for the rest.
+	Role string `json:"role,omitempty"`
 }
 
 var containerID = regexp.MustCompile(`(?:docker[-/]|cri-containerd-|libpod-)([0-9a-f]{64})`)
@@ -63,6 +65,57 @@ func containerFromCgroup(cgroup string) string {
 		return m[1]
 	}
 	return ""
+}
+
+var systemUnitRe = regexp.MustCompile(`/system\.slice/(?:[^/\n]+\.slice/)*([^/\n]+)\.service(?:/|\n|$)`)
+
+// systemUnit finds the system service a process belongs to from its cgroup,
+// without ".service", or "" for a session, a container or anything else.
+func systemUnit(cgroup string) string {
+	if containerFromCgroup(cgroup) != "" {
+		return "" // a service inside a container is the app's
+	}
+	if m := systemUnitRe.FindStringSubmatch(cgroup); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// vitalUnits: ending one of these cuts the apps, the network or the access to
+// the server. systemd's own services are vital too.
+var vitalUnits = map[string]bool{
+	"ssh": true, "sshd": true,
+	"docker": true, "containerd": true, "snap.docker.dockerd": true,
+	"dbus": true, "dbus-broker": true,
+	"NetworkManager": true, "networking": true, "wpa_supplicant": true, "dhcpcd": true,
+}
+
+func isVital(unit string) bool {
+	return vitalUnits[unit] || strings.HasPrefix(unit, "systemd-")
+}
+
+func isProxy(unit string) bool { return unit+".service" == caddyUnit }
+
+// The kernel cuts a process name at 15 characters.
+const commMax = 15
+
+// displayName completes a name the kernel cut, from the program or the script
+// it runs, and names a Node.js program after its command, not its main thread.
+func displayName(comm string, cmd []string) string {
+	mainThread := strings.HasSuffix(comm, "MainThread")
+	if !mainThread && len(comm) != commMax {
+		return comm
+	}
+	for i, a := range cmd {
+		if i > 1 {
+			break
+		}
+		base := filepath.Base(a)
+		if mainThread || strings.HasPrefix(base, comm) {
+			return base
+		}
+	}
+	return comm
 }
 
 // parseProcStat reads /proc/<pid>/stat. The name sits between the first "("
@@ -204,6 +257,25 @@ func (pr procReader) protected(s procStat, cmd []string) bool {
 	return isKernel(s) || pr.isHSI(s, cmd)
 }
 
+// unit is the system service of a process, "" when it has none.
+func (pr procReader) unit(pid int) string {
+	cg, _ := os.ReadFile(filepath.Join(pr.root, strconv.Itoa(pid), "cgroup"))
+	return systemUnit(string(cg))
+}
+
+// role names the part of HSI a process is, "" when it is none of them.
+func (pr procReader) role(s procStat, cmd []string, unit string) string {
+	switch {
+	case s.pid == pr.self:
+		return "worker"
+	case isProxy(unit):
+		return "proxy"
+	case len(cmd) > 1 && filepath.Base(cmd[len(cmd)-1]) == "server.js" && pr.isHSI(s, cmd):
+		return "server"
+	}
+	return ""
+}
+
 func (pr procReader) list() []procInfo {
 	entries, err := os.ReadDir(pr.root)
 	if err != nil {
@@ -221,9 +293,12 @@ func (pr procReader) list() []procInfo {
 			continue // ended while listing
 		}
 		dir := filepath.Join(pr.root, e.Name())
+		cg, _ := os.ReadFile(filepath.Join(dir, "cgroup"))
+		unit := systemUnit(string(cg))
 		info := procInfo{
-			Pid: pid, Ppid: s.ppid, Name: s.name, State: s.state, Ticks: s.ticks, Threads: s.threads,
-			Rss: s.rssPages * pr.pageSize, Start: strconv.FormatUint(s.start, 10), Protected: pr.protected(s, cmd),
+			Pid: pid, Ppid: s.ppid, Name: displayName(s.name, cmd), State: s.state, Ticks: s.ticks, Threads: s.threads,
+			Rss: s.rssPages * pr.pageSize, Start: strconv.FormatUint(s.start, 10), Role: pr.role(s, cmd, unit),
+			Protected: pr.protected(s, cmd) || isVital(unit) || isProxy(unit),
 		}
 		cmdline := strings.Join(cmd, " ")
 		if len(cmdline) > 512 {
@@ -247,10 +322,9 @@ func (pr procReader) list() []procInfo {
 		switch {
 		case isKernel(s):
 			info.Kind = "system"
-		case pr.isHSI(s, cmd):
+		case pr.isHSI(s, cmd) || isProxy(unit):
 			info.Kind = "hsi"
 		default:
-			cg, _ := os.ReadFile(filepath.Join(dir, "cgroup"))
 			if id := containerFromCgroup(string(cg)); id != "" {
 				if apps == nil && pr.containers != nil {
 					apps = pr.containers()
@@ -294,8 +368,8 @@ func (pr procReader) kill(pid int, start string, force bool) *fsError {
 	if err != nil || strconv.FormatUint(s.start, 10) != start {
 		return gone
 	}
-	if pr.protected(s, cmd) {
-		return &fsError{Code: "PROTECTED", Message: "This process keeps the system or HSI running and cannot be ended here"}
+	if unit := pr.unit(pid); pr.protected(s, cmd) || isVital(unit) || isProxy(unit) {
+		return &fsError{Code: "PROTECTED", Message: "This process keeps the server, its access or HSI running and cannot be ended here"}
 	}
 	if err := pr.signal(pid, force); err != nil {
 		if errors.Is(err, syscall.ESRCH) {
