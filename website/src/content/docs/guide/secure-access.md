@@ -138,7 +138,7 @@ When it is on:
 HSI does not make the names resolve and does not open your router:
 
 - Each name must point to this server: add it to your router or DNS (see
-  [App names and local DNS](/home-server-interface/guide/app-names/), with Pi-hole).
+  [App names and local DNS](/home-server-interface/guide/app-names/)).
 - For Let's Encrypt, the name must point to your public address and your router must
   forward ports 80 and 443 to this server.
 
